@@ -52,12 +52,13 @@ class PromoterCaptionWriter
             'model' => config('services.anthropic.model'),
             'max_tokens' => 4000,
             'output_config' => ['effort' => 'low'],
-            'system' => 'You write posts for a local content creator (a "promoter") on Ozman, a marketplace app of local shops. '
+            'system' => 'You write posts for a local content creator (a "promoter") on أوزمان (Ozman), a marketplace app of local shops. '
                 .'Write in the first person, as the creator talking to their followers: warm, natural and excited, like a friend '
                 .'recommending a place they tried. Use only the facts given and what is really visible in the photo; never invent '
-                .'prices, offers, opening hours or claims. If a shop is given, name it and invite followers to visit it on Ozman. '
-                .'Post: 2-4 short lines, a few fitting emojis, then 3-6 relevant hashtags on the last line. Story: 1-2 very short '
-                .'lines and at most one hashtag. No links. Reply with the text only.',
+                .'prices, offers, opening hours or claims. If a shop is given, name it and invite followers to find it on أوزمان '
+                .'(write the app name in the post\'s language: أوزمان in Arabic). '
+                .'Post: 2-4 short lines, a few fitting emojis, then 3-6 relevant hashtags on the last line. Story: one short line '
+                .'(under 12 words) and at most one hashtag. No links, no quotes or code blocks around it. Reply with the text only.',
             'messages' => [['role' => 'user', 'content' => $content]],
         ];
 
@@ -69,12 +70,37 @@ class PromoterCaptionWriter
         if ($response->failed()) {
             throw new RuntimeException((string) ($response->json('error.message') ?: 'Claude request failed ('.$response->status().')'));
         }
-        $text = trim((string) collect($response->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+        $text = self::clean((string) collect($response->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
         if ($text === '') {
             throw new RuntimeException('Claude returned no text.');
         }
+        if ($kind === 'story') {
+            $text = self::shortStory($text);
+        }
 
         return mb_substr($text, 0, 2000);
+    }
+
+    /** Without the ``` fences or quotes Claude sometimes puts around the text. */
+    public static function clean(string $text): string
+    {
+        $text = trim($text);
+        $text = preg_replace('/^```[a-z]*\s*\n?|\n?\s*```$/iu', '', $text);
+
+        return trim((string) $text, " \t\n\r\0\x0B\"«»");
+    }
+
+    /** A story is one glance: the first line, and one hashtag at most. */
+    public static function shortStory(string $text): string
+    {
+        $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text)), fn ($line) => $line !== ''));
+        $first = $lines[0] ?? '';
+        $tags = [];
+        preg_match_all('/#[\p{L}\p{N}_]+/u', $text, $tags);
+        $body = trim(preg_replace('/\s*#[\p{L}\p{N}_]+/u', '', $first));
+        $tag = $tags[0][0] ?? null;
+
+        return trim($body.($tag ? ' '.$tag : ''));
     }
 
     /** A few of the shop's real products, offers first, so the post names real things at real prices. */

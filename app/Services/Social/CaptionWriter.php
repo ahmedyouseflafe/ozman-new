@@ -54,7 +54,7 @@ class CaptionWriter
         if ($response->failed()) {
             throw new RuntimeException((string) ($response->json('error.message') ?: 'Claude request failed ('.$response->status().')'));
         }
-        $text = trim((string) collect($response->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
+        $text = PromoterCaptionWriter::clean((string) collect($response->json('content', []))->where('type', 'text')->pluck('text')->implode("\n"));
         if ($text === '') {
             throw new RuntimeException('Claude returned no text (stop reason: '.($response->json('stop_reason') ?: 'unknown').').');
         }
