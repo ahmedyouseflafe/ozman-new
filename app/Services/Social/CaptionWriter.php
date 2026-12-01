@@ -10,7 +10,7 @@ use RuntimeException;
 /** Writes a social media caption for a product with Claude. */
 class CaptionWriter
 {
-    private const LANGUAGES = ['ar' => 'Arabic (friendly Levantine/Palestinian dialect)', 'he' => 'Hebrew', 'en' => 'English'];
+    private const LANGUAGES = ['ar' => 'Arabic in a friendly Palestinian dialect (هلق، بدك، تعالوا جربوا; never Gulf words like الحين)', 'he' => 'Hebrew', 'en' => 'English'];
 
     public function configured(): bool
     {

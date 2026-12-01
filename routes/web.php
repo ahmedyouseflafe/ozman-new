@@ -161,6 +161,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsurePromoterAccess::class])->p
     Route::put('/profiles/{profile}', [\App\Http\Controllers\PromoterController::class, 'updateProfile'])->name('profile.update');
     Route::delete('/profiles/{profile}/avatar', [\App\Http\Controllers\PromoterController::class, 'deleteAvatar'])->name('avatar.destroy');
     Route::post('/profiles/{profile}/posts', [\App\Http\Controllers\PromoterController::class, 'storePost'])->middleware('throttle:15,1')->name('posts.store');
+    Route::post('/profiles/{profile}/caption', [\App\Http\Controllers\PromoterController::class, 'caption'])->middleware('throttle:20,1')->name('caption');
     Route::put('/posts/{post}', [\App\Http\Controllers\PromoterController::class, 'updatePost'])->name('posts.update');
     Route::delete('/posts/{post}', [\App\Http\Controllers\PromoterController::class, 'deletePost'])->name('posts.destroy');
 });

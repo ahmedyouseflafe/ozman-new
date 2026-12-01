@@ -194,6 +194,34 @@ class PromoterController extends Controller
         return back()->with('status', 'تم حذف صورة الملف الشخصي.');
     }
 
+    /** The page's writing helper on the web: same writer as the app, for the page this account manages. */
+    public function caption(Request $request, PromoterProfile $profile, \App\Services\Social\PromoterCaptionWriter $writer)
+    {
+        $this->manage($request, $profile);
+        $data = $request->validate([
+            'kind' => ['nullable', Rule::in(['post', 'story'])],
+            'shop_id' => ['nullable', 'integer', Rule::exists('shops', 'id')->where('is_active', true)],
+            'idea' => ['nullable', 'string', 'max:2000'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+        if (! $writer->configured()) {
+            return response()->json(['message' => 'الكاتب الذكي مش متاح هلقيت.'], 503);
+        }
+        if (! $writer->spend($profile)) {
+            return response()->json(['message' => 'وصلت حد الكتابة بالذكاء الاصطناعي لليوم. بترجع بكرة 🙏'], 429);
+        }
+        try {
+            $caption = $writer->write($profile, $data['kind'] ?? 'post', 'ar',
+                isset($data['shop_id']) ? Shop::find($data['shop_id']) : null, isset($data['idea']) ? mb_substr($data['idea'], 0, 500) : null, $request->file('image'));
+        } catch (\RuntimeException $e) {
+            report($e);
+
+            return response()->json(['message' => 'الكاتب الذكي ما قدر يكتب هلقيت، جرّب كمان شوي.'], 503);
+        }
+
+        return response()->json(['caption' => $caption]);
+    }
+
     public function storePost(Request $request, PromoterProfile $profile)
     {
         $this->manage($request, $profile);

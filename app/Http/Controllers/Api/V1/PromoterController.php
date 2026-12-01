@@ -188,13 +188,9 @@ class PromoterController extends Controller
         if (! $writer->configured()) {
             return response()->json(['message' => 'الكاتب الذكي مش متاح هلقيت.'], 503);
         }
-        // Enough for a busy day of posting, so one account can't run up the bill.
-        $key = 'promoter_caption:'.$profile->id.':'.today()->toDateString();
-        if (Cache::get($key, 0) >= 40) {
+        if (! $writer->spend($profile)) {
             return response()->json(['message' => 'وصلت حد الكتابة بالذكاء الاصطناعي لليوم. بترجع بكرة 🙏'], 429);
         }
-        Cache::add($key, 0, now()->endOfDay());
-        Cache::increment($key);
         try {
             $caption = $writer->write($profile, $data['kind'] ?? 'post', $data['language'] ?? app()->getLocale(),
                 isset($data['shop_id']) ? Shop::find($data['shop_id']) : null, $data['idea'] ?? null, $request->file('image'));

@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\PromoterProfile;
 use App\Models\Shop;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -15,14 +16,30 @@ use RuntimeException;
  */
 class PromoterCaptionWriter
 {
-    private const LANGUAGES = ['ar' => 'Arabic, in a friendly Palestinian/Levantine dialect', 'he' => 'Hebrew', 'en' => 'English'];
+    private const LANGUAGES = ['ar' => 'Arabic in a friendly Palestinian dialect (هلق، بدك، تعالوا جربوا; never Gulf words like الحين)', 'he' => 'Hebrew', 'en' => 'English'];
 
     /** Claude takes pictures up to 5 MB; a bigger photo is described from the idea alone. */
     private const IMAGE_LIMIT = 4_800_000;
 
+    /** Enough writing for a busy day of posting, so one page can't run up the bill. */
+    public const DAILY_LIMIT = 40;
+
     public function configured(): bool
     {
         return filled(config('services.anthropic.key'));
+    }
+
+    /** Counts one more writing for the page today; false once today's writings are used up. */
+    public function spend(PromoterProfile $profile): bool
+    {
+        $key = 'promoter_caption:'.$profile->id.':'.today()->toDateString();
+        if ((int) Cache::get($key, 0) >= self::DAILY_LIMIT) {
+            return false;
+        }
+        Cache::add($key, 0, now()->endOfDay());
+        Cache::increment($key);
+
+        return true;
     }
 
     public function write(PromoterProfile $profile, string $kind, string $language, ?Shop $shop, ?string $idea, ?UploadedFile $image): string

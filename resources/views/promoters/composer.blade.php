@@ -13,7 +13,7 @@
                 <p class="capture-hint">تصوير الفيديو حتى دقيقة واحدة. يمكنك معاينته قبل النشر.</p>
                 <div class="native-capture"><label>أو كاميرا الجهاز للصورة<input id="nativePhoto" type="file" accept="image/*" capture="environment"></label><label>أو كاميرا الجهاز للفيديو<input id="nativeVideo" type="file" accept="video/*" capture="environment"></label></div>
                 <label>الصورة أو الفيديو<input id="composerFile" name="media" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" required><small>صورة أو فيديو حتى 20 ميجابايت.</small></label>
-                <label>اكتب وصفًا<textarea name="caption" rows="3" maxlength="2000" placeholder="احكي عن اللحظة…"></textarea></label>
+                <label>اكتب وصفًا<textarea name="caption" rows="3" maxlength="2000" placeholder="احكي عن اللحظة…"></textarea></label><div class="ai-write" style="display:grid;gap:6px;justify-items:start;margin:4px 0 10px"><button class="button small outline" type="button" data-ai-write="{{ route('promoter.caption', $profile) }}">✨ اكتبلي الكلام بالذكاء الاصطناعي</button><small data-ai-status role="status" aria-live="polite" style="color:var(--muted);font-size:12px">اكتب فكرة قصيرة (أو اتركه فاضي) واختار المحل، وهو بيكتب من الصورة ومنتجات المحل.</small></div>
                 <label>المحل (اختياري)<select name="shop_id"><option value="">بدون ربط بمحل</option>@foreach($shops as $shop)<option value="{{ $shop->id }}">{{ $shop->name }}</option>@endforeach</select></label>
                 <p id="composerHint">الستوري بتظهر لمتابعي الصفحة لمدة 24 ساعة.</p>
                 <progress id="composerProgress" max="100" value="0" hidden aria-label="تقدم الرفع"></progress>

@@ -87,4 +87,20 @@ class PromoterAppStudioTest extends TestCase
         config(['services.anthropic.key' => null]);
         $this->postJson('/api/v1/me/promoter/caption', ['idea' => 'x'], $auth)->assertStatus(503);
     }
+    public function test_the_web_page_has_the_same_ai_writer_for_its_own_page_only(): void
+    {
+        config(['services.anthropic.key' => 'k']);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => "```\nتعالوا جربوا معي 😋\n```"]], 'stop_reason' => 'end_turn'])]);
+        [$profile] = $this->promoter();
+        $this->actingAs($profile->user)->get(route('promoter.manage', $profile))->assertOk()->assertSee('data-ai-write', false);
+        $this->actingAs($profile->user)->get(route('promoters.show', $profile->slug))->assertOk()->assertSee('data-ai-write', false);
+
+        $this->actingAs($profile->user)->postJson(route('promoter.caption', $profile), ['kind' => 'story', 'idea' => 'كنافة',
+            'image' => UploadedFile::fake()->image('k.png', 200, 200)])->assertOk()->assertJsonPath('caption', 'تعالوا جربوا معي 😋');
+        Http::assertSent(fn (HttpRequest $request) => $request->data()['messages'][0]['content'][0]['type'] === 'image'
+            && str_contains($request->data()['messages'][0]['content'][1]['text'], 'Palestinian'));
+
+        [$other] = $this->promoter();
+        $this->actingAs($other->user)->postJson(route('promoter.caption', $profile), ['idea' => 'x'])->assertForbidden();
+    }
 }

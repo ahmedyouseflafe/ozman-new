@@ -48,7 +48,7 @@
     document.getElementById('composerPhoto').addEventListener('click', () => {if(!busy) camera.open('photo');});
     document.getElementById('composerVideo').addEventListener('click', () => {if(!busy) camera.open('video');});
     function selectFile(file) {
-        camera.stop();selectedFile = null;fileInput.required = true;clearPreview();status.textContent = '';publish.disabled = true;
+        camera.stop();selectedFile = null;form.aiImage = null;fileInput.required = true;clearPreview();status.textContent = '';publish.disabled = true;
         if (!file) return;
         if (!types.includes(file.type) || (videoOnly && !file.type.startsWith('video/'))) {
             status.textContent = videoOnly ? 'اختار فيديو MP4 أو WebM.' : 'اختار صورة JPG أو PNG أو WebP، أو فيديو MP4 أو WebM.';
@@ -60,7 +60,7 @@
         if (media.tagName === 'VIDEO') {media.controls = true;media.playsInline = true;media.preload = 'metadata';}
         else media.alt = 'معاينة قبل النشر';
         media.addEventListener('error', () => {status.textContent = 'تعذّرت المعاينة على جهازك. يمكنك اختيار ملف آخر أو محاولة نشر الملف المدعوم.';});
-        preview.replaceChildren(media);selectedFile = file;fileInput.required = false;publish.disabled = false;
+        preview.replaceChildren(media);selectedFile = file;form.aiImage = file;fileInput.required = false;publish.disabled = false;
     }
     fileInput.addEventListener('change', () => selectFile(fileInput.files[0]));
     ['nativePhoto','nativeVideo'].forEach(id => document.getElementById(id).addEventListener('change', event => selectFile(event.target.files[0])));
