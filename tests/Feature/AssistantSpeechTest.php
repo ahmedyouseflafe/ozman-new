@@ -38,22 +38,19 @@ class AssistantSpeechTest extends TestCase
             && ! str_contains($request->body(), 'https') && ! str_contains($request->body(), '**'));
     }
 
-    public function test_azure_reads_arabic_with_its_diacritics_so_dialect_words_sound_local(): void
+    public function test_the_natural_voice_is_made_straight_from_the_words_without_waiting_for_diacritics(): void
     {
         Storage::fake('local');
-        config(['services.azure_speech.key' => 'test-key', 'services.azure_speech.region' => 'uaenorth', 'services.anthropic.key' => 'a-key']);
-        Http::fake([
-            'api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => 'شُو بِدَّك اليُوم؟']], 'stop_reason' => 'end_turn']),
-            'uaenorth.tts.speech.microsoft.com/*' => Http::response(str_repeat('M', 400), 200, ['Content-Type' => 'audio/mpeg']),
-        ]);
+        config(['services.azure_speech.key' => 'test-key', 'services.azure_speech.region' => 'uaenorth', 'services.anthropic.key' => 'a-key',
+            'services.gemini_tts.key' => null]);
+        Http::fake(['uaenorth.tts.speech.microsoft.com/*' => Http::response(str_repeat('M', 400), 200, ['Content-Type' => 'audio/mpeg'])]);
         $user = User::factory()->create(['role' => 'customer', 'is_active' => true]);
 
         $this->post('/api/v1/assistant/speech', ['text' => 'شو بدك اليوم؟', 'lang' => 'ar'], $this->auth($user))->assertOk();
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'tts.speech.microsoft.com') && str_contains($request->body(), 'شُو بِدَّك اليُوم؟'));
-        // English isn't sent for diacritics.
-        $this->post('/api/v1/assistant/speech', ['text' => 'Hello there', 'lang' => 'en'], $this->auth($user))->assertOk();
-        Http::assertSentCount(3);
+        // One call: the voice itself (no AI call for diacritics first, which cost a second or two per answer).
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'tts.speech.microsoft.com') && str_contains($request->body(), 'شو بدك اليوم؟'));
     }
 
     public function test_gemini_speaks_first_and_azure_reads_it_while_google_rests(): void

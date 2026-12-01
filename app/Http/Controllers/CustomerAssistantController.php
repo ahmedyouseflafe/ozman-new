@@ -71,8 +71,29 @@ class CustomerAssistantController extends Controller
             return response()->json(['message' => __('المساعد ما قدر يرد هلقيت، جرّب كمان شوي.')], 502);
         }
 
-        return response()->json(['conversation_id' => $conversation->id, 'message' => $this->present($message), 'usage' => $this->usage($request)],
+        return response()->json(['conversation_id' => $conversation->id, 'message' => $this->present($message), 'usage' => $this->usage($request),
+            // Fulla's spoken answer comes with it (made right here), so the app plays it at once instead of asking again.
+            'audio' => ($data['via'] ?? null) === 'robot' ? $this->spoken($message->content) : null],
             200, ['Cache-Control' => 'no-store, private']);
+    }
+
+    /** The natural voice of a short robot answer, as base64 with its type; null when there's none (the app asks then). */
+    private function spoken(string $text): ?array
+    {
+        $speech = app(\App\Services\Assistant\Speech::class);
+        if (! $speech->ready() || mb_strlen($text) > 400) {
+            return null;
+        }
+        try {
+            $path = $speech->audio($text, app()->getLocale());
+
+            return ['type' => str_ends_with($path, '.wav') ? 'audio/wav' : 'audio/mpeg',
+                'data' => base64_encode(\Illuminate\Support\Facades\Storage::disk('local')->get($path))];
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /** The customer presses "book" under a booking the assistant prepared. */

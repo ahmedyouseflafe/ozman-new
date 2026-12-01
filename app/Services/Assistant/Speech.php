@@ -125,11 +125,8 @@ class Speech
 
     private function audioFrom(string $provider, string $text, string $words, string $lang): string
     {
-        // Azure's Arabic voices guess the vowels of standard Arabic, so dialect words come out wrong. Given the reply
-        // with its diacritics as a Palestinian says it, they read it closer to the local way. (Gemini is told the accent.)
-        if ($provider === 'azure' && $lang === 'ar') {
-            $words = $this->spokenText($text, 'ar');
-        }
+        // (Azure used to get the reply with diacritics added by another AI first; it took a second or two per answer
+        // and her dialect still came out wrong, so the voice is made straight from the words now.)
         $voice = $provider === 'azure'
             ? (string) config("services.azure_speech.voices.$lang")
             : (string) config('services.gemini_tts.model').'/'.config('services.gemini_tts.voice');

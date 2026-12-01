@@ -122,6 +122,25 @@ class CustomerAssistantTest extends TestCase
         $this->assertArrayHasKey('error', $this->tools(null, 'my_points'));
     }
 
+    public function test_the_robot_answer_comes_with_its_voice_and_the_chat_answer_does_not(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        config(['services.azure_speech.key' => 'az', 'services.azure_speech.region' => 'uaenorth', 'services.gemini_tts.key' => null]);
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        Http::fake([
+            'api.anthropic.com/*' => Http::response($this->text('أهلين! شو بدك اليوم؟')),
+            'uaenorth.tts.speech.microsoft.com/*' => Http::response(str_repeat('M', 400), 200, ['Content-Type' => 'audio/mpeg']),
+        ]);
+
+        $this->postJson('/api/v1/assistant', ['message' => 'مرحبا', 'via' => 'robot'], $this->auth($customer))->assertOk()
+            ->assertJsonPath('audio.type', 'audio/mpeg')->assertJsonPath('audio.data', base64_encode(str_repeat('M', 400)));
+        $this->postJson('/api/v1/assistant', ['message' => 'مرحبا'], $this->auth($customer))->assertOk()->assertJsonPath('audio', null);
+
+        // No voice service: no audio, the answer still comes.
+        config(['services.azure_speech.key' => null]);
+        $this->postJson('/api/v1/assistant', ['message' => 'مرحبا', 'via' => 'robot'], $this->auth($customer))->assertOk()->assertJsonPath('audio', null);
+    }
+
     public function test_the_robot_knows_which_orders_really_went_out(): void
     {
         $shop = $this->shop('clothing');
