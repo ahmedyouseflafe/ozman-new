@@ -11,6 +11,13 @@ return [
     ],
 
     // Natural voices for the assistants (Azure neural text to speech). Without a key the apps use the phone's own voice.
+    // The shops' product photo studio: clean backgrounds, soft shadows and light on the shop's own photos.
+    // A key that starts with sandbox_ is Photoroom's free test mode (pictures come back watermarked).
+    'photoroom' => [
+        'key' => env('PHOTOROOM_API_KEY'),
+        'daily_limit' => (int) env('PHOTOROOM_DAILY_LIMIT', 30),
+    ],
+
     'azure_speech' => [
         'key' => env('AZURE_SPEECH_KEY'),
         'region' => env('AZURE_SPEECH_REGION', 'westeurope'),

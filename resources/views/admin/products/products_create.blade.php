@@ -202,6 +202,7 @@
                                         إضافية</span><span class="card-sub">يمكن اختيار أكثر من صورة أو
                                         GIF</span></span></label>
                         </div>
+                        @include('admin.products.photo_studio')
                     </section>
 
                     <section class="form-section" data-catalog-campaigns>

@@ -140,6 +140,7 @@
                             <label class="upload-box"><input type="file" name="video" accept="video/*"><span class="card-icon"><i class="ti ti-video"></i></span><span><span class="card-title">تغيير الفيديو</span><span class="card-sub">MP4 أو WebM</span></span></label>
                             <label class="upload-box"><input type="file" name="images[]" accept="image/*,.gif" multiple><span class="card-icon"><i class="ti ti-library-photo"></i></span><span><span class="card-title">إضافة صور</span><span class="card-sub">تضاف للمعرض الحالي وتدعم GIF</span></span></label>
                         </div>
+                        @include('admin.products.photo_studio')
                         <div class="preview-grid">
                             @if($product->main_image)
                                 <div class="preview-item">

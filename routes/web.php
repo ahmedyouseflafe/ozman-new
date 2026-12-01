@@ -485,6 +485,7 @@ Route::middleware(['auth', 'admin.access'])->group(function () {
     Route::post('/products/store', [ProductController::class, 'store'])->name('products.store');
     Route::get('/products/{product}/edit', [ProductController::class, 'edit'])->name('products.edit');
     // A product's 3D model for "see it in your room" (furniture).
+    Route::post('/products/photo-studio', [\App\Http\Controllers\ProductPhotoStudioController::class, 'web'])->middleware('throttle:10,1')->name('products.photo-studio');
     Route::get('/products/{product}/model-3d', [\App\Http\Controllers\Product3dController::class, 'page'])->name('products.model3d');
     Route::get('/products/{product}/model-3d/state', [\App\Http\Controllers\Product3dController::class, 'show'])->name('products.model3d.state');
     Route::post('/products/{product}/model-3d', [\App\Http\Controllers\Product3dController::class, 'upload'])->middleware('throttle:10,1')->name('products.model3d.upload');

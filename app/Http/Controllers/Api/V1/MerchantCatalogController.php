@@ -42,6 +42,8 @@ class MerchantCatalogController extends Controller
             'can_create' => ! in_array($shop->catalog_type, self::WEBSITE_ONLY_CREATION, true),
             'has_sizes' => $this->hasSizes($shop),
             'categories' => $this->categoriesOf($shop),
+            // The photo studio button shows once the service is set up.
+            'photo_studio' => app(\App\Services\Products\PhotoStudio::class)->configured(),
             'data' => $products->map(fn (Product $product) => $this->present($product)),
         ]);
     }
@@ -50,7 +52,8 @@ class MerchantCatalogController extends Controller
     {
         $shop = $this->shopOf($request->user(), $product);
 
-        return response()->json(['product' => $this->present($product->load('images'), true), 'has_sizes' => $this->hasSizes($shop), 'categories' => $this->categoriesOf($shop)]);
+        return response()->json(['product' => $this->present($product->load('images'), true), 'has_sizes' => $this->hasSizes($shop), 'categories' => $this->categoriesOf($shop),
+            'photo_studio' => app(\App\Services\Products\PhotoStudio::class)->configured()]);
     }
 
     public function store(Request $request, Shop $shop): JsonResponse

@@ -190,6 +190,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/merchant/products/{product:id}', [MerchantCatalogController::class, 'show'])->name('merchant.products.show');
         Route::post('/merchant/products/{product:id}', [MerchantCatalogController::class, 'update'])->middleware('throttle:120,1,merchant.products.update')->name('merchant.products.update');
         Route::delete('/merchant/products/{product:id}', [MerchantCatalogController::class, 'destroy'])->name('merchant.products.destroy');
+        Route::post('/merchant/shops/{shop:id}/photo-studio', [\App\Http\Controllers\ProductPhotoStudioController::class, 'app'])->middleware('throttle:10,1,merchant.photo-studio')->name('merchant.photo-studio');
         Route::get('/merchant/products/{product:id}/model-3d', [\App\Http\Controllers\Product3dController::class, 'show'])->name('merchant.products.model3d');
         Route::post('/merchant/products/{product:id}/model-3d', [\App\Http\Controllers\Product3dController::class, 'upload'])->middleware('throttle:10,1,merchant.model3d.upload')->name('merchant.products.model3d.upload');
         Route::post('/merchant/products/{product:id}/model-3d/size', [\App\Http\Controllers\Product3dController::class, 'size'])->name('merchant.products.model3d.size');

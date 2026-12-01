@@ -1,0 +1,55 @@
+# Puts the Photoroom key (the shops' product photo studio) on staging without anyone pasting it into a chat,
+# then makes one test picture to check it works.
+# Set the repository secret STAGING_PHOTOROOM_API_KEY first. A key that starts with sandbox_ is the free test
+# mode (watermarked pictures, 100 a day); the live key has no prefix.
+name: Staging photo studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      style:
+        description: "Test picture style: white, soft or scene"
+        default: "white"
+      dump:
+        description: "Print the test picture (base64) in the log"
+        type: boolean
+        default: false
+
+jobs:
+  set-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write PHOTOROOM_API_KEY into staging .env, then make a test picture
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          NEW_KEY: ${{ secrets.STAGING_PHOTOROOM_API_KEY }}
+          STYLE: ${{ inputs.style }}
+          DUMP: ${{ inputs.dump }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          NEW_KEY="$(printf '%s' "$NEW_KEY" | tr -d '\r\n ')"
+          STYLE="$(printf '%s' "$STYLE" | tr -d '\r\n ')"
+          if [ -z "$NEW_KEY" ]; then echo "::error::Add the repository secret STAGING_PHOTOROOM_API_KEY first."; exit 1; fi
+          if ! printf '%s' "$NEW_KEY" | grep -Eq '^[A-Za-z0-9_-]{20,}$'; then echo "::error::The secret doesn't look like a Photoroom key."; exit 1; fi
+          case "$STYLE" in white|soft|scene) ;; *) echo "::error::Style is white, soft or scene."; exit 1;; esac
+          FLAGS="--style=$STYLE"; if [ "$DUMP" = "true" ]; then FLAGS="$FLAGS --dump"; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # The key goes in the script text on stdin, not on any command line.
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'bash -s' <<REMOTE
+            set -e
+            cd ~/staging-app
+            export NEW_KEY='$NEW_KEY'
+            php -r '\$f = ".env"; \$env = file_get_contents(\$f); \$line = "PHOTOROOM_API_KEY=".getenv("NEW_KEY");
+              \$env = preg_match("/^PHOTOROOM_API_KEY=.*\$/m", \$env) ? preg_replace("/^PHOTOROOM_API_KEY=.*\$/m", \$line, \$env) : rtrim(\$env)."\n".\$line."\n";
+              file_put_contents(\$f, \$env);'
+            php artisan optimize:clear > /dev/null
+            echo "Staging now has a Photoroom key (ends with ...\${NEW_KEY: -4})."
+            php artisan ozman:photo-check $FLAGS
+          REMOTE
