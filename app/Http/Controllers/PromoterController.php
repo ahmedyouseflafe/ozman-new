@@ -341,7 +341,7 @@ class PromoterController extends Controller
 
     public function avatar(Request $request, PromoterProfile $profile)
     {
-        abort_unless($profile->isPublished() || $this->canPreview($request, $profile), 404);
+        abort_unless($profile->isPublished() || $this->canPreview($request, $profile) || $request->hasValidSignature(), 404);
 
         return $this->file($profile->avatar);
     }
@@ -355,7 +355,8 @@ class PromoterController extends Controller
 
     public function media(Request $request, PromoterPost $post, string $part = 'media')
     {
-        abort_unless($post->isVisible() || $this->canPreview($request, $post->profile), 404);
+        // A signed link: the owner's app (which can't send the login with a picture) sees hidden and waiting posts.
+        abort_unless($post->isVisible() || $this->canPreview($request, $post->profile) || $request->hasValidSignature(), 404);
         abort_unless(in_array($part, ['media', 'poster'], true), 404);
 
         return $this->file($post->$part);

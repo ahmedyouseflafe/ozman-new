@@ -219,6 +219,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/me/promoter/apply', [PromoterController::class, 'apply'])->middleware('throttle:5,1,promoters.apply')->name('promoters.apply');
         Route::get('/me/promoter', [PromoterController::class, 'mine'])->name('promoters.mine');
         Route::post('/me/promoter/profile', [PromoterController::class, 'updateProfile'])->middleware('throttle:20,1,promoters.profile')->name('promoters.profile');
+        Route::post('/me/promoter/caption', [PromoterController::class, 'caption'])->middleware('throttle:20,1,promoters.caption')->name('promoters.caption');
         Route::post('/me/promoter/posts', [PromoterController::class, 'storePost'])->middleware('throttle:20,1,promoters.posts.store')->name('promoters.posts.store');
         Route::patch('/me/promoter/posts/{post}', [PromoterController::class, 'updatePost'])->name('promoters.posts.update');
         Route::delete('/me/promoter/posts/{post}', [PromoterController::class, 'destroyPost'])->name('promoters.posts.destroy');

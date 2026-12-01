@@ -10,7 +10,8 @@ use App\Models\{PromoterGift, PromoterGiftSend, PromoterPost, PromoterProfile, P
 use App\Services\{FirebaseMessagingService, LoyaltyPoints, PromoterLevel};
 use Illuminate\Validation\ValidationException;
 use Illuminate\Http\{JsonResponse, Request};
-use Illuminate\Support\Facades\{Cache, DB};
+use Illuminate\Support\Facades\{Cache, DB, URL};
+use Illuminate\Validation\Rule;
 
 /**
  * Promoters (creators) in the app: the directory, a creator's page, following, gifts from loyalty
@@ -136,7 +137,7 @@ class PromoterController extends Controller
         $profile->loadCount(['followers', 'guestFollowers']);
         $gifts = $profile->giftSends()->with('user:id,name')->latest('id')->limit(30)->get();
 
-        return response()->json(['profile' => $this->card($profile) + [
+        return response()->json(['profile' => $this->card($profile, true) + [
             'bio' => $profile->bio, 'share_url' => $profile->publicUrl(),
             'pending' => $profile->isPending(), 'active' => (bool) $profile->is_active,
             'page_views' => (int) $profile->page_views, 'gift_points' => (int) $profile->gift_points,
@@ -168,6 +169,42 @@ class PromoterController extends Controller
 
         return response()->json(['post' => $this->post($post->load('shop'), true),
             'message' => $post->kind === 'story' ? 'تم نشر الستوري بصفحتك لمدة 24 ساعة.' : 'تم نشر المحتوى بصفحتك.'], 201);
+    }
+
+    /**
+     * The writing helper: Claude writes the post (or story) from the photo, the shop and the promoter's idea.
+     * The promoter reads it, changes what they like, and publishes it themselves.
+     */
+    public function caption(Request $request, \App\Services\Social\PromoterCaptionWriter $writer): JsonResponse
+    {
+        $profile = $this->own($request->user());
+        $data = $request->validate([
+            'kind' => ['nullable', Rule::in(['post', 'story'])],
+            'language' => ['nullable', Rule::in(['ar', 'he', 'en'])],
+            'shop_id' => ['nullable', 'integer', Rule::exists('shops', 'id')->where('is_active', true)],
+            'idea' => ['nullable', 'string', 'max:500'],
+            'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+        ]);
+        if (! $writer->configured()) {
+            return response()->json(['message' => 'الكاتب الذكي مش متاح هلقيت.'], 503);
+        }
+        // Enough for a busy day of posting, so one account can't run up the bill.
+        $key = 'promoter_caption:'.$profile->id.':'.today()->toDateString();
+        if (Cache::get($key, 0) >= 40) {
+            return response()->json(['message' => 'وصلت حد الكتابة بالذكاء الاصطناعي لليوم. بترجع بكرة 🙏'], 429);
+        }
+        Cache::add($key, 0, now()->endOfDay());
+        Cache::increment($key);
+        try {
+            $caption = $writer->write($profile, $data['kind'] ?? 'post', $data['language'] ?? app()->getLocale(),
+                isset($data['shop_id']) ? Shop::find($data['shop_id']) : null, $data['idea'] ?? null, $request->file('image'));
+        } catch (\RuntimeException $e) {
+            report($e);
+
+            return response()->json(['message' => 'الكاتب الذكي ما قدر يكتب هلقيت، جرّب كمان شوي.'], 503);
+        }
+
+        return response()->json(['caption' => $caption]);
     }
 
     public function updatePost(Request $request, PromoterPost $post, SitePromoters $site): JsonResponse
@@ -211,13 +248,14 @@ class PromoterController extends Controller
         }
     }
 
-    private function card(PromoterProfile $profile): array
+    /** [owner]: the promoter's own view, where pictures come through signed links (see [mediaUrl]). */
+    private function card(PromoterProfile $profile, bool $owner = false): array
     {
         $level = $profile->level();
 
         return [
             'id' => $profile->id, 'slug' => $profile->slug, 'name' => $profile->display_name,
-            'avatar' => $profile->avatar ? route('promoters.avatar', $profile) : null,
+            'avatar' => $profile->avatar ? ($owner ? URL::temporarySignedRoute('promoters.avatar', now()->addHours(12), $profile) : route('promoters.avatar', $profile)) : null,
             'followers' => $profile->followerTotal(),
             'posts_count' => isset($profile->posts_count) ? (int) $profile->posts_count : null,
             'level' => ['key' => $level['key'], 'name' => __($level['name']), 'icon' => $level['icon'], 'progress' => $level['progress'],
@@ -225,12 +263,21 @@ class PromoterController extends Controller
         ];
     }
 
+    /**
+     * The app loads pictures without the login, so the public link only works for what's public. The owner's own
+     * list (hidden posts, a page still waiting for approval) gets signed links that work for 12 hours.
+     */
+    private function mediaUrl(PromoterPost $post, string $part, bool $owner): string
+    {
+        return $owner ? URL::temporarySignedRoute('promoters.media', now()->addHours(12), [$post, $part]) : route('promoters.media', [$post, $part]);
+    }
+
     private function post(PromoterPost $post, bool $owner = false): array
     {
         return [
             'id' => $post->id, 'kind' => $post->kind, 'type' => $post->type, 'caption' => $post->caption,
-            'media' => route('promoters.media', [$post, 'media']),
-            'poster' => $post->poster ? route('promoters.media', [$post, 'poster']) : null,
+            'media' => $this->mediaUrl($post, 'media', $owner),
+            'poster' => $post->poster ? $this->mediaUrl($post, 'poster', $owner) : null,
             'shop' => $post->shop?->is_active ? ['id' => $post->shop->id, 'name' => $post->shop->name] : null,
             'created_at' => $post->created_at?->toIso8601String(),
             'expires_at' => $post->expires_at?->toIso8601String(),
