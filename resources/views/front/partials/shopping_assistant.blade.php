@@ -65,6 +65,12 @@
         notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
         talk: @json(__('احكي معي وأنا بطلبلك')), talkOn: @json(__('عم نحكي… اكبس 🤖 لتوقف')), resume: @json(__('كمّل الحكي 🎙️')),
         busy: @json(__('سألتني كثير بسرعة 😅 استنّى دقيقة وجرّب كمان مرة.')),
+        micDenied: @json(__('الميكروفون مسكّر لهالموقع. اكبس على القفل جنب عنوان الموقع واسمح بالميكروفون، وبعدين اكبسني.')),
+        micMissing: @json(__('ما لقيت ميكروفون على هالجهاز.')),
+        micSilent: @json(__('ما عم يوصلني صوت 🎙️ تأكد إن الميكروفون شغال، أو اكتبلي 💬')),
+        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')),
+        speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
+        sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
 
@@ -438,18 +444,35 @@
         if (!on) { stopTalk?.(); stopTalk = null; window.OzmanVoice?.stopSpeaking(); flyText(''); flyHome(); }
         else { showFly(true); panel.hidden = true; fab.hidden = true; }
     };
+    // Ends the conversation with a line in her bubble that says why (it stays there until the next tap).
+    const stopWith = (line) => { setTalk(false); flyText(line); note(line, 'oz-sa-error'); };
     async function talkLoop() {
-        let quiet = 0;
+        let quiet = 0, heardAudio = false;
+        const mic = await window.OzmanVoice.micReady();
+        if (!talking) return;
+        if (mic === 'denied') { stopWith(T.micDenied); return; }
+        if (mic === 'missing') { stopWith(T.micMissing); return; }
         while (talking) {
+            let gotAudio = false, failure = '';
             const text = await new Promise((resolve) => {
                 flyText(T.listening);
                 stopTalk = window.OzmanVoice.listen({lang: voiceLang, onText: (t) => { input.value = t; flyText(`«${t}»`); },
-                    onError: (error) => { if (error === 'not-allowed' || error === 'service-not-allowed') { note(T.noMic, 'oz-sa-error'); setTalk(false); } resolve(''); },
+                    onStatus: (status) => { if (status === 'audio' || status === 'speech') gotAudio = heardAudio = true; },
+                    onError: (error) => { failure = error; resolve(''); },
                     onEnd: (t) => resolve(t)});
             });
             stopTalk = null; input.value = '';
             if (!talking) break;
-            if (!text.trim()) { if (++quiet >= 3) setTalk(false); continue; }
+            if (failure === 'not-allowed' || failure === 'service-not-allowed') { stopWith(T.micDenied); break; }
+            if (failure === 'audio-capture') { stopWith(T.micMissing); break; }
+            if (failure === 'network') { stopWith(T.speechNet); break; }
+            if (!text.trim()) {
+                // The browser never got sound from the mic: say so instead of listening on and on.
+                if (!gotAudio && !heardAudio) { stopWith(T.micSilent); break; }
+                if (++quiet >= 2) { setTalk(false); flyText(T.sleepy); break; }
+                flyText(T.notHeard); await new Promise((r) => setTimeout(r, 1200));
+                continue;
+            }
             quiet = 0;
             const bye = GOODBYE.test(text);
             const next = await ask(text, {robot: true});

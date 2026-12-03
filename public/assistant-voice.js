@@ -151,7 +151,7 @@
     /** Listens until the person has finished talking: the browser stops at the first short breath, so it is started
         again and the pieces are joined; it ends after ~2.8s of silence, or when stop() is called (a tap on the mic).
         onText gets the words as they come; onEnd the final text. Returns a stop function. */
-    const listen = ({lang, onText, onEnd, onError}) => {
+    const listen = ({lang, onText, onEnd, onError, onStatus}) => {
         stopSpeaking();
         let said = '', current = '', finished = false, stopAsked = false, recognition = null;
         let lastHeard = Date.now();
@@ -175,6 +175,9 @@
             recognition.interimResults = true;
             recognition.continuous = false;
             recognition.maxAlternatives = 1;
+            // What the browser is doing, so a silent mic can be told apart from a quiet person.
+            recognition.onaudiostart = () => onStatus?.('audio');
+            recognition.onspeechstart = () => onStatus?.('speech');
             recognition.onresult = (event) => {
                 const heard = Array.from(event.results).map((r) => r[0].transcript).join(' ').trim();
                 if (heard !== current) lastHeard = Date.now();
@@ -183,14 +186,14 @@
             };
             recognition.onerror = (event) => {
                 // "no-speech" / "aborted" are just pauses; anything else (no permission, no mic) ends listening.
-                if (!['no-speech', 'aborted'].includes(event.error)) { onError?.(event.error); finish(); }
+                if (!['no-speech', 'aborted'].includes(event.error)) { console.warn('[Fulla] speech recognition:', event.error); onError?.(event.error); finish(); }
             };
             recognition.onend = () => {
                 if (finished) return;
                 if (current.trim()) { said = all(); current = ''; }
                 if (stopAsked) finish(); else setTimeout(round, 120);
             };
-            try { recognition.start(); } catch (e) { finish(); }
+            try { recognition.start(); } catch (e) { console.warn('[Fulla] speech recognition could not start:', e?.message); setTimeout(() => { try { recognition.start(); } catch (_) { onError?.('start'); finish(); } }, 300); }
         };
         const watch = setInterval(() => {
             const quiet = Date.now() - lastHeard;
@@ -200,9 +203,28 @@
         return () => { stopAsked = true; try { recognition?.stop(); } catch (e) {} };
     };
 
+    /** Asks for the microphone right away (inside the tap), so the browser's question shows now and a refusal or a
+        missing mic is known before listening: resolves 'ok', 'denied', 'missing' or 'failed'. */
+    const micReady = async () => {
+        try {
+            if (navigator.permissions?.query) {
+                const state = (await navigator.permissions.query({name: 'microphone'}).catch(() => null))?.state;
+                if (state === 'granted') return 'ok';
+                if (state === 'denied') return 'denied';
+            }
+            if (!navigator.mediaDevices?.getUserMedia) return 'ok';
+            const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+            stream.getTracks().forEach((track) => track.stop());
+            return 'ok';
+        } catch (e) {
+            console.warn('[Fulla] microphone:', e?.name);
+            return e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotFoundError' ? 'missing' : 'failed';
+        }
+    };
+
     window.speechSynthesis?.getVoices(); // loads the voice list early in Chrome
     window.OzmanVoice = {
-        canListen: !!Recognition, listen, speak, speakThen, stopSpeaking, playAudio,
+        canListen: !!Recognition, listen, speak, speakThen, stopSpeaking, playAudio, micReady,
         /** True from asking for a reading until it ends. */
         busy: () => busy,
         configure(options) { Object.assign(config, options || {}); },
