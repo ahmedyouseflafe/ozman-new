@@ -21,9 +21,14 @@
         .replace(/\*\*(.+?)\*\*/g, '$1').replace(/^#{1,3}\s+/gm, '').replace(/^\s*(?:[-•*]|\d+[.)])\s+/gm, '')
         .replace(/https?:\/\/\S+/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s+\n/g, '\n').trim();
 
-    // Google's reader takes short pieces: split at sentence ends, then at commas, under ~180 characters.
+    // Google's reader takes short pieces (under ~180 characters): whole sentences packed together, long ones cut at commas.
     const pieces = (text) => {
         const out = [];
+        let packed = '';
+        const keep = (piece) => {
+            if (packed && (packed + ' ' + piece).length > 180) { out.push(packed); packed = piece; }
+            else packed = packed ? packed + ' ' + piece : piece;
+        };
         for (const sentence of text.split(/(?<=[.!؟?\n])\s+/)) {
             let rest = sentence.trim();
             while (rest.length > 180) {
@@ -31,11 +36,12 @@
                 if (cut < 60) cut = rest.lastIndexOf(',', 180);
                 if (cut < 60) cut = rest.lastIndexOf(' ', 180);
                 if (cut < 60) cut = 180;
-                out.push(rest.slice(0, cut + 1).trim());
+                keep(rest.slice(0, cut + 1).trim());
                 rest = rest.slice(cut + 1).trim();
             }
-            if (rest) out.push(rest);
+            if (rest) keep(rest);
         }
+        if (packed) out.push(packed);
         return out;
     };
 
@@ -49,7 +55,6 @@
         fireStart();
     };
 
-    // The browser's own voice, or the site's Google reader.
     // The browser's own voice, or the site's Google reader. Resolves when it has finished.
     const speakLocally = (words, lang, myTurn) => new Promise((resolve) => {
         const code = speechLang(lang), short = code.slice(0, 2);
@@ -61,17 +66,17 @@
             utterance.onend = utterance.onerror = () => resolve();
             window.speechSynthesis.speak(utterance);
         } else if (ttsUrl[short]) {
-            queue = pieces(words);
-            const next = () => {
-                const piece = queue.shift();
-                if (!piece || myTurn !== turn) { audio = null; resolve(); return; }
-                audio = new Audio(`${ttsUrl[short]}?text=${encodeURIComponent(piece)}`);
-                audio.onplaying = started;
-                audio.onended = next;
-                audio.onerror = () => { queue = []; audio = null; resolve(); };
-                audio.play().catch(() => { queue = []; audio = null; resolve(); });
-            };
-            next();
+            // All pieces are asked for at once and joined into one recording, so she talks without stopping between
+            // sentences (one by one, every piece waited a second or more for the next).
+            const chunks = pieces(words);
+            Promise.all(chunks.map((piece) => fetch(`${ttsUrl[short]}?text=${encodeURIComponent(piece)}`)
+                .then((r) => (r.ok ? r.blob() : null)).catch(() => null)))
+                .then((blobs) => {
+                    const good = blobs.filter((b) => b && b.size > 0);
+                    if (!good.length || myTurn !== turn) { resolve(); return; }
+                    const url = URL.createObjectURL(new Blob(good, {type: 'audio/mpeg'}));
+                    playUrl(url, myTurn).then(resolve);
+                });
         } else {
             resolve();
         }
@@ -114,12 +119,20 @@
         face('thinking');
         const short = String(lang || 'ar').slice(0, 2);
         // Both parts are asked for at once; the first plays as soon as it's ready.
-        const jobs = parts(words).map((piece) => fetchPart(piece, short));
-        for (const job of jobs) {
-            const result = await job;
+        const texts = parts(words);
+        const jobs = texts.map((piece) => fetchPart(piece, short));
+        for (let i = 0; i < jobs.length; i++) {
+            const result = await jobs[i];
             if (myTurn !== turn) { if (result.url) URL.revokeObjectURL(result.url); return; }
             if (result.url) await playUrl(result.url, myTurn);
-            else await speakLocally(result.spoken, lang, myTurn);
+            else {
+                // No natural voice: the device reads everything that's left in one go, without a break between parts.
+                const rest = [result.spoken];
+                for (let j = i + 1; j < jobs.length; j++) { const r = await jobs[j]; if (r.url) URL.revokeObjectURL(r.url); rest.push(r.spoken || texts[j]); }
+                if (myTurn !== turn) return;
+                await speakLocally(rest.filter(Boolean).join(' '), lang, myTurn);
+                break;
+            }
             if (myTurn !== turn) return;
         }
         fireStart();
