@@ -58,6 +58,19 @@ jobs:
             git pull --ff-only origin main
             php artisan migrate --force
             php artisan optimize:clear
+
+            # The site is served from public_html, a separate copy of public/: bring new and changed
+            # pictures, styles and scripts over (nothing is deleted; its own index.php, .htaccess and storage link stay).
+            copied=0
+            list=$(mktemp)
+            (cd public && find . -type f ! -path './storage/*' ! -name index.php ! -name .htaccess | sed 's#^\./##') > "$list"
+            while IFS= read -r rel; do
+              if [ ! -e "public_html/$rel" ] || ! cmp -s "public/$rel" "public_html/$rel"; then
+                mkdir -p "public_html/$(dirname "$rel")"; cp -p "public/$rel" "public_html/$rel"; copied=$((copied+1))
+              fi
+            done < "$list"
+            rm -f "$list"
+            echo "Public files copied to public_html: $copied"
             echo "Live site moved from $before to $(git log -1 --format='%h %s')"
             echo "To go back: cd ~/domains/ozman.online && git reset --hard $before && php artisan optimize:clear"
           REMOTE
