@@ -62,8 +62,19 @@
         if (voice) {
             const utterance = new SpeechSynthesisUtterance(words);
             utterance.voice = voice; utterance.lang = voice.lang; utterance.rate = 1;
-            utterance.onstart = started;
-            utterance.onend = utterance.onerror = () => resolve();
+            // Chrome loses an utterance nothing holds on to (it stops mid-way and never says it ended), and its online
+            // voices stop by themselves after ~15 seconds unless nudged; both are handled here.
+            window.__ozUtterance = utterance;
+            let done = false, began = false;
+            const end = () => { if (done) return; done = true; clearInterval(nudge); window.__ozUtterance = null; resolve(); };
+            utterance.onstart = () => { began = true; started(); };
+            utterance.onend = utterance.onerror = end;
+            let ticks = 0;
+            const nudge = setInterval(() => {
+                if (myTurn !== turn) { end(); return; }
+                if (began && !window.speechSynthesis.speaking && !window.speechSynthesis.pending) { end(); return; }
+                if (++ticks % 10 === 0 && !voice.localService && window.speechSynthesis.speaking) { window.speechSynthesis.pause(); window.speechSynthesis.resume(); }
+            }, 1000);
             window.speechSynthesis.speak(utterance);
         } else if (ttsUrl[short]) {
             // All pieces are asked for at once and joined into one recording, so she talks without stopping between
@@ -161,12 +172,14 @@
         setTimeout(resolve, wait);
     });
 
-    /** Listens until the person has finished talking: the browser stops at the first short breath, so it is started
-        again and the pieces are joined; it ends after ~2.8s of silence, or when stop() is called (a tap on the mic).
-        onText gets the words as they come; onEnd the final text. Returns a stop function. */
+    /** Listens until the person has finished talking, and returns everything they said. Computers keep one listening
+        session open the whole time; phones' browsers stop at the first short breath, so there it is started again and
+        the pieces are joined. It ends after ~3s of silence while listening (the restart between pieces doesn't count),
+        or when stop() is called (a tap on the mic). onText gets the words as they come; onEnd the final text. */
+    const keepsListening = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     const listen = ({lang, onText, onEnd, onError, onStatus}) => {
         stopSpeaking();
-        let said = '', current = '', finished = false, stopAsked = false, recognition = null;
+        let said = '', current = '', finished = false, stopAsked = false, recognition = null, pausedAt = 0;
         let lastHeard = Date.now();
         const began = Date.now();
         const all = () => [said, current].filter((piece) => piece.trim()).join(' ').trim();
@@ -186,13 +199,17 @@
             recognition = new Recognition();
             recognition.lang = speechLang(lang);
             recognition.interimResults = true;
-            recognition.continuous = false;
+            recognition.continuous = keepsListening;
             recognition.maxAlternatives = 1;
             // What the browser is doing, so a silent mic can be told apart from a quiet person.
-            recognition.onaudiostart = () => onStatus?.('audio');
-            recognition.onspeechstart = () => onStatus?.('speech');
+            recognition.onaudiostart = () => {
+                // The time the mic was off between pieces doesn't count as silence.
+                if (pausedAt) { lastHeard += Date.now() - pausedAt; pausedAt = 0; }
+                onStatus?.('audio');
+            };
+            recognition.onspeechstart = () => { lastHeard = Date.now(); onStatus?.('speech'); };
             recognition.onresult = (event) => {
-                const heard = Array.from(event.results).map((r) => r[0].transcript).join(' ').trim();
+                const heard = Array.from(event.results).map((r) => r[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
                 if (heard !== current) lastHeard = Date.now();
                 current = heard;
                 onText?.(all(), false);
@@ -204,13 +221,17 @@
             recognition.onend = () => {
                 if (finished) return;
                 if (current.trim()) { said = all(); current = ''; }
-                if (stopAsked) finish(); else setTimeout(round, 120);
+                pausedAt = Date.now();
+                if (stopAsked) finish(); else setTimeout(round, 60);
             };
             try { recognition.start(); } catch (e) { console.warn('[Fulla] speech recognition could not start:', e?.message); setTimeout(() => { try { recognition.start(); } catch (_) { onError?.('start'); finish(); } }, 300); }
         };
         const watch = setInterval(() => {
-            const quiet = Date.now() - lastHeard;
-            if (Date.now() - began > 90000 || (all() && quiet > 2800) || (!all() && quiet > 8000)) finish();
+            // Silence is counted only while the mic is on; a restart that never comes back ends it after 4 s.
+            const now = Date.now();
+            const quiet = (pausedAt || now) - lastHeard;
+            const stuck = pausedAt && now - pausedAt > 4000;
+            if (now - began > 90000 || (all() && (quiet > 3000 || stuck)) || (!all() && now - lastHeard > 8000)) finish();
         }, 250);
         round();
         return () => { stopAsked = true; try { recognition?.stop(); } catch (e) {} };

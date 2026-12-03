@@ -83,6 +83,10 @@ class CustomerAssistantTools
     /** Pages the robot can open on the customer's screen. */
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
+    /** More pages of the website (the app has its own screens for these). */
+    public const WEB_PAGES = ['favourites', 'account', 'settings', 'invite', 'signup', 'home', 'shop_reviews', 'free_market', 'market_item',
+        'sell', 'promoters', 'real_estate', 'property', 'cars', 'business', 'privacy', 'delete_account'];
+
     public function definitions(?Shop $shop, bool $robot = false, bool $web = false): array
     {
         $type = ['type' => 'string', 'enum' => self::TYPES, 'description' => 'kind of shop'];
@@ -103,10 +107,12 @@ class CustomerAssistantTools
                     'lines' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 30, 'items' => ['type' => 'string']],
                     'customer_said_yes' => ['type' => 'boolean', 'description' => 'true only if their latest message confirms sending exactly these'],
                 ]]],
-            ['name' => 'open_page', 'description' => 'Open a page on the customer\'s screen right away: a product (its photos, price, options), a shop, their basket, their orders or their points'.($web ? ' (on the website the basket is your own basket panel; orders and points open their account page)' : '').'. Use it when they say show me / open it / let me see it, or when seeing it is the natural next step. product and shop need the id from search results.',
+            ['name' => 'open_page', 'description' => 'Open a page on the customer\'s screen right away: a product (its photos, price, options), a shop, their basket, their orders or their points'
+                .($web ? ' (on the website the basket is your own basket panel; orders and points open their account page). Website pages too: favourites (liked products and followed shops), account, settings (name, phone, photo, password, notifications), invite (their invite link), signup, home, shop_reviews (id = shop id), free_market, market_item (id = listing id), sell (put an item on the free market), promoters, real_estate, property (id = property id), cars, business (open your own shop on Ozman), privacy, delete_account' : '')
+                .'. Use it when they say show me / open it / let me see it, or when seeing it is the natural next step. product and shop need the id from search results.',
                 'input_schema' => ['type' => 'object', 'required' => ['page'], 'properties' => [
-                    'page' => ['type' => 'string', 'enum' => self::PAGES],
-                    'id' => ['type' => 'integer', 'description' => 'the product or shop id'],
+                    'page' => ['type' => 'string', 'enum' => $web ? [...self::PAGES, ...self::WEB_PAGES] : self::PAGES],
+                    'id' => ['type' => 'integer', 'description' => 'the product, shop, listing or property id'],
                 ]]]] : [];
 
         return [...$guide, ...$robotTools,
@@ -171,6 +177,42 @@ class CustomerAssistantTools
                     'time' => ['type' => 'string', 'description' => 'HH:MM, one of the free times'],
                     'notes' => ['type' => 'string', 'maxLength' => 500],
                 ]]],
+            ['name' => 'my_favourites', 'description' => 'The signed-in customer\'s favourites: the products they liked (❤️) and the shops whose offers they follow (🔔).',
+                'input_schema' => ['type' => 'object', 'properties' => (object) []]],
+            ['name' => 'follow_shop', 'description' => 'Follow a shop\'s offers for the signed-in customer (they get a notification when it puts something on offer), or stop following it. Do it when they ask ("تابعلي المحل", "بطّل تبعتلي عروضه").',
+                'input_schema' => ['type' => 'object', 'required' => ['shop_id', 'follow'], 'properties' => [
+                    'shop_id' => ['type' => 'integer'],
+                    'follow' => ['type' => 'boolean', 'description' => 'true to follow, false to stop'],
+                ]]],
+            ['name' => 'shop_reviews', 'description' => 'What customers said about a shop: its star rating, how many reviews, and the latest comments (with the shop\'s replies).',
+                'input_schema' => ['type' => 'object', 'required' => ['shop_id'], 'properties' => ['shop_id' => ['type' => 'integer']]]],
+            ['name' => 'rate_order', 'description' => 'Leave the signed-in customer\'s review (1–5 stars and an optional comment) on one of their own delivered or completed orders; one review per order, shown on the shop\'s page. Only when their latest message gives the stars (or clearly says how many), never on your own.',
+                'input_schema' => ['type' => 'object', 'required' => ['order_number', 'rating', 'customer_gave_rating'], 'properties' => [
+                    'order_number' => ['type' => 'string'],
+                    'rating' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 5],
+                    'comment' => ['type' => 'string', 'maxLength' => 1000, 'description' => 'their own words, if they said something about it'],
+                    'customer_gave_rating' => ['type' => 'boolean', 'description' => 'true only if their latest message says this rating'],
+                ]]],
+            ['name' => 'my_invite', 'description' => 'The signed-in customer\'s invite-a-friend code and link, the points they get per friend, and how many friends joined.',
+                'input_schema' => ['type' => 'object', 'properties' => (object) []]],
+            ['name' => 'search_market', 'description' => 'Search the free market (المتجر الحر): things community members sell themselves (used or new). Returns id, title, price, condition, city.',
+                'input_schema' => ['type' => 'object', 'properties' => [
+                    'query' => ['type' => 'string'],
+                    'city' => ['type' => 'string'],
+                    'max_price' => ['type' => 'number', 'minimum' => 0],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10],
+                ]]],
+            ['name' => 'search_properties', 'description' => 'Search real estate on Ozman (homes and other properties for rent or sale from real-estate companies). Returns id, title, rent or sale, type, price, city, neighborhood, rooms, area, company.',
+                'input_schema' => ['type' => 'object', 'properties' => [
+                    'query' => ['type' => 'string'],
+                    'purpose' => ['type' => 'string', 'enum' => ['rent', 'sale']],
+                    'city' => ['type' => 'string'],
+                    'max_price' => ['type' => 'number', 'minimum' => 0],
+                    'min_rooms' => ['type' => 'number', 'minimum' => 0],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10],
+                ]]],
+            ['name' => 'search_promoters', 'description' => 'Find promoters (community members who post stories and videos about shops) by name or what they talk about. Returns name, a short bio and followers.',
+                'input_schema' => ['type' => 'object', 'properties' => ['query' => ['type' => 'string'], 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 10]]]],
             ['name' => 'show_products', 'description' => 'Show product cards under your answer (photo, price, open button, add to basket). Use it whenever you recommend products. Up to 6 ids from search results.',
                 'input_schema' => ['type' => 'object', 'required' => ['product_ids'], 'properties' => ['product_ids' => ['type' => 'array', 'items' => ['type' => 'integer'], 'maxItems' => 6]]]],
             ['name' => 'show_shops', 'description' => 'Show shop cards under your answer (logo, open now, open button). Up to 6 ids from search results.',
@@ -222,16 +264,23 @@ class CustomerAssistantTools
     {
         $page = (string) ($input['page'] ?? '');
         $id = (int) ($input['id'] ?? 0);
-        if (! in_array($page, self::PAGES, true)) {
-            throw new \InvalidArgumentException('Unknown page. Use one of: '.implode(', ', self::PAGES));
+        $pages = $this->surface === 'web' ? [...self::PAGES, ...self::WEB_PAGES] : self::PAGES;
+        if (! in_array($page, $pages, true)) {
+            throw new \InvalidArgumentException('Unknown page. Use one of: '.implode(', ', $pages));
         }
         if ($page === 'product' && ! $this->products()->whereKey($id)->exists()) {
             throw new \InvalidArgumentException('No product with this id on sale.');
         }
-        if ($page === 'shop' && ! Shop::where('is_active', true)->whereKey($id)->exists()) {
+        if (in_array($page, ['shop', 'shop_reviews'], true) && ! Shop::where('is_active', true)->whereKey($id)->exists()) {
             throw new \InvalidArgumentException('No shop with this id.');
         }
-        $cards['open'] = ['page' => $page, 'id' => in_array($page, ['product', 'shop'], true) ? $id : null];
+        if ($page === 'market_item' && ! \App\Models\MarketListing::visible()->whereKey($id)->exists()) {
+            throw new \InvalidArgumentException('No free-market item with this id.');
+        }
+        if ($page === 'property' && ! \App\Models\RealEstateProperty::published()->whereKey($id)->exists()) {
+            throw new \InvalidArgumentException('No property with this id.');
+        }
+        $cards['open'] = ['page' => $page, 'id' => in_array($page, ['product', 'shop', 'shop_reviews', 'market_item', 'property'], true) ? $id : null];
 
         return ['opened' => $page, 'note' => 'It opens on their screen as your reply is read. Say it in a few words ("هيو قدامك").'];
     }
@@ -268,6 +317,14 @@ class CustomerAssistantTools
                 'check_coupon' => $this->checkCoupon($input, $user),
                 'salon_availability' => $this->salonAvailability($input),
                 'propose_booking' => $this->proposeBooking($input, $user, $conversation, $cards),
+                'my_favourites' => $this->myFavourites($user),
+                'follow_shop' => $this->followShop($input, $user),
+                'shop_reviews' => $this->shopReviews((int) ($input['shop_id'] ?? 0)),
+                'rate_order' => $this->rateOrder($input, $user),
+                'my_invite' => $this->myInvite($user),
+                'search_market' => $this->searchMarket($input),
+                'search_properties' => $this->searchProperties($input),
+                'search_promoters' => $this->searchPromoters($input),
                 'show_products' => $this->show('products', $input['product_ids'] ?? [], $cards),
                 'show_shops' => $this->show('shops', $input['shop_ids'] ?? [], $cards),
                 'guide_to' => $this->guide($input['steps'] ?? [], $cards),
@@ -375,7 +432,7 @@ class CustomerAssistantTools
         }
         $shops = $query->withCount(['products' => fn ($q) => $q->where('is_active', true)])->orderByDesc('products_count')->limit(60)->get();
         if (! empty($input['open_now'])) {
-            $shops = $shops->filter(fn (Shop $s) => $this->openNow($s) !== false && ($s->is_accepting_orders ?? true));
+            $shops = $shops->filter(fn (Shop $s) => $this->openNow($s));
         }
         $limit = max(1, min(20, (int) ($input['limit'] ?? 10)));
 
@@ -558,6 +615,152 @@ class CustomerAssistantTools
                 'status' => $labels[$a->status] ?? $a->status, 'past' => $a->appointment_at->isPast()])->all()];
     }
 
+    // ── Favourites, follows, reviews, invites ───────────────────────────────
+
+    private function myFavourites(?User $user): array
+    {
+        $user = $this->needUser($user);
+        $ids = \App\Models\ProductLike::where('user_id', $user->id)->latest('id')->limit(30)->pluck('product_id');
+        $products = $this->products()->with('shop')->whereIn('products.id', $ids)->get()->sortBy(fn ($p) => $ids->search($p->id))->values();
+        $shops = Shop::where('is_active', true)->whereIn('id', \App\Models\ShopFollow::where('user_id', $user->id)->select('shop_id'))->orderBy('name')->get();
+
+        return ['liked_products' => $products->map(fn ($p) => $this->productRow($p))->all(),
+            'followed_shops' => $shops->map(fn ($s) => $this->shopRow($s))->all()];
+    }
+
+    private function followShop(array $input, ?User $user): array
+    {
+        $user = $this->needUser($user);
+        $shop = Shop::where('is_active', true)->find((int) ($input['shop_id'] ?? 0));
+        if (! $shop) {
+            throw new \InvalidArgumentException('No shop with this id.');
+        }
+        $follow = (bool) ($input['follow'] ?? true);
+        app(\App\Services\ShopFollows::class)->set($user, $shop, $follow);
+
+        return ['shop' => $shop->name, 'following' => $follow, 'note' => $follow
+            ? 'Done: they get a notification when this shop puts something on offer. Tell them in a few words.'
+            : 'Done: no more offer notifications from this shop.'];
+    }
+
+    private function shopReviews(int $id): array
+    {
+        $shop = Shop::where('is_active', true)->find($id);
+        if (! $shop) {
+            throw new \InvalidArgumentException('No shop with this id.');
+        }
+        $latest = \App\Models\ShopReview::where('shop_id', $shop->id)->where('is_visible', true)->latest('id')->limit(6)->get()
+            ->map(fn ($r) => array_filter(['stars' => $r->rating, 'comment' => $r->comment ? Str::limit($r->comment, 200) : null,
+                'shop_reply' => $r->reply ? Str::limit($r->reply, 160) : null, 'date' => $r->created_at?->format('Y-m-d')]))->all();
+
+        return ['shop' => $shop->name] + \App\Models\ShopReview::summaryFor($shop->id) + ['latest' => $latest];
+    }
+
+    private function rateOrder(array $input, ?User $user): array
+    {
+        $user = $this->needUser($user);
+        if (($input['customer_gave_rating'] ?? false) !== true) {
+            return ['error' => 'Not saved. Ask how many stars (1–5) they give it; save only the rating they say.'];
+        }
+        $rating = (int) ($input['rating'] ?? 0);
+        if ($rating < 1 || $rating > 5) {
+            throw new \InvalidArgumentException('The rating is 1 to 5 stars.');
+        }
+        $order = FrontOrder::with('shop')->where('user_id', $user->id)->where('order_number', (string) ($input['order_number'] ?? ''))->first();
+        if (! $order) {
+            throw new \InvalidArgumentException('No order of theirs with this number. Check my_orders.');
+        }
+        if (! in_array($order->status, ['completed', 'delivered'], true)) {
+            throw new \InvalidArgumentException('This order has not reached them yet; it can be rated after it is delivered.');
+        }
+        if (\App\Models\ShopReview::where('front_order_id', $order->id)->exists()) {
+            throw new \InvalidArgumentException('They already rated this order.');
+        }
+        $comment = trim((string) ($input['comment'] ?? ''));
+        $review = \App\Models\ShopReview::create(['shop_id' => $order->shop_id, 'user_id' => $user->id, 'front_order_id' => $order->id,
+            'rating' => $rating, 'comment' => $comment !== '' ? mb_substr($comment, 0, 1000) : null]);
+        // The owner hears about it on the phone, as with a review from the app.
+        try {
+            $tokens = \App\Models\PushDevice::where('user_id', $order->shop?->user_id)->pluck('token');
+            if ($tokens->isNotEmpty()) {
+                app(\App\Services\FirebaseMessagingService::class)->sendToTokens($tokens, __('تقييم جديد ⭐ :stars', ['stars' => $rating.'/5']),
+                    $review->comment ? mb_strimwidth($review->comment, 0, 120, '…') : __('على الطلب :number', ['number' => $order->order_number]),
+                    $order->shop->publicUrl(), ['type' => 'shop_review', 'shop_id' => $order->shop_id, 'review_id' => $review->id]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return ['saved' => true, 'shop' => $order->shop?->name, 'stars' => $rating, 'note' => 'Saved and shown on the shop\'s page. Thank them in a few words.'];
+    }
+
+    private function myInvite(?User $user): array
+    {
+        $invite = app(\App\Services\Invites::class)->summary($this->needUser($user));
+
+        return $invite['enabled'] ? $invite + ['how' => 'They send the link to a friend; when the friend signs up and their first order is completed, the customer gets the points.']
+            : ['enabled' => false, 'note' => 'Inviting friends for points is not running right now.'];
+    }
+
+    // ── Free market, real estate, promoters ─────────────────────────────────
+
+    private function searchMarket(array $input): array
+    {
+        $q = \App\Models\MarketListing::visible();
+        foreach ($this->words((string) ($input['query'] ?? '')) as $word) {
+            $q->where(fn ($w) => $w->where('title', 'like', $word)->orWhere('description', 'like', $word)->orWhere('category', 'like', $word));
+        }
+        if (filled($input['city'] ?? null)) {
+            $q->where('city', 'like', '%'.$this->escape((string) $input['city']).'%');
+        }
+        if (isset($input['max_price'])) {
+            $q->where('price', '<=', (float) $input['max_price']);
+        }
+
+        return ['items' => $q->latest('id')->limit(min(10, max(1, (int) ($input['limit'] ?? 6))))->get()
+            ->map(fn ($l) => ['id' => $l->id, 'title' => $l->title, 'price' => (float) $l->price, 'condition' => $l->condition, 'city' => $l->city,
+                'category' => $l->category])->all(),
+            'how' => 'Open one with open_page market_item; they order it from its page and the seller contacts them.'];
+    }
+
+    private function searchProperties(array $input): array
+    {
+        $q = \App\Models\RealEstateProperty::published()->with('shop:id,name,slug')->whereHas('shop', fn ($s) => $s->where('is_active', true));
+        foreach ($this->words((string) ($input['query'] ?? '')) as $word) {
+            $q->where(fn ($w) => $w->where('title', 'like', $word)->orWhere('description', 'like', $word)->orWhere('neighborhood', 'like', $word)->orWhere('property_type', 'like', $word));
+        }
+        if (in_array($input['purpose'] ?? null, ['rent', 'sale'], true)) {
+            $q->where('purpose', $input['purpose']);
+        }
+        if (filled($input['city'] ?? null)) {
+            $q->where('city', 'like', '%'.$this->escape((string) $input['city']).'%');
+        }
+        if (isset($input['max_price'])) {
+            $q->where('price', '<=', (float) $input['max_price']);
+        }
+        if (isset($input['min_rooms'])) {
+            $q->where('rooms', '>=', (float) $input['min_rooms']);
+        }
+
+        return ['properties' => $q->orderByDesc('is_featured')->latest('published_at')->limit(min(10, max(1, (int) ($input['limit'] ?? 6))))->get()
+            ->map(fn ($p) => array_filter(['id' => $p->id, 'title' => $p->title, 'purpose' => $p->purpose, 'type' => $p->property_type,
+                'price' => $p->price !== null ? (float) $p->price : null, 'currency' => $p->currency, 'city' => $p->city, 'neighborhood' => $p->neighborhood,
+                'rooms' => $p->rooms, 'area' => $p->area, 'company' => $p->shop?->name], fn ($v) => $v !== null && $v !== ''))->all(),
+            'how' => 'Open one with open_page property; they can send the company a question from its page.'];
+    }
+
+    private function searchPromoters(array $input): array
+    {
+        $q = \App\Models\PromoterProfile::published()->withCount('followers');
+        foreach ($this->words((string) ($input['query'] ?? '')) as $word) {
+            $q->where(fn ($w) => $w->where('display_name', 'like', $word)->orWhere('slug', 'like', $word)->orWhere('bio', 'like', $word));
+        }
+
+        return ['promoters' => $q->orderByDesc('followers_count')->limit(min(10, max(1, (int) ($input['limit'] ?? 6))))->get()
+            ->map(fn ($p) => ['name' => $p->display_name, 'bio' => Str::limit((string) $p->bio, 140), 'followers' => $p->followers_count])->all(),
+            'how' => 'The promoters page lists them all (open_page promoters); following one shows their new stories.'];
+    }
+
     // ── Coupons and bookings ─────────────────────────────────────────────────
 
     private function checkCoupon(array $input, ?User $user): array
@@ -686,15 +889,32 @@ class CustomerAssistantTools
         }
 
         $send = collect($cards['send']['lines'] ?? [])->filter(fn ($key) => is_string($key) && preg_match('/^L\d{1,2}$/', $key))->values()->all();
-        $open = isset($cards['open']['page']) && in_array($cards['open']['page'], self::PAGES, true)
+        $open = isset($cards['open']['page']) && in_array($cards['open']['page'], [...self::PAGES, ...self::WEB_PAGES], true)
             ? ['page' => $cards['open']['page'], 'id' => isset($cards['open']['id']) ? (int) $cards['open']['id'] : null] : null;
         if ($open) {
             // Where the website goes for it (the app opens its own screens and ignores this).
             $open['url'] = match ($open['page']) {
                 'product' => $open['id'] ? route('share.product', $open['id']) : null,
                 'shop' => ($found = Shop::where('is_active', true)->find($open['id'])) ? (Presenter::shop($found)['web_url'] ?? null) : null,
-                'orders' => route('community.account'),
+                'orders' => route('community.account', ['tab' => 'orders']),
                 'points' => route('community.account', ['tab' => 'points']),
+                'favourites' => route('community.account', ['tab' => 'likes']),
+                'account' => route('community.account'),
+                'settings' => route('community.account', ['tab' => 'settings']),
+                'invite' => route('community.account', ['tab' => 'points']).'#invite',
+                'signup' => route('community.login', ['tab' => 'register']),
+                'home' => route('home'),
+                'shop_reviews' => ($found = Shop::where('is_active', true)->find($open['id'])) ? route('shop.reviews', $found) : null,
+                'free_market' => route('market.index'),
+                'market_item' => $open['id'] ? route('market.show', $open['id']) : null,
+                'sell' => route('market.create'),
+                'promoters' => route('promoters.index'),
+                'real_estate' => route('real-estate.index'),
+                'property' => \App\Models\RealEstateProperty::published()->with('shop')->find($open['id'])?->publicUrl(),
+                'cars' => route('cars.preview'),
+                'business' => route('business'),
+                'privacy' => route('policies.privacy'),
+                'delete_account' => route('policies.delete-account'),
                 default => null,
             };
         }
@@ -729,22 +949,19 @@ class CustomerAssistantTools
     {
         return [
             'id' => $s->id, 'name' => $s->name, 'type' => $s->catalog_type, 'city' => $s->city,
-            'hours' => $s->open_time && $s->close_time ? substr($s->open_time, 0, 5).'–'.substr($s->close_time, 0, 5) : null,
+            'written_hours' => $s->open_time && $s->close_time ? substr($s->open_time, 0, 5).'–'.substr($s->close_time, 0, 5) : null,
             'open_now' => $this->openNow($s), 'accepting_orders' => (bool) ($s->is_accepting_orders ?? true),
         ];
     }
 
-    /** True/false from the shop's hours (local time), null when the hours are not set. Handles hours past midnight. */
-    private function openNow(Shop $s): ?bool
+    /**
+     * Open now = the shop's own open/closed switch, exactly what its page on the website and the app show (and what
+     * decides whether an order goes through). The written hours are only shown as information: shops often leave them
+     * wrong or old (e.g. 00:00–12:00 for a place that works all evening), so they never make an open shop "closed".
+     */
+    private function openNow(Shop $s): bool
     {
-        if (! $s->open_time || ! $s->close_time) {
-            return null;
-        }
-        $now = now(self::TZ)->format('H:i');
-        $open = substr($s->open_time, 0, 5);
-        $close = substr($s->close_time, 0, 5);
-
-        return $open <= $close ? ($now >= $open && $now < $close) : ($now >= $open || $now < $close);
+        return (bool) ($s->is_accepting_orders ?? true);
     }
 
     /** LIKE patterns for the meaningful words of a search. */
