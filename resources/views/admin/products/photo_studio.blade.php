@@ -1,4 +1,6 @@
-{{-- The photo studio: the shop's own product photo, made over (clean background, soft shadow, better light). --}}
+{{-- The photo studio: the shop's own product photo, made over (clean background, soft shadow, better light).
+     Shown only once the service has its key, so shops never see a button that can't work. --}}
+@if (app(\App\Services\Products\PhotoStudio::class)->configured())
 <div class="photo-studio" data-photo-studio="{{ route('products.photo-studio') }}" @isset($product) data-product-id="{{ $product->id }}" data-current="{{ $product->main_image ? asset($product->main_image) : '' }}" @endisset>
     <div class="photo-studio-head">
         <span class="card-icon"><i class="ti ti-sparkles"></i></span>
@@ -91,3 +93,4 @@ document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[
 }));
 </script>
 @endonce
+@endif

@@ -108,5 +108,8 @@ class ProductPhotoStudioTest extends TestCase
 
         $other = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
         $this->actingAs($other)->postJson(route('products.photo-studio'), ['product_id' => $product->id])->assertForbidden();
+        // Without the key the forms don't show the button at all.
+        config(['services.photoroom.key' => null]);
+        $this->actingAs($owner)->get(route('products.edit', $product))->assertOk()->assertDontSee('data-photo-studio', false);
     }
 }
