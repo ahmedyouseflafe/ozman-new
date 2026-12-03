@@ -1,4 +1,5 @@
-# Read-only: shows which services are set up on ozman.online (yes/no only, never the values) and whether the scheduler line exists.
+# Read-only: shows which services are set up on ozman.online (yes/no only, never the values), which code version is live,
+# and whether any file on the server was changed by hand.
 name: Production config check
 
 on:
@@ -34,4 +35,9 @@ jobs:
               \$w = config(\"services.web_push.key_file\"); echo \"web push keys: \", (filled(config(\"services.web_push.public_key\")) || (\$w && is_file(\$w))) ? \"yes\" : \"NO\", PHP_EOL;
               echo \"mail driver: \", config(\"mail.default\"), PHP_EOL;
             " 2>&1
-            echo "pending migrations:"; php artisan migrate:status 2>/dev/null | grep -c Pending || true'
+            echo "pending migrations:"; php artisan migrate:status 2>/dev/null | grep -c Pending || true
+            echo "live code: $(git log -1 --format="%h %ci %s")"
+            echo "files changed by hand on the server (tracked): $(git status --porcelain --untracked-files=no | wc -l)"
+            git status --porcelain --untracked-files=no | head -20
+            echo "new files on the server that are not in git (excluding storage/vendor/node_modules): $(git status --porcelain --untracked-files=all -- . ":(exclude)storage" ":(exclude)vendor" ":(exclude)node_modules" ":(exclude)public/storage" | grep -c "^??" || true)"
+            git status --porcelain --untracked-files=all -- . ":(exclude)storage" ":(exclude)vendor" ":(exclude)node_modules" ":(exclude)public/storage" | grep "^??" | head -20'
