@@ -126,6 +126,22 @@
         finished(myTurn);
     };
 
+    /** Plays a voice the server already made (base64), and resolves when it has finished; onStart when she begins. */
+    const playAudio = async (data, type, {onStart} = {}) => {
+        stopSpeaking();
+        pendingStart = onStart || null;
+        const myTurn = turn;
+        busy = true;
+        let url = null;
+        try {
+            const bytes = Uint8Array.from(atob(String(data || '')), (c) => c.charCodeAt(0));
+            url = URL.createObjectURL(new Blob([bytes], {type: type || 'audio/mpeg'}));
+        } catch (e) {}
+        if (url) await playUrl(url, myTurn);
+        fireStart();
+        finished(myTurn);
+    };
+
     /** Starts reading and resolves when she begins talking (at most `wait` ms), so the text can appear with her voice. */
     const speakThen = (text, lang, wait = 8000) => new Promise((resolve) => {
         speak(text, lang, {onStart: resolve});
@@ -186,7 +202,7 @@
 
     window.speechSynthesis?.getVoices(); // loads the voice list early in Chrome
     window.OzmanVoice = {
-        canListen: !!Recognition, listen, speak, speakThen, stopSpeaking,
+        canListen: !!Recognition, listen, speak, speakThen, stopSpeaking, playAudio,
         /** True from asking for a reading until it ends. */
         busy: () => busy,
         configure(options) { Object.assign(config, options || {}); },

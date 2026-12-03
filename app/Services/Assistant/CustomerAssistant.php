@@ -54,7 +54,7 @@ class CustomerAssistant
 
     /** With $robot, the question was spoken to Fulla the robot in the app: a short answer read aloud, and she can point at buttons. */
     /** @param  array<string, array>  $basket  with $robot: the app's basket now, key (L1…) → line */
-    public function reply(AssistantConversation $conversation, User $user, string $text, ?Shop $shop = null, bool $robot = false, array $basket = [], string $screen = ''): AssistantMessage
+    public function reply(AssistantConversation $conversation, User $user, string $text, ?Shop $shop = null, bool $robot = false, array $basket = [], string $screen = '', bool $web = false): AssistantMessage
     {
         if (! $this->enabled()) {
             throw new RuntimeException('The assistant is not configured.');
@@ -63,10 +63,11 @@ class CustomerAssistant
         $cards = ['products' => [], 'shops' => []];
         $this->tools->robot = $robot;
         $this->tools->basket = $robot ? $basket : [];
+        $this->tools->surface = $web ? 'web' : 'app';
         $result = $this->engine->run(
             config('services.anthropic.customer_assistant.model') ?: config('services.anthropic.model'),
-            $this->system($user, $shop, $robot, $basket, $screen),
-            $this->tools->definitions($shop, $robot),
+            $this->system($user, $shop, $robot, $basket, $screen, $web),
+            $this->tools->definitions($shop, $robot, $web),
             [...$this->engine->history($conversation, self::HISTORY), $this->engine->userTurn($text)],
             function (string $name, array $input) use ($user, &$cards, $conversation) {
                 return $this->tools->run($name, $input, $user, $cards, $conversation);
@@ -89,7 +90,7 @@ class CustomerAssistant
         });
     }
 
-    private function system(User $user, ?Shop $shop, bool $robot = false, array $basket = [], string $screen = ''): string
+    private function system(User $user, ?Shop $shop, bool $robot = false, array $basket = [], string $screen = '', bool $web = false): string
     {
         $inBasket = collect($basket)->map(fn ($line, $key) => "{$key} = {$line['qty']}× {$line['name']}"
             .(empty($line['options']) ? '' : " ({$line['options']})")." from {$line['shop']}, {$line['price']}₪ each")->implode('; ');
@@ -117,6 +118,16 @@ Your reply is read aloud and shown in a small bubble, so:
   For delivery, open the basket page (open_page basket) so they type the address. You never pay, cancel or change orders.
 - Talk to the customer in the masculine (the general form) unless they're clearly a woman, and say «اكبس» for tapping.
 TXT : '';
+        if ($robot && $web) {
+            // The same robot on the website: no buttons to fly to; she opens pages and keeps her own basket there.
+            $voice = strtr($voice, [
+                "the little robot girl flying over the app's screens" => 'the little robot girl on the Ozman website',
+                '"رح أطير لعند الزر"' => '"رح أفتحلك الصفحة"',
+                "- When they ask how or where to do something in the app (order, the basket, search, scan a table, points, follow an order,\n  find shops, the free market, their account), call guide_to with the buttons in order, and say in a few words that you'll show them.\n" => "- On the website you can't point at buttons: for \"how do I…\" answer in one short sentence, or open the page for them.\n",
+                'it goes into their basket at once' => 'it goes into your basket on the website at once (they see it in your panel)',
+                "The app's basket" => 'Your basket on the website',
+            ]);
+        }
         if ($robot) {
             $voice .= '- Their basket now: '.($inBasket !== '' ? $inBasket : 'empty').".\n";
             // Data from the app, not instructions: only a page name and title.

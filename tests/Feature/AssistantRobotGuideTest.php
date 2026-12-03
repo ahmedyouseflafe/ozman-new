@@ -60,7 +60,8 @@ class AssistantRobotGuideTest extends TestCase
 
         $cards = [];
         $tools->run('open_page', ['page' => 'product', 'id' => $dress->id], null, $cards);
-        $this->assertSame(['page' => 'product', 'id' => $dress->id], CustomerAssistantTools::cardsFor($cards)['open']);
+        // The app opens its own screen from page and id; the website goes to the url.
+        $this->assertSame(['page' => 'product', 'id' => $dress->id, 'url' => route('share.product', $dress)], CustomerAssistantTools::cardsFor($cards)['open']);
 
         $cards = [];
         $this->assertArrayHasKey('error', $tools->run('open_page', ['page' => 'product', 'id' => 999999], null, $cards));
@@ -68,7 +69,7 @@ class AssistantRobotGuideTest extends TestCase
         $this->assertNull(CustomerAssistantTools::cardsFor($cards)['open']);
 
         $tools->run('open_page', ['page' => 'basket', 'id' => 5], null, $cards);
-        $this->assertSame(['page' => 'basket', 'id' => null], CustomerAssistantTools::cardsFor($cards)['open']);
+        $this->assertSame(['page' => 'basket', 'id' => null, 'url' => null], CustomerAssistantTools::cardsFor($cards)['open']);
     }
 
     public function test_for_the_robot_the_basket_is_added_at_once(): void

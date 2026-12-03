@@ -101,6 +101,9 @@ Route::middleware(['auth', 'throttle:60,1'])->prefix('assistant')->name('custome
     Route::post('/reset', [\App\Http\Controllers\CustomerAssistantController::class, 'reset'])->name('reset');
     Route::post('/actions/{action}/confirm', [\App\Http\Controllers\CustomerAssistantController::class, 'confirm'])->middleware('throttle:10,1')->name('actions.confirm');
     Route::post('/actions/{action}/cancel', [\App\Http\Controllers\CustomerAssistantController::class, 'cancel'])->name('actions.cancel');
+    // Fulla's basket on the website sends its orders the same way the app does (pickup or delivery, pay on pickup).
+    Route::post('/shops/{shop:id}/orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeShop'])->middleware('throttle:20,1')->name('orders.shop');
+    Route::post('/shops/{shop:id}/restaurant-orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeRestaurant'])->middleware('throttle:20,1')->name('orders.restaurant');
 });
 Route::middleware(['auth','throttle:60,1'])->prefix('community')->name('community.')->group(function () {
     Route::get('/account', [\App\Http\Controllers\CommunityAccountController::class, 'account'])->name('account');

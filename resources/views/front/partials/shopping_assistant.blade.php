@@ -17,15 +17,18 @@
     <header class="oz-sa-head">
         @include('front.partials.assistant_avatar', ['size' => 42])
         <div><b>{{ $saName }} · {{ $saShop ? __('اسأل عن :shop', ['shop' => $saShop->name]) : __('مساعدة التسوّق') }}</b><small id="ozSaUsage"></small></div>
+        <button type="button" class="oz-sa-icon oz-sa-bk-btn" id="ozSaBasketBtn" title="{{ __('سلة :name', ['name' => $saName]) }}" aria-label="{{ __('سلة :name', ['name' => $saName]) }}" aria-expanded="false" aria-controls="ozSaBasket">🛒<span id="ozSaBasketCount" hidden></span></button>
         <button type="button" class="oz-sa-icon" id="ozSaVoice" title="{{ __('اقرأ الردود بصوت') }}" aria-label="{{ __('اقرأ الردود بصوت') }}" aria-pressed="false">🔈</button>
         <button type="button" class="oz-sa-icon" id="ozSaReset" title="{{ __('محادثة جديدة') }}" aria-label="{{ __('محادثة جديدة') }}">＋</button>
         <button type="button" class="oz-sa-icon" id="ozSaClose" title="{{ __('إغلاق') }}" aria-label="{{ __('إغلاق') }}">×</button>
     </header>
     @include('front.partials.assistant_stage')
+    <div class="oz-sa-basket" id="ozSaBasket" hidden></div>
     <div class="oz-sa-log" id="ozSaLog" aria-live="polite"></div>
     <template id="ozSaFaceBig">@include('front.partials.assistant_avatar', ['size' => 96, 'class' => 'oz-sa-face-big'])</template>
     <form class="oz-sa-form" id="ozSaForm">
         <input type="text" id="ozSaInput" maxlength="1000" autocomplete="off" placeholder="{{ __('شو بتدوّر عليه؟') }}" aria-label="{{ __('رسالتك') }}">
+        <button type="button" id="ozSaTalk" class="oz-sa-mic oz-sa-talk" aria-pressed="false" aria-label="{{ __('احكي مع :name وهي بتطلبلك', ['name' => $saName]) }}" title="{{ __('احكي مع :name وهي بتطلبلك', ['name' => $saName]) }}" hidden>🤖</button>
         <button type="button" id="ozSaMic" class="oz-sa-mic" aria-label="{{ __('احكي بدل ما تكتب') }}" title="{{ __('احكي بدل ما تكتب') }}" hidden>🎤</button>
         <button type="submit" id="ozSaSend" aria-label="{{ __('إرسال') }}">➤</button>
     </form>
@@ -38,11 +41,17 @@
     const form = document.getElementById('ozSaForm'), input = document.getElementById('ozSaInput'), send = document.getElementById('ozSaSend');
     const shopId = @json($saShop?->id);
     const urls = { action: (id, verb) => @json(url('/assistant/actions')) + `/${id}/${verb}`, state: @json(route('customer-assistant.state')), send: @json(route('customer-assistant.send')), reset: @json(route('customer-assistant.reset')),
-        login: @json(route('community.login', ['return' => '/'.ltrim(request()->path(), '/')])) };
+        login: @json(route('community.login', ['return' => '/'.ltrim(request()->path(), '/')])),
+        order: (shop, restaurant) => @json(url('/assistant/shops')) + `/${shop}/${restaurant ? 'restaurant-orders' : 'orders'}` };
     const T = { hello: @json($saHello),
         intro: @json(__('احكيلي شو بدك بكلامك، وأنا بلاقيلك من محلات أوزمان. وبقدر أحكيلك وين طلبك وكم نقطة عندك.')),
         login: @json(__('سجّل دخول عشان تحكي مع المساعد')), loginBtn: @json(__('تسجيل الدخول')), typing: @json(__('عم بدوّرلك…')),
         failed: @json(__('صار خطأ، جرّب كمان مرة.')), expired: @json(__('حدّث الصفحة وجرّب كمان مرة.')), off: @json(__('المساعد مش متاح هلقيت.')),
+        basket: @json(__('سلة :name', ['name' => $saName])), basketEmpty: @json(__('السلة فاضية. احكيلي شو بدك وأنا بحطه هون.')),
+        putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
+        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), sending: @json(__('عم ببعت…')),
+        sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
+        talk: @json(__('احكي معي وأنا بطلبلك')), talkOn: @json(__('عم نحكي… اكبس 🤖 لتوقف')), resume: @json(__('كمّل الحكي 🎙️')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
 
@@ -63,6 +72,96 @@
     const usage = (u) => { document.getElementById('ozSaUsage').textContent = u ? `${T.today}: ${u.used}/${u.limit}` : ''; };
     const scroll = () => { log.scrollTop = log.scrollHeight; };
 
+
+    // ── Fulla's basket on the website: kept in this browser for the whole site; each shop gets its own order when sent.
+    const BK = 'ozFullaBasket';
+    const basketBox = document.getElementById('ozSaBasket'), basketBtn = document.getElementById('ozSaBasketBtn'), basketCount = document.getElementById('ozSaBasketCount');
+    let basket = [];
+    try { const kept = JSON.parse(localStorage.getItem(BK) || '[]'); if (Array.isArray(kept)) basket = kept.filter((l) => l && l.product_id && l.shop?.id); } catch (e) {}
+    const sameLine = (a, b) => a.product_id === b.product_id && (a.variant_id || null) === (b.variant_id || null) && (a.size || '') === (b.size || '') && (a.color || '') === (b.color || '');
+    const options = (l) => [l.size, l.color].filter(Boolean).join(' · ');
+    const saveBasket = () => {
+        basket.forEach((l, i) => { l.key = `L${i + 1}`; });
+        try { localStorage.setItem(BK, JSON.stringify(basket)); } catch (e) {}
+        drawBasket();
+    };
+    const addLines = (lines) => {
+        let n = 0;
+        for (const l of lines || []) {
+            const p = l.product || {};
+            if (!p.id || !l.shop?.id) continue;
+            const variant = (p.variants || []).find((v) => v.id === l.variant_id);
+            const line = {product_id: p.id, name: p.name, image: p.image || null, price: Number(variant?.price ?? p.final_price ?? p.price ?? 0), qty: Math.max(1, Number(l.qty || 1)),
+                shop: {id: l.shop.id, name: l.shop.name, type: l.shop.type}, variant_id: l.variant_id || null, size: l.size || null, color: l.color || null, url: l.url || null};
+            const same = basket.find((b) => sameLine(b, line));
+            if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
+            n++;
+        }
+        if (n) saveBasket();
+        return n;
+    };
+    const byShop = () => basket.reduce((all, l) => { (all[l.shop.id] ||= {shop: l.shop, lines: []}).lines.push(l); return all; }, {});
+    const note = (text, cls = 'oz-sa-note') => { const div = Object.assign(document.createElement('div'), {className: cls, textContent: text}); log.append(div); scroll(); return div; };
+    function drawBasket() {
+        const count = basket.reduce((n, l) => n + l.qty, 0);
+        basketCount.hidden = !count; basketCount.textContent = count;
+        if (basketBox.hidden) return;
+        const groups = Object.values(byShop());
+        if (!groups.length) { basketBox.innerHTML = `<p class="oz-sa-bk-empty">${esc(T.basketEmpty)}</p>`; return; }
+        basketBox.innerHTML = groups.map((g) => {
+            const total = g.lines.reduce((n, l) => n + l.price * l.qty, 0);
+            return `<section class="oz-sa-bk-shop" data-shop="${g.shop.id}"><h4>${esc(g.shop.name)}</h4>`
+                + g.lines.map((l) => `<div class="oz-sa-bk-line" data-key="${l.key}"><span>${esc(l.name)}${options(l) ? ` <small>${esc(options(l))}</small>` : ''}</span>`
+                    + `<span class="oz-sa-bk-qty"><button type="button" data-step="-1" aria-label="−">−</button><b>${l.qty}</b><button type="button" data-step="1" aria-label="+">+</button></span>`
+                    + `<b>${esc(money(l.price * l.qty))}</b></div>`).join('')
+                + `<div class="oz-sa-bk-send"><label><input type="radio" name="t${g.shop.id}" value="pickup" checked> ${esc(T.pickup)}</label>`
+                + `<label><input type="radio" name="t${g.shop.id}" value="delivery"> ${esc(T.delivery)}</label>`
+                + `<input type="text" class="oz-sa-bk-address" maxlength="500" placeholder="${esc(T.address)}" aria-label="${esc(T.address)}" hidden>`
+                + `<button type="button" class="oz-sa-bk-go">${esc(T.sendShop)} · ${esc(money(total))}</button><small>${esc(T.payOnPickup)}</small></div></section>`;
+        }).join('');
+    }
+    basketBox.addEventListener('click', (e) => {
+        const step = e.target.closest('[data-step]'), go = e.target.closest('.oz-sa-bk-go');
+        if (step) {
+            const line = basket.find((l) => l.key === step.closest('[data-key]').dataset.key);
+            if (line) { line.qty += Number(step.dataset.step); if (line.qty < 1) basket = basket.filter((l) => l !== line); saveBasket(); }
+        }
+        if (go) {
+            const box = go.closest('[data-shop]'), type = box.querySelector('input[type=radio]:checked')?.value || 'pickup';
+            const address = box.querySelector('.oz-sa-bk-address').value.trim();
+            if (type === 'delivery' && !address) { box.querySelector('.oz-sa-bk-address').focus(); note(T.needAddress, 'oz-sa-error'); return; }
+            sendShop(Number(box.dataset.shop), basket.filter((l) => l.shop.id === Number(box.dataset.shop)).map((l) => l.key), type, address, go);
+        }
+    });
+    basketBox.addEventListener('change', (e) => {
+        if (e.target.type === 'radio') e.target.closest('[data-shop]').querySelector('.oz-sa-bk-address').hidden = e.target.value !== 'delivery';
+    });
+    basketBtn.addEventListener('click', () => {
+        basketBox.hidden = !basketBox.hidden; basketBtn.setAttribute('aria-expanded', String(!basketBox.hidden)); drawBasket();
+    });
+    // Sends the chosen lines of one shop as one order (pickup unless an address is given); the rest stays.
+    async function sendShop(shopId, keys, type = 'pickup', address = '', button = null) {
+        const lines = basket.filter((l) => l.shop.id === shopId && keys.includes(l.key));
+        if (!lines.length) return null;
+        if (button) { button.disabled = true; button.textContent = T.sending; }
+        try {
+            const data = await post(urls.order(shopId, lines[0].shop.type === 'restaurant'), {order_type: type, customer_address: address || undefined,
+                items: lines.map((l) => ({product_id: l.product_id, qty: l.qty, variant_id: l.variant_id || undefined, size: l.size || undefined, color: l.color || undefined}))});
+            basket = basket.filter((l) => !lines.includes(l)); saveBasket();
+            note(T.sent.replace('__SHOP__', lines[0].shop.name).replace('__NUMBER__', data.order_number || ''), 'oz-sa-note ok');
+            return data;
+        } catch (e) {
+            note(e.message, 'oz-sa-error'); drawBasket();
+            return null;
+        }
+    }
+    // Lines the robot chose (by key), sent shop by shop.
+    async function sendKeys(keys) {
+        const shops = [...new Set(basket.filter((l) => keys.includes(l.key)).map((l) => l.shop.id))];
+        for (const shop of shops) await sendShop(shop, keys);
+    }
+    drawBasket();
+
     const bubble = (m) => {
         const div = document.createElement('div');
         div.className = `oz-sa-msg ${m.role}`;
@@ -73,6 +172,11 @@
             ...(m.shops || []).map((s) => `<a class="oz-sa-card" href="${esc(s.web_url)}">${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<b>${esc(s.name)}</b><small>${esc(s.city || '')}</small></a>`)];
         if (cards.length) { const row = document.createElement('div'); row.className = 'oz-sa-cards'; row.innerHTML = cards.join(''); log.append(row); }
         (m.actions || []).forEach((a) => log.append(actionCard(a)));
+        if (m.basket?.lines?.length && !m.robot) {
+            const put = Object.assign(document.createElement('button'), {type: 'button', className: 'oz-sa-put', textContent: `🛒 ${T.putIn}`});
+            put.onclick = () => { if (addLines(m.basket.lines)) { put.disabled = true; put.textContent = T.added; basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); } };
+            log.append(put);
+        }
         scroll();
     };
     // A booking the assistant prepared: "book" makes it, "cancel" drops it; afterwards the card says what happened.
@@ -128,9 +232,11 @@
         return data;
     }
 
-    async function ask(text) {
+    // robot: spoken in a conversation with Fulla (🤖): a short answer in her voice, and she adds to her basket, opens pages and
+    // sends orders herself. Returns where to go next, if she opened a page.
+    async function ask(text, {robot = false} = {}) {
         text = String(text ?? input.value).trim();
-        if (!text || busy || !state) return;
+        if (!text || busy || !state) return null;
         busy = true; send.disabled = true;
         if (log.querySelector('.oz-sa-welcome')) log.innerHTML = '';
         log.querySelector('.oz-sa-error')?.remove();
@@ -138,18 +244,38 @@
         input.value = '';
         const typing = Object.assign(document.createElement('div'), {className: 'oz-sa-typing', textContent: T.typing}); log.append(typing); scroll();
         window.OzmanAvatar?.set('thinking');
+        let next = null;
         try {
-            const data = await post(urls.send, {message: text, conversation_id: conversationId, shop_id: shopId});
+            const body = {message: text, conversation_id: conversationId, shop_id: shopId};
+            if (robot) Object.assign(body, {via: 'robot', surface: 'web', screen: document.title.slice(0, 190),
+                basket: basket.slice(0, 30).map((l) => ({key: l.key, name: String(l.name).slice(0, 120), qty: l.qty, shop: String(l.shop.name).slice(0, 120), price: l.price, options: options(l) || undefined}))});
+            const data = await post(urls.send, body);
             conversationId = data.conversation_id; usage(data.usage);
-            // When she reads it, the text appears as she starts talking (not seconds before her voice).
-            if ((speakReplies || spoken) && window.OzmanVoice) await window.OzmanVoice.speakThen(data.message.content, voiceLang);
-            bubble(data.message);
+            const m = {...data.message, robot};
+            if (robot) {
+                typing.remove();
+                // Her voice made on the server comes with the answer; the text shows as she starts talking.
+                let shown = false;
+                const show = () => { if (!shown) { shown = true; bubble(m); } };
+                if (data.audio?.data && window.OzmanVoice?.playAudio) await window.OzmanVoice.playAudio(data.audio.data, data.audio.type, {onStart: show});
+                else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); show(); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
+                show();
+                if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+                if (m.send?.length) await sendKeys(m.send);
+                if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+                else if (m.open?.url) next = m.open.url;
+            } else {
+                // When she reads it, the text appears as she starts talking (not seconds before her voice).
+                if ((speakReplies || spoken) && window.OzmanVoice) await window.OzmanVoice.speakThen(m.content, voiceLang);
+                bubble(m);
+            }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
         } finally {
-            typing.remove(); busy = false; send.disabled = false; spoken = false; input.focus();
+            typing.remove(); busy = false; send.disabled = false; spoken = false; if (!robot) input.focus();
             if (!window.OzmanVoice?.busy()) window.OzmanAvatar?.set('idle');
         }
+        return next;
     }
 
     // Voice: the mic fills the box as you talk and sends when you stop; replies are read aloud when 🔊 is on (or after you spoke).
@@ -182,8 +308,65 @@
         });
     }
 
+    // 🤖 A conversation with Fulla, like the robot in the app: she listens, answers in her voice and does what was asked
+    // (adds to her basket, opens pages, sends orders after a yes), then listens again until goodbye or a tap on 🤖.
+    const talkBtn = document.getElementById('ozSaTalk');
+    const GOODBYE = /(يعطيك العافي|خلص وقتي|مع السلام|مع السلامة|باي|\bbye\b|goodbye|להתראות|ביי)/i;
+    let talking = false, stopTalk = null;
+    const setTalk = (on) => {
+        talking = on; talkBtn.classList.toggle('on', on); talkBtn.setAttribute('aria-pressed', String(on));
+        input.placeholder = on ? T.talkOn : @json(__('شو بتدوّر عليه؟'));
+        if (!on) { stopTalk?.(); stopTalk = null; window.OzmanVoice?.stopSpeaking(); }
+    };
+    async function talkLoop() {
+        let quiet = 0;
+        while (talking) {
+            const text = await new Promise((resolve) => {
+                stopTalk = window.OzmanVoice.listen({lang: voiceLang, onText: (t) => { input.value = t; },
+                    onError: (error) => { if (error === 'not-allowed' || error === 'service-not-allowed') { note(T.noMic, 'oz-sa-error'); setTalk(false); } resolve(''); },
+                    onEnd: (t) => resolve(t)});
+            });
+            stopTalk = null; input.value = '';
+            if (!talking) break;
+            if (!text.trim()) { if (++quiet >= 3) setTalk(false); continue; }
+            quiet = 0;
+            const bye = GOODBYE.test(text);
+            const next = await ask(text, {robot: true});
+            if (bye) { setTalk(false); break; }
+            if (next && talking) {
+                // A new page: she carries on there after one tap (browsers want a tap before sound and the mic).
+                try { sessionStorage.setItem('ozSaResume', String(Date.now())); } catch (e) {}
+                window.location.assign(next);
+                return;
+            }
+        }
+    }
+    if (window.OzmanVoice?.canListen && window.OzmanVoice?.playAudio) {
+        talkBtn.hidden = false;
+        talkBtn.addEventListener('click', () => {
+            if (talking) { setTalk(false); return; }
+            if (!state || input.disabled) return;
+            stopListening?.();
+            setTalk(true); talkLoop();
+        });
+    }
+    // Back from a page she opened: the panel opens again with a "carry on talking" button.
+    try {
+        const resumeAt = Number(sessionStorage.getItem('ozSaResume') || 0);
+        sessionStorage.removeItem('ozSaResume');
+        if (resumeAt && Date.now() - resumeAt < 180000 && !talkBtn.hidden) {
+            panel.hidden = false; fab.hidden = true;
+            load().then(() => {
+                if (!state?.enabled) return;
+                const go = Object.assign(document.createElement('button'), {type: 'button', className: 'oz-sa-put', textContent: T.resume});
+                go.onclick = () => { go.remove(); setTalk(true); talkLoop(); };
+                log.append(go); scroll();
+            });
+        }
+    } catch (e) {}
+
     fab.addEventListener('click', () => { panel.hidden = false; fab.hidden = true; if (!state) load(); else input.focus(); });
-    document.getElementById('ozSaClose').addEventListener('click', () => { panel.hidden = true; fab.hidden = false; });
+    document.getElementById('ozSaClose').addEventListener('click', () => { if (talking) setTalk(false); panel.hidden = true; fab.hidden = false; });
     document.getElementById('ozSaReset').addEventListener('click', async () => {
         if (!state || busy) return;
         try { const data = await post(urls.reset); conversationId = data.conversation_id; usage(data.usage); welcome(); } catch (e) {}

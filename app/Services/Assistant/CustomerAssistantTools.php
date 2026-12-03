@@ -50,32 +50,37 @@ class CustomerAssistantTools
     /** What is in the customer's basket in the app right now (key → line), sent with a question to the robot. */
     public array $basket = [];
 
+    /** Where the robot lives: "app", or "web" (on the website she opens pages and fills her own basket there). */
+    public string $surface = 'app';
+
     /** Pages the robot can open on the customer's screen. */
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
-    public function definitions(?Shop $shop, bool $robot = false): array
+    public function definitions(?Shop $shop, bool $robot = false, bool $web = false): array
     {
         $type = ['type' => 'string', 'enum' => self::TYPES, 'description' => 'kind of shop'];
-        $guide = $robot ? [['name' => 'guide_to', 'description' => 'Fly the robot to buttons in the app, one step after another, pointing at each and saying a short line, so the customer sees where to tap. Use it when they ask how or where to do something in the app. Steps run in order; each next step waits until the customer tapped and that button is on screen. Spots: '
+        $where = $web ? 'on the website' : 'in the app';
+        $guide = $robot && ! $web ? [['name' => 'guide_to', 'description' => 'Fly the robot to buttons in the app, one step after another, pointing at each and saying a short line, so the customer sees where to tap. Use it when they ask how or where to do something in the app. Steps run in order; each next step waits until the customer tapped and that button is on screen. Spots: '
             .collect(self::SPOTS)->map(fn ($what, $spot) => "$spot = $what")->implode('; ').'.',
             'input_schema' => ['type' => 'object', 'required' => ['steps'], 'properties' => [
                 'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 5, 'items' => ['type' => 'object', 'required' => ['spot', 'say'], 'properties' => [
                     'spot' => ['type' => 'string', 'enum' => array_keys(self::SPOTS)],
                     'say' => ['type' => 'string', 'maxLength' => 90, 'description' => 'a few words shown next to the button, in the customer\'s language, e.g. "اكبس هون عشان تفتح السلة"'],
                 ]]],
-            ]]],
-            ['name' => 'send_order', 'description' => 'Send orders from the customer\'s basket in the app, only the lines they chose (by key, e.g. L1); the rest stays in the basket. Each shop gets its own order, picked up at the shop (or to their table if they scanned one); payment on pickup. Call it ONLY after you told them exactly what will be sent (items, shop, total) and they said yes in their latest message. For delivery, open the basket page instead (they type the address there).',
+            ]]]] : [];
+        $robotTools = $robot ? [
+            ['name' => 'send_order', 'description' => 'Send orders from the customer\'s basket '.$where.', only the lines they chose (by key, e.g. L1); the rest stays in the basket. Each shop gets its own order, picked up at the shop (or to their table if they scanned one); payment on pickup. Call it ONLY after you told them exactly what will be sent (items, shop, total) and they said yes in their latest message. For delivery, open the basket page instead (they type the address there).',
                 'input_schema' => ['type' => 'object', 'required' => ['lines', 'customer_said_yes'], 'properties' => [
                     'lines' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 30, 'items' => ['type' => 'string']],
                     'customer_said_yes' => ['type' => 'boolean', 'description' => 'true only if their latest message confirms sending exactly these'],
                 ]]],
-            ['name' => 'open_page', 'description' => 'Open a page on the customer\'s screen right away: a product (its photos, price, options), a shop, their basket, their orders or their points. Use it when they say show me / open it / let me see it, or when seeing it is the natural next step. product and shop need the id from search results.',
+            ['name' => 'open_page', 'description' => 'Open a page on the customer\'s screen right away: a product (its photos, price, options), a shop, their basket, their orders or their points'.($web ? ' (on the website the basket is your own basket panel; orders and points open their account page)' : '').'. Use it when they say show me / open it / let me see it, or when seeing it is the natural next step. product and shop need the id from search results.',
                 'input_schema' => ['type' => 'object', 'required' => ['page'], 'properties' => [
                     'page' => ['type' => 'string', 'enum' => self::PAGES],
                     'id' => ['type' => 'integer', 'description' => 'the product or shop id'],
                 ]]]] : [];
 
-        return [...$guide,
+        return [...$guide, ...$robotTools,
             ['name' => 'search_products', 'description' => 'Find products in shops on Ozman by keywords (Arabic, Hebrew or English names). Short keywords work best, e.g. "برغر" or "فستان". Filter by shop, kind of shop, price, or only discounted items. Returns id, name, price, discount price, shop, whether the shop is open now.',
                 'input_schema' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string'],
@@ -158,7 +163,7 @@ class CustomerAssistantTools
         $cards['send'] = ['lines' => $lines->all()];
         $chosen = $lines->map(fn ($key) => $this->basket[$key]);
 
-        return ['sending' => $chosen->all(), 'note' => 'The app sends these now (each shop its own order) and shows the order numbers. Say in a few words that you are sending them; the rest stays in the basket.'];
+        return ['sending' => $chosen->all(), 'note' => ($this->surface === 'web' ? 'The website' : 'The app').' sends these now (each shop its own order) and shows the order numbers. Say in a few words that you are sending them; the rest stays in the basket.'];
     }
 
     /** For each item, the sizes / colours its product offers when none was given (and the given one when it isn't offered). */
@@ -654,6 +659,16 @@ class CustomerAssistantTools
         $send = collect($cards['send']['lines'] ?? [])->filter(fn ($key) => is_string($key) && preg_match('/^L\d{1,2}$/', $key))->values()->all();
         $open = isset($cards['open']['page']) && in_array($cards['open']['page'], self::PAGES, true)
             ? ['page' => $cards['open']['page'], 'id' => isset($cards['open']['id']) ? (int) $cards['open']['id'] : null] : null;
+        if ($open) {
+            // Where the website goes for it (the app opens its own screens and ignores this).
+            $open['url'] = match ($open['page']) {
+                'product' => $open['id'] ? route('share.product', $open['id']) : null,
+                'shop' => ($found = Shop::where('is_active', true)->find($open['id'])) ? (Presenter::shop($found)['web_url'] ?? null) : null,
+                'orders' => route('community.account'),
+                'points' => route('community.account', ['tab' => 'points']),
+                default => null,
+            };
+        }
         $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset(self::SPOTS[$step['spot'] ?? '']))->values()->all();
 
         return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send];
