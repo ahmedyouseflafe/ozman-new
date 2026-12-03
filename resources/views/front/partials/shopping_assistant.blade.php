@@ -14,14 +14,14 @@
     <span class="oz-sa-fab-label">{{ $saShop ? __('اسأل :name', ['name' => $saName]) : $saName }}</span>
 </button>
 <section class="oz-sa" id="ozSaPanel" role="dialog" aria-modal="false" aria-label="{{ __('مساعد التسوّق') }}" dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" hidden>
-    <header class="oz-sa-head">
+    <div class="oz-sa-head">
         @include('front.partials.assistant_avatar', ['size' => 42])
         <div><b>{{ $saName }} · {{ $saShop ? __('اسأل عن :shop', ['shop' => $saShop->name]) : __('مساعدة التسوّق') }}</b><small id="ozSaUsage"></small></div>
         <button type="button" class="oz-sa-icon oz-sa-bk-btn" id="ozSaBasketBtn" title="{{ __('سلة :name', ['name' => $saName]) }}" aria-label="{{ __('سلة :name', ['name' => $saName]) }}" aria-expanded="false" aria-controls="ozSaBasket">🛒<span id="ozSaBasketCount" hidden></span></button>
         <button type="button" class="oz-sa-icon" id="ozSaVoice" title="{{ __('اقرأ الردود بصوت') }}" aria-label="{{ __('اقرأ الردود بصوت') }}" aria-pressed="false">🔈</button>
         <button type="button" class="oz-sa-icon" id="ozSaReset" title="{{ __('محادثة جديدة') }}" aria-label="{{ __('محادثة جديدة') }}">＋</button>
         <button type="button" class="oz-sa-icon" id="ozSaClose" title="{{ __('إغلاق') }}" aria-label="{{ __('إغلاق') }}">×</button>
-    </header>
+    </div>
     @include('front.partials.assistant_stage')
     <div class="oz-sa-basket" id="ozSaBasket" hidden></div>
     <div class="oz-sa-log" id="ozSaLog" aria-live="polite"></div>

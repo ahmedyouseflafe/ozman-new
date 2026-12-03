@@ -598,3 +598,24 @@
 .oz-fly-stop[hidden] {
     display: none;
 }
+/* The panel keeps its own layout whatever the page styles (header, section, form…): head and stage keep their size,
+   the conversation takes the rest. */
+.oz-sa,
+.oz-sa * {
+    box-sizing: border-box;
+}
+.oz-sa-head,
+.oz-sa .oz-av-stage,
+.oz-sa-basket,
+.oz-sa-form {
+    flex-shrink: 0;
+    min-height: 0;
+}
+.oz-sa-head {
+    position: static;
+    z-index: auto;
+    backdrop-filter: none;
+}
+.oz-sa-log {
+    min-height: 120px;
+}
