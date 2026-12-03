@@ -44,6 +44,33 @@ class CustomerAssistantTools
         'checkout.send' => 'order page: the "send order" button',
     ];
 
+    /**
+     * Places on the website Fulla flies to and points at. The page finds each one itself (by its id, or by what the
+     * button says), so a spot a page doesn't have is skipped there.
+     */
+    public const WEB_SPOTS = [
+        'fulla.basket' => 'Fulla\'s own basket button (her panel): what she added, and sending it',
+        'fulla.send' => 'in Fulla\'s basket: the "order from this shop" button (pickup or delivery)',
+        'fulla.talk' => 'the 🤖 button: talk to Fulla out loud',
+        'page.cart' => 'this page\'s own basket / cart button',
+        'page.add' => 'this page: an "add to basket" button of a product',
+        'page.checkout' => 'this page: the button that sends or completes the order',
+        'page.search' => 'this page: the search button or box',
+        'page.categories' => 'this page: the sections / categories of the shop',
+        'page.whatsapp' => 'this page: the shop\'s WhatsApp button',
+        'page.location' => 'this page: the shop\'s location / map',
+        'page.follow' => 'this page: follow the shop (offer notifications)',
+        'page.reviews' => 'this page: the shop\'s reviews',
+        'page.language' => 'the language switch (Arabic, Hebrew, English)',
+        'page.account' => 'the account / sign-in link',
+    ];
+
+    /** The spots of where the robot is now. */
+    private function spots(): array
+    {
+        return $this->surface === 'web' ? self::WEB_SPOTS : self::SPOTS;
+    }
+
     /** The question was spoken to Fulla the robot in the app: she adds to the basket and opens pages herself. */
     public bool $robot = false;
 
@@ -60,11 +87,13 @@ class CustomerAssistantTools
     {
         $type = ['type' => 'string', 'enum' => self::TYPES, 'description' => 'kind of shop'];
         $where = $web ? 'on the website' : 'in the app';
-        $guide = $robot && ! $web ? [['name' => 'guide_to', 'description' => 'Fly the robot to buttons in the app, one step after another, pointing at each and saying a short line, so the customer sees where to tap. Use it when they ask how or where to do something in the app. Steps run in order; each next step waits until the customer tapped and that button is on screen. Spots: '
-            .collect(self::SPOTS)->map(fn ($what, $spot) => "$spot = $what")->implode('; ').'.',
+        $spots = $web ? self::WEB_SPOTS : self::SPOTS;
+        $guide = $robot ? [['name' => 'guide_to', 'description' => 'Fly the robot to buttons '.$where.', one step after another, pointing at each and saying a short line, so the customer sees where to tap. Use it when they ask how or where to do something '.$where.'. Steps run in order; each next step waits until the customer tapped and that button is on screen.'
+            .($web ? ' "page." spots are on the page they are looking at now; a page that has no such button skips it, so open the right page first when needed.' : '').' Spots: '
+            .collect($spots)->map(fn ($what, $spot) => "$spot = $what")->implode('; ').'.',
             'input_schema' => ['type' => 'object', 'required' => ['steps'], 'properties' => [
                 'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 5, 'items' => ['type' => 'object', 'required' => ['spot', 'say'], 'properties' => [
-                    'spot' => ['type' => 'string', 'enum' => array_keys(self::SPOTS)],
+                    'spot' => ['type' => 'string', 'enum' => array_keys($spots)],
                     'say' => ['type' => 'string', 'maxLength' => 90, 'description' => 'a few words shown next to the button, in the customer\'s language, e.g. "اكبس هون عشان تفتح السلة"'],
                 ]]],
             ]]]] : [];
@@ -211,11 +240,11 @@ class CustomerAssistantTools
     private function guide(mixed $steps, array &$cards): array
     {
         $clean = collect(is_array($steps) ? $steps : [])
-            ->filter(fn ($step) => is_array($step) && isset(self::SPOTS[$step['spot'] ?? '']))
+            ->filter(fn ($step) => is_array($step) && isset($this->spots()[$step['spot'] ?? '']))
             ->map(fn ($step) => ['spot' => $step['spot'], 'say' => mb_substr(trim((string) ($step['say'] ?? '')), 0, 90)])
             ->take(5)->values()->all();
         if (! $clean) {
-            throw new \InvalidArgumentException('No known spots. Use one of: '.implode(', ', array_keys(self::SPOTS)));
+            throw new \InvalidArgumentException('No known spots. Use one of: '.implode(', ', array_keys($this->spots())));
         }
         $cards['guide'] = $clean;
 
@@ -669,7 +698,7 @@ class CustomerAssistantTools
                 default => null,
             };
         }
-        $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset(self::SPOTS[$step['spot'] ?? '']))->values()->all();
+        $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();
 
         return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send];
     }

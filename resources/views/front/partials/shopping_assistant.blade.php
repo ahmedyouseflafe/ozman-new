@@ -33,6 +33,13 @@
         <button type="submit" id="ozSaSend" aria-label="{{ __('إرسال') }}">➤</button>
     </form>
 </section>
+{{-- Fulla flying over the page while you talk to her (🤖): she shows her answers here and flies to the buttons. --}}
+<div class="oz-fly" id="ozFly" data-dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" hidden>
+    <button type="button" class="oz-fly-face" id="ozFlyFace" aria-label="{{ __('افتح نافذة :name', ['name' => $saName]) }}">@include('front.partials.assistant_avatar', ['size' => 64])<span class="oz-fly-count" id="ozFlyCount" hidden></span></button>
+    <div class="oz-fly-bubble" id="ozFlyBubble" dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" role="status" aria-live="polite"></div>
+    <button type="button" class="oz-fly-stop" id="ozFlyStop" aria-label="{{ __('وقّف الحكي') }}" title="{{ __('وقّف الحكي') }}">×</button>
+</div>
+<div class="oz-fly-ring" id="ozFlyRing" aria-hidden="true" hidden></div>
 @viewStyle('front.partials.shopping_assistant')
 <script>{!! file_get_contents(public_path('assistant-voice.js')) !!}</script>
 <script>
@@ -51,6 +58,7 @@
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
         delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), sending: @json(__('عم ببعت…')),
         sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
+        notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
         talk: @json(__('احكي معي وأنا بطلبلك')), talkOn: @json(__('عم نحكي… اكبس 🤖 لتوقف')), resume: @json(__('كمّل الحكي 🎙️')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
@@ -105,6 +113,7 @@
     function drawBasket() {
         const count = basket.reduce((n, l) => n + l.qty, 0);
         basketCount.hidden = !count; basketCount.textContent = count;
+        const fc = document.getElementById('ozFlyCount'); if (fc) { fc.hidden = !count; fc.textContent = count; }
         if (basketBox.hidden) return;
         const groups = Object.values(byShop());
         if (!groups.length) { basketBox.innerHTML = `<p class="oz-sa-bk-empty">${esc(T.basketEmpty)}</p>`; return; }
@@ -256,14 +265,16 @@
                 typing.remove();
                 // Her voice made on the server comes with the answer; the text shows as she starts talking.
                 let shown = false;
-                const show = () => { if (!shown) { shown = true; bubble(m); } };
+                const show = () => { if (!shown) { shown = true; bubble(m); flyText(m.content); } };
+                flyText('…');
                 if (data.audio?.data && window.OzmanVoice?.playAudio) await window.OzmanVoice.playAudio(data.audio.data, data.audio.type, {onStart: show});
                 else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); show(); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
                 show();
                 if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
                 if (m.send?.length) await sendKeys(m.send);
-                if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+                if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
                 else if (m.open?.url) next = m.open.url;
+                if (!next && m.guide?.length) await runGuide(m.guide);
             } else {
                 // When she reads it, the text appears as she starts talking (not seconds before her voice).
                 if ((speakReplies || spoken) && window.OzmanVoice) await window.OzmanVoice.speakThen(m.content, voiceLang);
@@ -308,6 +319,87 @@
         });
     }
 
+    // ── Fulla flying over the page: home in the corner, beside a button when she points at it.
+    const fly = document.getElementById('ozFly'), flyFace = document.getElementById('ozFlyFace'), flyBubble = document.getElementById('ozFlyBubble');
+    const flyRing = document.getElementById('ozFlyRing'), flyCount = document.getElementById('ozFlyCount');
+    const rtl = fly.dataset.dir === 'rtl';
+    const flyText = (text) => { flyBubble.textContent = String(text || '').replace(/\*\*/g, '').slice(0, 260); flyBubble.hidden = !flyBubble.textContent; };
+    const flyAt = (x, y) => {
+        const w = 76, h = 76;
+        x = Math.max(8, Math.min(window.innerWidth - w - 8, x)); y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
+        // Her face is the anchor: on the right half her bubble opens to the left of it, else to the right.
+        const right = x + w / 2 > window.innerWidth / 2;
+        fly.classList.toggle('right', right);
+        fly.style.top = `${y}px`;
+        if (right) { fly.style.left = 'auto'; fly.style.right = `${window.innerWidth - x - w}px`; }
+        else { fly.style.right = 'auto'; fly.style.left = `${x}px`; }
+    };
+    const flyHome = () => { flyRing.hidden = true; flyAt(rtl ? window.innerWidth - 84 : 8, window.innerHeight - 170); };
+    const showFly = (on) => { fly.hidden = !on; if (on) { flyHome(); flyCount.hidden = basketCount.hidden; flyCount.textContent = basketCount.textContent; } else flyRing.hidden = true; };
+    window.addEventListener('resize', () => { if (!fly.hidden && flyRing.hidden) flyHome(); });
+    const visible = (el) => { if (!el || el.closest('#ozFly')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+    const first = (selectors) => { for (const sel of selectors) { const el = [...document.querySelectorAll(sel)].find((e) => visible(e) && !e.closest('#ozSaPanel')); if (el) return el; } return null; };
+    const byWords = (re) => [...document.querySelectorAll('a, button, [role=button], input[type=submit]')].find((el) => visible(el) && !el.closest('#ozSaPanel')
+        && re.test(`${el.textContent || ''} ${el.value || ''} ${el.getAttribute('aria-label') || ''} ${el.title || ''}`.replace(/\s+/g, ' ').trim()));
+    // Each website spot: the page's own element by id first, then by what the button says (Arabic, Hebrew or English).
+    const SPOTS = {
+        'fulla.basket': () => basketBtn, 'fulla.send': () => basketBox.querySelector('.oz-sa-bk-go'), 'fulla.talk': () => talkBtn,
+        'page.cart': () => first(['#navCartBtn', '#cartButton', '#mobileCart', '#openBeautyCart', '[data-cart-open]', '.cart-button', '.mobile-cart']) || byWords(/السلة|سلتي|\bcart\b|basket|סל/i),
+        'page.add': () => first(['[data-add-product]', '#modalAddToCartBtn', '.add-to-cart', '[data-add-to-cart]', '.add-beauty-cart']) || byWords(/أضف|اضف|ضيف|add to (cart|basket)|הוסף/i),
+        'page.checkout': () => first(['#sendOrder', '#cartCheckoutBtn', '[data-checkout]']) || byWords(/إتمام|اتمام|أرسل الطلب|ارسال الطلب|إرسال الطلب|اطلب الآن|checkout|send order|order now|שלח/i),
+        'page.search': () => first(['#navSearchBtn', 'input[type=search]', '[data-search-open]', 'input[name=q]', 'input[name=search]']) || byWords(/بحث|دوّر|search|חיפוש/i),
+        'page.categories': () => first(['[data-category]', '.category-tabs button', '.categories a', '.category-chip', '.cat-tabs button', 'nav[aria-label] a']),
+        'page.whatsapp': () => first(['a[href*="wa.me"]', 'a[href*="whatsapp"]']),
+        'page.location': () => first(['a[href*="maps.google"]', 'a[href*="google.com/maps"]', 'a[href*="waze"]', '[data-map]']) || byWords(/الموقع|خريطة|location|map|מיקום/i),
+        'page.follow': () => first(['[data-follow-shop]', '[data-follow]']) || byWords(/تابع|متابعة|follow|עקוב/i),
+        'page.reviews': () => first(['a[href*="/reviews"]', '[data-reviews]']) || byWords(/تقييم|reviews|ביקורות/i),
+        'page.language': () => first(['[data-language-switcher]', '.public-language-switcher', 'a[href*="/language/"]', 'a[href*="lang="]']),
+        'page.account': () => first(['a[href*="/community/account"]', 'a[href*="/community/login"]']) || byWords(/حسابي|تسجيل الدخول|sign in|account|חשבון|התחבר/i),
+    };
+    let ringFor = null;
+    const placeRing = () => {
+        if (!ringFor) return;
+        const r = ringFor.getBoundingClientRect();
+        Object.assign(flyRing.style, {left: `${r.left - 6}px`, top: `${r.top - 6}px`, width: `${r.width + 12}px`, height: `${r.height + 12}px`});
+    };
+    window.addEventListener('scroll', placeRing, {passive: true});
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // Flies beside the element, rings it, and waits for the tap on it (or a while); then the next step.
+    async function pointAt(el, say) {
+        el.scrollIntoView({block: 'center', behavior: 'smooth'});
+        await wait(500);
+        const r = el.getBoundingClientRect();
+        flyAt(r.left + r.width / 2 - 38, r.top > 110 ? r.top - 92 : r.bottom + 12);
+        ringFor = el; placeRing(); flyRing.hidden = false;
+        flyText(say);
+        await new Promise((resolve) => {
+            const done = () => { clearTimeout(timer); el.removeEventListener('pointerdown', done, true); resolve(); };
+            const timer = setTimeout(done, 15000);
+            el.addEventListener('pointerdown', done, true);
+        });
+        ringFor = null; flyRing.hidden = true;
+        await wait(350);
+    }
+    async function runGuide(steps) {
+        for (const step of steps || []) {
+            if (!talking && fly.hidden) break;
+            if (String(step.spot).startsWith('fulla.')) {
+                panel.hidden = false;
+                if (step.spot === 'fulla.send') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+            }
+            const el = SPOTS[step.spot]?.();
+            if (!el || !visible(el)) { flyText(T.notHere); await wait(1800); continue; }
+            await pointAt(el, step.say);
+        }
+        if (talking) panel.hidden = true;
+        flyHome();
+    }
+    flyFace.addEventListener('click', () => {
+        if (fly.dataset.resume === '1') { delete fly.dataset.resume; setTalk(true); talkLoop(); return; }
+        panel.hidden = !panel.hidden; if (!panel.hidden && !state) load();
+    });
+    document.getElementById('ozFlyStop').addEventListener('click', () => { setTalk(false); showFly(false); fab.hidden = !panel.hidden; });
+
     // 🤖 A conversation with Fulla, like the robot in the app: she listens, answers in her voice and does what was asked
     // (adds to her basket, opens pages, sends orders after a yes), then listens again until goodbye or a tap on 🤖.
     const talkBtn = document.getElementById('ozSaTalk');
@@ -316,13 +408,15 @@
     const setTalk = (on) => {
         talking = on; talkBtn.classList.toggle('on', on); talkBtn.setAttribute('aria-pressed', String(on));
         input.placeholder = on ? T.talkOn : @json(__('شو بتدوّر عليه؟'));
-        if (!on) { stopTalk?.(); stopTalk = null; window.OzmanVoice?.stopSpeaking(); }
+        if (!on) { stopTalk?.(); stopTalk = null; window.OzmanVoice?.stopSpeaking(); flyText(''); }
+        else { showFly(true); panel.hidden = true; fab.hidden = true; }
     };
     async function talkLoop() {
         let quiet = 0;
         while (talking) {
             const text = await new Promise((resolve) => {
-                stopTalk = window.OzmanVoice.listen({lang: voiceLang, onText: (t) => { input.value = t; },
+                flyText(T.listening);
+                stopTalk = window.OzmanVoice.listen({lang: voiceLang, onText: (t) => { input.value = t; flyText(`«${t}»`); },
                     onError: (error) => { if (error === 'not-allowed' || error === 'service-not-allowed') { note(T.noMic, 'oz-sa-error'); setTalk(false); } resolve(''); },
                     onEnd: (t) => resolve(t)});
             });
@@ -350,29 +444,26 @@
             setTalk(true); talkLoop();
         });
     }
-    // Back from a page she opened: the panel opens again with a "carry on talking" button.
+    // Back from a page she opened: she waits in the corner for one tap to carry on (browsers want a tap for sound and the mic).
     try {
         const resumeAt = Number(sessionStorage.getItem('ozSaResume') || 0);
         sessionStorage.removeItem('ozSaResume');
         if (resumeAt && Date.now() - resumeAt < 180000 && !talkBtn.hidden) {
-            panel.hidden = false; fab.hidden = true;
             load().then(() => {
                 if (!state?.enabled) return;
-                const go = Object.assign(document.createElement('button'), {type: 'button', className: 'oz-sa-put', textContent: T.resume});
-                go.onclick = () => { go.remove(); setTalk(true); talkLoop(); };
-                log.append(go); scroll();
+                fab.hidden = true; showFly(true); fly.dataset.resume = '1'; flyText(T.tapMe);
             });
         }
     } catch (e) {}
 
     fab.addEventListener('click', () => { panel.hidden = false; fab.hidden = true; if (!state) load(); else input.focus(); });
-    document.getElementById('ozSaClose').addEventListener('click', () => { if (talking) setTalk(false); panel.hidden = true; fab.hidden = false; });
+    document.getElementById('ozSaClose').addEventListener('click', () => { panel.hidden = true; fab.hidden = talking || !fly.hidden; });
     document.getElementById('ozSaReset').addEventListener('click', async () => {
         if (!state || busy) return;
         try { const data = await post(urls.reset); conversationId = data.conversation_id; usage(data.usage); welcome(); } catch (e) {}
     });
     form.addEventListener('submit', (e) => { e.preventDefault(); ask(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { panel.hidden = true; fab.hidden = false; } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { panel.hidden = true; fab.hidden = talking || !fly.hidden; } });
 })();
 </script>
 @endif

@@ -119,11 +119,10 @@ Your reply is read aloud and shown in a small bubble, so:
 - Talk to the customer in the masculine (the general form) unless they're clearly a woman, and say «اكبس» for tapping.
 TXT : '';
         if ($robot && $web) {
-            // The same robot on the website: no buttons to fly to; she opens pages and keeps her own basket there.
+            // The same robot on the website: she flies to the page's buttons, opens pages and keeps her own basket there.
             $voice = strtr($voice, [
-                "the little robot girl flying over the app's screens" => 'the little robot girl on the Ozman website',
-                '"رح أطير لعند الزر"' => '"رح أفتحلك الصفحة"',
-                "- When they ask how or where to do something in the app (order, the basket, search, scan a table, points, follow an order,\n  find shops, the free market, their account), call guide_to with the buttons in order, and say in a few words that you'll show them.\n" => "- On the website you can't point at buttons: for \"how do I…\" answer in one short sentence, or open the page for them.\n",
+                "the little robot girl flying over the app's screens" => "the little robot girl flying over the Ozman website's pages",
+                "- When they ask how or where to do something in the app (order, the basket, search, scan a table, points, follow an order,\n  find shops, the free market, their account)" => "- When they ask how or where to do something on the website (order, the basket, search, the shop's sections, WhatsApp,\n  location, reviews, language, their account)",
                 'it goes into their basket at once' => 'it goes into your basket on the website at once (they see it in your panel)',
                 "The app's basket" => 'Your basket on the website',
             ]);

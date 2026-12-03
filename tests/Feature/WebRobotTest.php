@@ -41,7 +41,7 @@ class WebRobotTest extends TestCase
         return ['content' => $content, 'stop_reason' => $stop, 'usage' => ['input_tokens' => 50, 'output_tokens' => 10]];
     }
 
-    public function test_on_the_website_the_robot_opens_pages_and_sends_but_does_not_point_at_app_buttons(): void
+    public function test_on_the_website_the_robot_opens_pages_sends_and_points_at_the_websites_buttons(): void
     {
         $shop = $this->shop('sweets');
         $kunafa = $this->product($shop, 'كنافة', 70);
@@ -59,10 +59,25 @@ class WebRobotTest extends TestCase
         Http::assertSent(function (HttpRequest $request) {
             $tools = collect($request->data()['tools'] ?? [])->pluck('name');
 
-            return $tools->contains('open_page') && $tools->contains('send_order') && ! $tools->contains('guide_to')
-                && str_contains($request->data()['system'], 'robot girl on the Ozman website')
+            $guide = collect($request->data()['tools'] ?? [])->firstWhere('name', 'guide_to');
+            $spots = $guide['input_schema']['properties']['steps']['items']['properties']['spot']['enum'] ?? [];
+
+            return $tools->contains('open_page') && $tools->contains('send_order')
+                && in_array('page.cart', $spots, true) && in_array('fulla.basket', $spots, true) && ! in_array('nav.cart', $spots, true)
+                && str_contains($request->data()['system'], "robot girl flying over the Ozman website's pages")
                 && str_contains($request->data()['system'], 'L1 = 1× كيك from Demo sweets');
         });
+    }
+
+    public function test_on_the_website_she_flies_only_to_website_spots(): void
+    {
+        $tools = app(\App\Services\Assistant\CustomerAssistantTools::class);
+        $tools->robot = true;
+        $tools->surface = 'web';
+        $cards = [];
+        $tools->run('guide_to', ['steps' => [['spot' => 'page.cart', 'say' => 'اكبس هون'], ['spot' => 'nav.cart', 'say' => 'x']]], null, $cards);
+        $this->assertSame([['spot' => 'page.cart', 'say' => 'اكبس هون']], \App\Services\Assistant\CustomerAssistantTools::cardsFor($cards)['guide']);
+        $this->assertArrayHasKey('error', $tools->run('guide_to', ['steps' => [['spot' => 'nav.home', 'say' => 'x']]], null, $cards));
     }
 
     public function test_in_the_app_the_robot_still_points_at_buttons(): void
@@ -71,8 +86,12 @@ class WebRobotTest extends TestCase
         Http::fake(['api.anthropic.com/*' => Http::response($this->reply([['type' => 'text', 'text' => 'أهلين']], 'end_turn'))]);
         $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'مرحبا', 'via' => 'robot'])->assertOk();
 
-        Http::assertSent(fn (HttpRequest $request) => collect($request->data()['tools'] ?? [])->pluck('name')->contains('guide_to')
-            && str_contains($request->data()['system'], "flying over the app's screens"));
+        Http::assertSent(function (HttpRequest $request) {
+            $guide = collect($request->data()['tools'] ?? [])->firstWhere('name', 'guide_to');
+
+            return in_array('nav.cart', $guide['input_schema']['properties']['steps']['items']['properties']['spot']['enum'] ?? [], true)
+                && str_contains($request->data()['system'], "flying over the app's screens");
+        });
     }
 
     public function test_the_website_basket_sends_an_order_for_the_signed_in_customer_only(): void
@@ -99,6 +118,6 @@ class WebRobotTest extends TestCase
         $this->product($shop, 'كنافة', 70);
         $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
         $this->actingAs($customer)->get($shop->publicUrl())->assertOk()
-            ->assertSee('id="ozSaTalk"', false)->assertSee('id="ozSaBasket"', false)->assertSee('ozFullaBasket', false);
+            ->assertSee('id="ozSaTalk"', false)->assertSee('id="ozSaBasket"', false)->assertSee('ozFullaBasket', false)->assertSee('id="ozFly"', false);
     }
 }
