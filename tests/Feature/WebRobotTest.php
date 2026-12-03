@@ -120,4 +120,14 @@ class WebRobotTest extends TestCase
         $this->actingAs($customer)->get($shop->publicUrl())->assertOk()
             ->assertSee('id="ozSaTalk"', false)->assertSee('id="ozSaBasket"', false)->assertSee('ozFullaBasket', false)->assertSee('id="ozFly"', false);
     }
+    public function test_other_requests_on_the_page_do_not_use_up_fullas_questions(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        Http::fake(['api.anthropic.com/*' => Http::response($this->reply([['type' => 'text', 'text' => 'أهلين']], 'end_turn'))]);
+        // A restaurant page asks for its hearts many times; that has its own counter now.
+        for ($i = 0; $i < 30; $i++) {
+            $this->actingAs($customer)->getJson(route('product-likes.state'))->assertOk();
+        }
+        $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'شو في عروض؟'])->assertOk();
+    }
 }

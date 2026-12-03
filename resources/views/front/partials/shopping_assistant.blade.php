@@ -64,6 +64,7 @@
         flyHello: @json(__('أهلين! أنا :name 🌸 اكبسني واحكيلي شو بدك', ['name' => $saName])),
         notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
         talk: @json(__('احكي معي وأنا بطلبلك')), talkOn: @json(__('عم نحكي… اكبس 🤖 لتوقف')), resume: @json(__('كمّل الحكي 🎙️')),
+        busy: @json(__('سألتني كثير بسرعة 😅 استنّى دقيقة وجرّب كمان مرة.')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
 
@@ -241,6 +242,8 @@
         const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf || ''}, body: JSON.stringify(body || {})});
         const data = await r.json().catch(() => ({}));
         if (r.status === 419) throw new Error(T.expired);
+        // The framework's "Too Many Attempts." (asking too fast) in her words; a daily limit keeps its own message.
+        if (r.status === 429 && (!data.message || /too many attempts/i.test(data.message))) throw new Error(T.busy);
         if (!r.ok) throw new Error(data.message || T.failed);
         return data;
     }

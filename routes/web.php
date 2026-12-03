@@ -95,15 +95,15 @@ Route::post('/creator-invitation/{token}', [\App\Http\Controllers\PromoterInvita
 Route::post('/assistant-speech', \App\Http\Controllers\AssistantSpeechController::class)->middleware(['auth', 'throttle:40,1,assistant.speech'])->name('assistant.speech');
 
 // The customers' shopping assistant (the chat bubble on the website).
-Route::middleware(['auth', 'throttle:60,1'])->prefix('assistant')->name('customer-assistant.')->group(function () {
+Route::middleware(['auth', 'throttle:60,1,customer-assistant'])->prefix('assistant')->name('customer-assistant.')->group(function () {
     Route::get('/state', [\App\Http\Controllers\CustomerAssistantController::class, 'show'])->name('state');
-    Route::post('/messages', [\App\Http\Controllers\CustomerAssistantController::class, 'send'])->middleware('throttle:10,1')->name('send');
+    Route::post('/messages', [\App\Http\Controllers\CustomerAssistantController::class, 'send'])->middleware('throttle:12,1,customer-assistant.send')->name('send');
     Route::post('/reset', [\App\Http\Controllers\CustomerAssistantController::class, 'reset'])->name('reset');
-    Route::post('/actions/{action}/confirm', [\App\Http\Controllers\CustomerAssistantController::class, 'confirm'])->middleware('throttle:10,1')->name('actions.confirm');
+    Route::post('/actions/{action}/confirm', [\App\Http\Controllers\CustomerAssistantController::class, 'confirm'])->middleware('throttle:10,1,customer-assistant.confirm')->name('actions.confirm');
     Route::post('/actions/{action}/cancel', [\App\Http\Controllers\CustomerAssistantController::class, 'cancel'])->name('actions.cancel');
     // Fulla's basket on the website sends its orders the same way the app does (pickup or delivery, pay on pickup).
-    Route::post('/shops/{shop:id}/orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeShop'])->middleware('throttle:20,1')->name('orders.shop');
-    Route::post('/shops/{shop:id}/restaurant-orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeRestaurant'])->middleware('throttle:20,1')->name('orders.restaurant');
+    Route::post('/shops/{shop:id}/orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeShop'])->middleware('throttle:20,1,customer-assistant.orders')->name('orders.shop');
+    Route::post('/shops/{shop:id}/restaurant-orders', [\App\Http\Controllers\Api\V1\OrderController::class, 'storeRestaurant'])->middleware('throttle:20,1,customer-assistant.orders')->name('orders.restaurant');
 });
 Route::middleware(['auth','throttle:60,1'])->prefix('community')->name('community.')->group(function () {
     Route::get('/account', [\App\Http\Controllers\CommunityAccountController::class, 'account'])->name('account');
@@ -243,9 +243,9 @@ Route::post('/shops/{shop:slug}/coupon-check', [\App\Http\Controllers\WebCouponC
 Route::post('/stores/{shop:slug}/orders', [\App\Http\Controllers\CatalogCheckoutController::class, 'store'])
     ->middleware('throttle:20,1')->name('catalog.orders.store');
 Route::get('/restaurants/{shop:slug}', [RestaurantController::class, 'menu'])->name('restaurant.menu');
-Route::get('/product-likes', [\App\Http\Controllers\ProductLikeController::class, 'state'])->middleware('throttle:120,1')->name('product-likes.state');
+Route::get('/product-likes', [\App\Http\Controllers\ProductLikeController::class, 'state'])->middleware('throttle:120,1,product-likes')->name('product-likes.state');
 Route::get('/products/{product:id}/ar', [\App\Http\Controllers\Product3dController::class, 'ar'])->name('products.ar');
-Route::post('/products/{product:id}/like', [\App\Http\Controllers\ProductLikeController::class, 'toggle'])->middleware('throttle:60,1')->name('product-likes.toggle');
+Route::post('/products/{product:id}/like', [\App\Http\Controllers\ProductLikeController::class, 'toggle'])->middleware('throttle:60,1,product-likes.toggle')->name('product-likes.toggle');
 Route::get('/share/product/{product:id}', [\App\Http\Controllers\ProductShareController::class, 'show'])->name('share.product');
 Route::post('/restaurants/{shop:slug}/customer-registration', [\App\Http\Controllers\RestaurantCustomerRegistrationController::class, 'store'])
     ->middleware('throttle:20,1')
