@@ -36,25 +36,31 @@ jobs:
             echo "public_html is: $(stat -c %F public_html) -> $(readlink -f public_html)"
             echo "index.php points at: $(grep -E "require|__DIR__" public_html/index.php | head -3 | tr -s ' ')"
             echo "storage link: $(stat -c %F public_html/storage 2>/dev/null || echo none) -> $(readlink -f public_html/storage 2>/dev/null || true)"
-            missing=0; changed=0
-            while IFS= read -r -d '' f; do
-              rel="${f#public/}"
-              case "$rel" in index.php|.htaccess|storage|storage/*) continue;; esac
-              if [ ! -e "public_html/$rel" ]; then missing=$((missing+1)); [ $missing -le 15 ] && echo "missing: $rel"
-              elif ! cmp -s "$f" "public_html/$rel"; then changed=$((changed+1)); [ $changed -le 15 ] && echo "older copy: $rel"; fi
-            done < <(find public -type f -print0)
-            echo "files missing from public_html: $missing"
-            echo "files with an older copy in public_html: $changed"
+            list=$(mktemp)
+            (cd public && find . -type f ! -path './storage/*' ! -name index.php ! -name .htaccess | sed 's#^\./##' | sort) > "$list"
+            report() {
+              missing=0; changed=0
+              while IFS= read -r rel; do
+                if [ ! -e "public_html/$rel" ]; then missing=$((missing+1)); [ "$1" = show ] && [ $missing -le 15 ] && echo "missing: $rel"
+                elif ! cmp -s "public/$rel" "public_html/$rel"; then changed=$((changed+1)); [ "$1" = show ] && [ $changed -le 15 ] && echo "older copy: $rel"; fi
+              done < "$list"
+              echo "files missing from public_html: $missing"
+              echo "files with an older copy in public_html: $changed"
+            }
+            report show
             if [ "$MODE" = "sync" ]; then
               mkdir -p ~/backups
               stamp=$(date +%Y%m%d-%H%M%S)
               tar --exclude='public_html/storage' -czf ~/backups/public_html-$stamp.tar.gz public_html
               echo "Backup: ~/backups/public_html-$stamp.tar.gz ($(du -h ~/backups/public_html-$stamp.tar.gz | cut -f1))"
-              (cd public && find . -type f ! -path './storage/*' ! -name index.php ! -name .htaccess -print0 | while IFS= read -r -d '' f; do
-                if [ ! -e "../public_html/$f" ] || ! cmp -s "$f" "../public_html/$f"; then mkdir -p "../public_html/$(dirname "$f")"; cp -p "$f" "../public_html/$f"; fi
-              done)
+              while IFS= read -r rel; do
+                if [ ! -e "public_html/$rel" ] || ! cmp -s "public/$rel" "public_html/$rel"; then
+                  mkdir -p "public_html/$(dirname "$rel")"; cp -p "public/$rel" "public_html/$rel"
+                fi
+              done < "$list"
               echo "Copied. Now:"
-              left=0; while IFS= read -r -d '' f; do rel="${f#public/}"; case "$rel" in index.php|.htaccess|storage/*) continue;; esac; cmp -s "$f" "public_html/$rel" || left=$((left+1)); done < <(find public -type f -print0)
-              echo "files still different: $left"
+              report quiet
+              echo "To go back: cd ~/domains/ozman.online && tar -xzf ~/backups/public_html-$stamp.tar.gz"
             fi
+            rm -f "$list"
           REMOTE
