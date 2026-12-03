@@ -317,3 +317,42 @@
         animation: none;
     }
 }
+
+/* On product cards the heart and share are small round icons (like the app's cards), so they never cover the
+   product's name, price or "add" button; the page's own share button keeps its label. */
+.oz-actions:not(.oz-actions--inline) .oz-share {
+    position: relative;
+    flex-direction: row;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 999px;
+}
+.oz-actions:not(.oz-actions--inline) .oz-share-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+.oz-actions:not(.oz-actions--inline) .oz-share-arrow {
+    width: 17px;
+    height: 17px;
+}
+.oz-actions:not(.oz-actions--inline) .oz-like {
+    width: 34px;
+    padding: 0;
+}
+.oz-actions:not(.oz-actions--inline) .oz-like-count {
+    display: none;
+}
+@media (max-width: 600px) {
+    .oz-actions:not(.oz-actions--inline) {
+        top: 6px;
+        gap: 5px;
+    }
+    .oz-actions[data-side="right"] { right: 6px; }
+    .oz-actions[data-side="left"] { left: 6px; }
+}

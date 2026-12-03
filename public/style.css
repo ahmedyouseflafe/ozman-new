@@ -6172,3 +6172,73 @@ html[dir="ltr"] .products-scatter-header .back-btn i {
 .cart-split-note { font-size: .82rem; color: rgba(255, 255, 255, .65); margin: 0 0 8px; line-height: 1.5; }
 .cart-shop-head { font-weight: 800; margin: 12px 0 6px; color: var(--primary-color); display: flex; align-items: center; gap: 6px; }
 .cart-shop-head:first-of-type { margin-top: 0; }
+
+/* "Shop by type" bubbles, like the app's: a glossy candy bubble in the kind's colours with its picture,
+   a shine on top and a darker bottom; the one in the middle gets a white rim and a coloured glow. */
+.side-circle.side-section-item {
+    background: none;
+    border: 0;
+    overflow: visible;
+}
+.side-circle.side-section-item.active {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+.type-bubble {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 27%, color-mix(in srgb, var(--b1) 62%, #fff) 0, var(--b1) 45%, var(--b2) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.3);
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--b2) 40%, transparent);
+    font-size: 2.9rem;
+    line-height: 1;
+    text-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+    transition: box-shadow 0.3s ease, border-color 0.3s ease;
+}
+.type-bubble::before {
+    content: "";
+    position: absolute;
+    top: 10%;
+    left: 18%;
+    width: 30%;
+    height: 13%;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.45);
+    transform: rotate(-28deg);
+}
+.type-bubble::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.22));
+    pointer-events: none;
+}
+.side-circle.active .type-bubble {
+    border: 3px solid #fff;
+    box-shadow: 0 6px 30px color-mix(in srgb, var(--b2) 65%, transparent), 0 0 26px color-mix(in srgb, var(--b1) 55%, transparent);
+}
+.side-circle.side-section-item.active .side-shop-name {
+    color: #fff;
+    text-shadow: 0 0 12px var(--primary-color);
+}
+@media (max-width: 900px) {
+    .radial-section .side-circle.side-section-item .type-bubble {
+        font-size: 1.45rem;
+        border-width: 1.5px;
+    }
+    .radial-section .side-circle.side-section-item.active .type-bubble {
+        border-width: 2.5px;
+    }
+}
+@media (max-width: 900px) {
+    .radial-section .side-circle.side-section-item .side-shop-name {
+        font-size: 0.66rem;
+    }
+}

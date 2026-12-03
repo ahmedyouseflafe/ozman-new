@@ -3914,6 +3914,16 @@ document.addEventListener('DOMContentLoaded', () => {
             home_furniture: { title: 'أدوات منزلية وأثاث', icon: 'fa-couch' }
         };
 
+        // The colours and picture of each kind of shop, as in the app (shopTypeColors / emojiForShopType).
+        const TYPE_BUBBLES = {
+            restaurant: [['#FF9F43', '#FF5E62'], '🍔'], sweets: [['#FF8FB1', '#B45CFF'], '🍰'], clothing: [['#FF6FD8', '#7C4DFF'], '👗'],
+            cosmetics: [['#FFA3C4', '#FF5E9B'], '💄'], skin_care: [['#FFA3C4', '#FF5E9B'], '🧴'], electronics: [['#4D8DFF', '#08DEF4'], '📱'],
+            furniture_appliances: [['#C9A26B', '#8A5A2B'], '🛋️'], home_furniture: [['#C9A26B', '#8A5A2B'], '🛋️'], real_estate: [['#27DD86', '#0E9F8E'], '🏡'],
+            dental: [['#6EE7F9', '#3B82F6'], '🦷'], advertising_services: [['#FFC94D', '#FF7A59'], '📣'], krembo: [['#8D6E63', '#4E342E'], '🍫'],
+            shoes: [['#5EE7DF', '#4F7CFF'], '👟'], cars: [['#4D8DFF', '#08DEF4'], '🚗'], general: [['#08DEF4', '#1FA8EE'], '🛍️'],
+        };
+        const typeBubble = (type) => { const [colors, emoji] = TYPE_BUBBLES[type] || TYPE_BUBBLES.general; return { colors, emoji }; };
+
         function renderShopSectionsCarousel() {
             const navigation = document.getElementById('shopSectionNavigation');
             if (navigation) navigation.hidden = true;
@@ -3930,6 +3940,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const details = shopSectionDetails[key] || { title: 'متاجر أخرى', icon: 'fa-store' };
                 return {
                     kind: 'shop-section',
+                    type: key,
                     title: details.title,
                     icon: details.icon,
                     shops,
@@ -3938,6 +3949,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             sections.unshift({
                 kind: 'market-link',
+                type: 'cars',
                 title: 'سوق السيارات',
                 icon: 'fa-car',
                 href: window.OZMAN_FRONT_CONFIG?.carMarketUrl || '/cars'
@@ -4000,9 +4012,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             item.click();
                         }
                     };
+                    const bubble = itemData.icon ? typeBubble(itemData.type) : null;
                     const visual = itemData.icon
-                        // Story access is separate from opening the store.
-                        ? `<i class="fas ${itemData.icon} side-section-icon" aria-hidden="true"></i>`
+                        // The same candy bubble as the app: the kind's colours and picture, a shine on top.
+                        ? `<span class="type-bubble" style="--b1:${bubble.colors[0]};--b2:${bubble.colors[1]}" aria-hidden="true">${bubble.emoji}</span>`
                         : `<img src="${itemData.img}" alt="${escapeCartHtml(itemData.title || '')}">`;
                     item.classList.toggle('side-section-item', Boolean(itemData.icon));
                     if (itemData.kind === 'shop' && itemData.id) item.dataset.storyShopId = itemData.id;
@@ -6067,6 +6080,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Bind click events on automated suggestions
             function bindOptionButtons() {
+                if (!chatbotMessages) return; // The old chat box gave way to Fulla.
                 const optionBtns = chatbotMessages.querySelectorAll('.chat-option-btn');
                 optionBtns.forEach(btn => {
                     btn.addEventListener('click', () => {

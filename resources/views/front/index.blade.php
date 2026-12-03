@@ -538,7 +538,7 @@
                     <span class="cart-count-badge" id="cartCountBadge">0</span>
                 </div>
                 <!-- Chatbot and WhatsApp actions -->
-                <div class="nav-btn" id="chatbotToggleBtn" title="{{ __('المساعد الذكي') }}"
+                <div class="nav-btn" id="chatbotToggleBtn" data-open-fulla title="{{ __('المساعد الذكي') }}"
                     style="position: relative;">
                     <i class="fas fa-comments"></i>
                     <span
@@ -1160,49 +1160,6 @@
             </div>
         </div>
 
-        <!-- Premium Glassmorphic Chatbot Widget -->
-        <div class="chatbot-widget" id="chatbotWidget">
-            <div class="chatbot-header">
-                <button class="chatbot-close" id="closeChatbotBtn">
-                    <i class="fas fa-chevron-right"></i> {{ __('عودة') }}
-                </button>
-                <div class="chatbot-info">
-                    <div class="chatbot-avatar">
-                        <i class="fas fa-robot"></i>
-                        <span class="online-indicator"></span>
-                    </div>
-                    <h4>{{ __('مساعد Ozman الذكي') }}</h4>
-                    <p>{{ __('متصل الآن') }}</p>
-                </div>
-                <!-- Blank div to balance flexbox layout for centered info -->
-                <div style="width: 55px;"></div>
-            </div>
-
-            <div class="chatbot-messages" id="chatbotMessages">
-                <div class="chat-message bot">
-                    {{ __('أهلا بك في Ozman! أنا مساعدك الذكي. كيف يمكنني مساعدتك اليوم؟') }}
-                </div>
-                <!-- Quick Options / Smart Suggestion Tags -->
-                <div class="chat-options-container">
-                    <button class="chat-option-btn" data-reply="جسم">{{ __('منتجات العناية بالجسم') }}</button>
-                    <button class="chat-option-btn" data-reply="شعر">{{ __('منتجات العناية بالشعر') }}</button>
-                    <button class="chat-option-btn" data-reply="وجه">{{ __('منتجات العناية بالوجه') }}</button>
-                    <button class="chat-option-btn" data-reply="طلب">{{ __('كيف أقوم بالطلب والتوصيل؟') }}</button>
-                    <button class="chat-option-btn" data-reply="دعم">{{ __('التحدث مباشرة مع الدعم') }}</button>
-                </div>
-            </div>
-
-            <div class="chatbot-input-area">
-                <button class="imessage-plus-btn"><i class="fas fa-plus"></i></button>
-                <div class="imessage-input-wrapper">
-                    <input type="text" id="chatbotInput" placeholder="{{ __('اكتب رسالتك') }}"
-                        dir="{{ in_array(app()->getLocale(), ['ar', 'he'], true) ? 'rtl' : 'ltr' }}">
-                    <button id="chatbotSendBtn" class="chatbot-send-btn">
-                        <i class="fas fa-arrow-up"></i>
-                    </button>
-                </div>
-            </div>
-        </div>
     @include('front.partials.page_share', ['title' => $shop?->name ?: config('app.name', 'Ozman'), 'url' => $shop?->exists ? $shop->publicUrl() : url('/')])
 </body>
 

@@ -338,7 +338,8 @@
         if (right) { fly.style.left = 'auto'; fly.style.right = `${window.innerWidth - x - w}px`; }
         else { fly.style.right = 'auto'; fly.style.left = `${x}px`; }
     };
-    const flyHome = () => { flyRing.hidden = true; flyAt(rtl ? window.innerWidth - 84 : 8, window.innerHeight - 262); };
+    // Her corner: the start side on wide screens; on phones the left, away from the share button and the type bubbles.
+    const flyHome = () => { flyRing.hidden = true; flyAt(window.innerWidth <= 600 || !rtl ? 8 : window.innerWidth - 84, window.innerHeight - 262); };
     const showFly = (on) => { fly.hidden = !on; if (on) { flyHome(); flyCount.hidden = basketCount.hidden; flyCount.textContent = basketCount.textContent; } else flyRing.hidden = true; };
     window.addEventListener('resize', () => { if (!fly.hidden && flyRing.hidden) flyHome(); });
     const visible = (el) => { if (!el || el.closest('#ozFly')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
@@ -416,6 +417,9 @@
         if (state?.enabled && !input.disabled && !talkBtn.hidden) { setTalk(true); talkLoop(); }
         else openPanel();
     });
+    // Other chat buttons on the page (the home page's bottom bar) open Fulla too.
+    window.OzmanFulla = {open: openPanel};
+    document.querySelectorAll('[data-open-fulla]').forEach((button) => button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (panel.hidden) openPanel(); else panel.hidden = true; }));
     document.getElementById('ozFlyChat').addEventListener('click', () => { if (panel.hidden) openPanel(); else panel.hidden = true; });
     document.getElementById('ozFlyStop').addEventListener('click', () => setTalk(false));
 
@@ -481,7 +485,7 @@
     try {
         if (!sessionStorage.getItem('ozFlyHello') && !fly.dataset.resume) {
             sessionStorage.setItem('ozFlyHello', '1');
-            setTimeout(() => { if (!talking && !fly.dataset.resume) { flyText(T.flyHello); setTimeout(() => { if (!talking && !fly.dataset.resume && flyBubble.textContent === T.flyHello) flyText(''); }, 7000); } }, 1500);
+            setTimeout(() => { if (!talking && !fly.dataset.resume) { flyText(T.flyHello); setTimeout(() => { if (!talking && !fly.dataset.resume && flyBubble.textContent === T.flyHello) flyText(''); }, 5000); } }, 1500);
         }
     } catch (e) {}
     fab.addEventListener('click', () => { panel.hidden = false; fab.hidden = true; if (!state) load(); else input.focus(); });

@@ -35,3 +35,14 @@
         display: none;
     }
 }
+
+/* On phones each language is easy to tap. */
+@media (max-width: 600px) {
+    .public-language-switcher a {
+        min-height: 30px;
+        min-width: 40px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+}
