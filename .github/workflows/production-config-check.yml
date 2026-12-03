@@ -34,7 +34,9 @@ jobs:
               echo \"fashn (try-on) key: \", \$c(\"services.fashn.key\"), \" · shops: \", count(config(\"services.fashn.shops\", [])), PHP_EOL;
               \$w = config(\"services.web_push.key_file\"); echo \"web push keys: \", (filled(config(\"services.web_push.public_key\")) || (\$w && is_file(\$w))) ? \"yes\" : \"NO\", PHP_EOL;
               echo \"mail driver: \", config(\"mail.default\"), PHP_EOL;
+              echo \"voice: gemini key: \", \$c(\"services.gemini_tts.key\"), \" · azure key: \", \$c(\"services.azure_speech.key\"), \" · in use now: \", app(\\App\\Services\\Assistant\\Speech::class)->provider() ?? \"none (device voice)\", \" · gemini resting: \", cache()->has(\\App\\Services\\Assistant\\Speech::GEMINI_RESTING) ? \"yes\" : \"no\", PHP_EOL;
             " 2>&1
+            echo "recent voice errors:"; grep -a "^\[20" storage/logs/laravel.log 2>/dev/null | grep -ai "voice\|speech\|azure\|gemini" | tail -n 5 | cut -c1-300 || true
             echo "pending migrations:"; php artisan migrate:status 2>/dev/null | grep -c Pending || true
             echo "live code: $(git log -1 --format="%h %ci %s")"
             echo "files changed by hand on the server (tracked): $(git status --porcelain --untracked-files=no | wc -l)"
