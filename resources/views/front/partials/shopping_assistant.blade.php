@@ -35,7 +35,7 @@
 </section>
 {{-- Fulla flying over the page while you talk to her (🤖): she shows her answers here and flies to the buttons. --}}
 <div class="oz-fly" id="ozFly" data-dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" hidden>
-    <button type="button" class="oz-fly-face" id="ozFlyFace" aria-label="{{ __('احكي مع :name', ['name' => $saName]) }}">@include('front.partials.assistant_avatar', ['size' => 64])<span class="oz-fly-count" id="ozFlyCount" hidden></span></button>
+    <button type="button" class="oz-fly-face" id="ozFlyFace" aria-label="{{ __('احكي مع :name', ['name' => $saName]) }}">@include('front.partials.assistant_avatar', ['size' => 72, 'free' => true])<span class="oz-fly-count" id="ozFlyCount" hidden></span></button>
     <div class="oz-fly-bubble" id="ozFlyBubble" dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" role="status" aria-live="polite"></div>
     <span class="oz-fly-tools">
         <button type="button" class="oz-fly-chat" id="ozFlyChat" aria-label="{{ __('اكتب لـ :name', ['name' => $saName]) }}" title="{{ __('اكتب لـ :name', ['name' => $saName]) }}">💬</button>
@@ -329,7 +329,7 @@
     const rtl = fly.dataset.dir === 'rtl';
     const flyText = (text) => { flyBubble.textContent = String(text || '').replace(/\*\*/g, '').slice(0, 260); flyBubble.hidden = !flyBubble.textContent; };
     const flyAt = (x, y) => {
-        const w = 76, h = 76;
+        const w = 72, h = 88;
         x = Math.max(8, Math.min(window.innerWidth - w - 8, x)); y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
         // Her face is the anchor: on the right half her bubble opens to the left of it, else to the right.
         const right = x + w / 2 > window.innerWidth / 2;
@@ -373,7 +373,7 @@
         el.scrollIntoView({block: 'center', behavior: 'smooth'});
         await wait(500);
         const r = el.getBoundingClientRect();
-        flyAt(r.left + r.width / 2 - 38, r.top > 110 ? r.top - 92 : r.bottom + 12);
+        flyAt(r.left + r.width / 2 - 36, r.top > 120 ? r.top - 100 : r.bottom + 12);
         ringFor = el; placeRing(); flyRing.hidden = false;
         flyText(say);
         await new Promise((resolve) => {
