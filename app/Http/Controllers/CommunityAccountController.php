@@ -77,15 +77,24 @@ class CommunityAccountController extends Controller {
         $profiles=PromoterProfile::published()->whereHas('followers',fn($q)=>$q->where('users.id',$user->id))->paginate(12,['*'],'following');
         $updates=PromoterUpdate::where('user_id',$user->id)->whereHas('post',fn($q)=>$q->visible()->whereHas('profile',fn($p)=>$p->published()->whereHas('followers',fn($f)=>$f->where('users.id',$user->id))))->with('post.profile')->latest()->paginate(15,['*'],'updates');
         $pushEnabled=CommunityPushSubscription::where('user_id',$user->id)->where('endpoint_hash',$r->session()->get('community_push_endpoint_hash') ?? $r->cookie('community_push_device'))->exists();
-        $tab=in_array($r->query('tab'),['overview','following','points','settings'],true) ? $r->query('tab') : 'overview';
+        $tab=in_array($r->query('tab'),['overview','orders','likes','following','points','settings'],true) ? $r->query('tab') : 'overview';
         // Page numbers belong to one tab; follow them so pagination keeps its tab.
-        if (!$r->has('tab')) $tab=match(true){ $r->has('following') => 'following', $r->has('points') => 'points', default => $tab };
+        if (!$r->has('tab')) $tab=match(true){ $r->has('orders') => 'orders', $r->has('following') => 'following', $r->has('points') => 'points', default => $tab };
+        // The same things the app shows its customer: orders (rate, order again), bookings, favourites, followed shops, invite.
+        $orders=\App\Models\FrontOrder::where('user_id',$user->id)->with('shop:id,name,slug,catalog_type,logo,is_active')->latest('id')->paginate(10,['*'],'orders');
+        $reviewed=\App\Models\ShopReview::whereIn('front_order_id',$orders->pluck('id'))->pluck('rating','front_order_id');
+        $bookings=\App\Models\SalonAppointment::with('shop:id,name,slug,catalog_type,is_active')->where('user_id',$user->id)->orderByDesc('appointment_at')->limit(30)->get();
+        $likedIds=\App\Models\ProductLike::where('user_id',$user->id)->latest('id')->limit(60)->pluck('product_id');
+        $liked=\App\Models\Product::with('shop:id,name,slug,catalog_type,is_active')->where('is_active',true)->whereIn('id',$likedIds)
+            ->whereHas('shop',fn($q)=>$q->where('is_active',true))->get()->sortBy(fn($p)=>$likedIds->search($p->id))->values();
+        $followedShops=\App\Models\Shop::where('is_active',true)->whereIn('id',\App\Models\ShopFollow::where('user_id',$user->id)->select('shop_id'))->orderBy('name')->get();
+        $invite=app(\App\Services\Invites::class)->summary($user);
         $market=['listings'=>\App\Models\MarketListing::where('user_id',$user->id)->where('status','active')->count(),
             'sales'=>\App\Models\MarketOrder::where('seller_id',$user->id)->where('status','pending')->count(),
             'purchases'=>\App\Models\MarketOrder::where('buyer_id',$user->id)->whereIn('status',['pending','accepted'])->count()];
         $creator=$user->isPromoter() ? $user->promoterProfile?->loadCount(['followers','guestFollowers','posts']) : null;
         $unread=PromoterUpdate::where('user_id',$user->id)->whereNull('read_at')->count();
-        return response()->view('promoters.community-account',compact('user','profiles','updates','pushEnabled','points','pointEntries','tab','market','creator','unread'))->header('Cache-Control','private, no-store');
+        return response()->view('promoters.community-account',compact('user','profiles','updates','pushEnabled','points','pointEntries','tab','market','creator','unread','orders','reviewed','bookings','liked','followedShops','invite'))->header('Cache-Control','private, no-store');
     }
     /** An existing customer applies to become a promoter; the page waits for admin approval like a new signup. */
     public function becomePromoter(Request $r) {

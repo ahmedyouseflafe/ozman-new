@@ -36,3 +36,53 @@
     outline: 2px solid #ffc542;
     outline-offset: 3px;
 }
+/* 🔔 follow the shop's offers: between the share button and the rating. */
+.oz-shop-follow {
+    position: fixed;
+    z-index: 9990;
+    inset-inline-start: 10px;
+    bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    width: 52px;
+    height: 52px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(12, 16, 28, 0.88);
+    border: 1px solid rgba(8, 222, 244, 0.55);
+    color: #fff;
+    font-family: inherit;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    -webkit-tap-highlight-color: transparent;
+}
+.oz-shop-follow-bell { font-size: 17px; filter: grayscale(0.6); }
+.oz-shop-follow-label { font-size: 10px; font-weight: 700; }
+.oz-shop-follow.is-on { background: linear-gradient(135deg, #08def4, #1fa8ee); color: #02161a; border-color: #08def4; }
+.oz-shop-follow.is-on .oz-shop-follow-bell { filter: none; }
+.oz-shop-follow:disabled { opacity: 0.7; }
+.oz-shop-follow:focus-visible { outline: 2px solid #08def4; outline-offset: 3px; }
+.oz-shop-follow-toast {
+    position: fixed;
+    z-index: 9991;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(12, 16, 28, 0.94);
+    border: 1px solid rgba(8, 222, 244, 0.45);
+    color: #fff;
+    font-size: 13.5px;
+    line-height: 1.5;
+    text-align: center;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+.oz-shop-follow-toast[hidden] { display: none; }

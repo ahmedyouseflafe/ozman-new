@@ -14,6 +14,44 @@
         @viewStyle('front.partials.page_share')
     @endonce
 @endif
+{{-- Follow the shop's offers (like the app's 🔔 on a shop): a notice when it puts something on offer. --}}
+@if (isset($shop) && $shop instanceof \App\Models\Shop && $shop->exists)
+    @php($followLabels = ['follow' => __('تابع'), 'following' => __('متابَع'), 'title' => __('تابع عروض :shop', ['shop' => $shop->name])])
+    <button type="button" class="oz-shop-follow" id="ozShopFollow" aria-pressed="false" title="{{ $followLabels['title'] }}" aria-label="{{ $followLabels['title'] }}"
+        data-state-url="{{ route('community.shops.follow.show', $shop->id) }}" data-toggle-url="{{ route('community.shops.follow', $shop->id) }}"
+        data-login-url="{{ route('community.login', ['return' => '/'.ltrim(request()->path(), '/')]) }}" data-csrf="{{ csrf_token() }}"
+        data-follow="{{ $followLabels['follow'] }}" data-following="{{ $followLabels['following'] }}" @if($shopRating['count'] > 0) data-with-rating @endif>
+        <span class="oz-shop-follow-bell" aria-hidden="true">🔔</span><span class="oz-shop-follow-label">{{ $followLabels['follow'] }}</span>
+    </button>
+    <p class="oz-shop-follow-toast" id="ozShopFollowToast" role="status" aria-live="polite" hidden></p>
+    @once
+        @viewStyle('front.partials.page_share')
+        <script>
+        (() => {
+            const btn = document.getElementById('ozShopFollow'), toast = document.getElementById('ozShopFollowToast');
+            if (!btn) return;
+            let signedIn = false, following = false, timer = null;
+            const draw = () => { btn.setAttribute('aria-pressed', following ? 'true' : 'false'); btn.classList.toggle('is-on', following);
+                btn.querySelector('.oz-shop-follow-label').textContent = following ? btn.dataset.following : btn.dataset.follow; };
+            const say = (text) => { toast.textContent = text; toast.hidden = !text; clearTimeout(timer); timer = setTimeout(() => { toast.hidden = true; }, 3500); };
+            const call = (url, body) => fetch(url, {method: body ? 'POST' : 'GET', credentials: 'same-origin',
+                headers: {Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': btn.dataset.csrf}, body: body ? JSON.stringify(body) : null});
+            call(btn.dataset.stateUrl).then(async (r) => { if (!r.ok) return; signedIn = true; following = !!(await r.json()).following; draw(); }).catch(() => {});
+            btn.addEventListener('click', async () => {
+                if (!signedIn) { location.href = btn.dataset.loginUrl; return; }
+                btn.disabled = true;
+                try {
+                    const r = await call(btn.dataset.toggleUrl, {follow: !following});
+                    const data = await r.json().catch(() => ({}));
+                    if (r.status === 401) { location.href = btn.dataset.loginUrl; return; }
+                    if (!r.ok) throw new Error(data.message || '');
+                    following = !!data.following; draw(); say(data.message || '');
+                } catch (e) { say(e.message || @json(__('صار خطأ، جرّب كمان مرة.'))); } finally { btn.disabled = false; }
+            });
+        })();
+        </script>
+    @endonce
+@endif
 @once
     @include('front.partials.product_like_assets')
     @include('front.partials.shopping_assistant')

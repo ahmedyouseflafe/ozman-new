@@ -117,6 +117,13 @@ Route::middleware(['auth','throttle:60,1'])->prefix('community')->name('communit
     Route::post('/push', [\App\Http\Controllers\CommunityAccountController::class, 'subscribe'])->name('push.store');
     Route::delete('/push', [\App\Http\Controllers\CommunityAccountController::class, 'unsubscribe'])->name('push.destroy');
 });
+// What the app's customer has, on the website too: rate a delivered order, order it again, follow a shop's offers.
+Route::middleware(['auth', 'throttle:60,1,community.customer'])->prefix('community')->name('community.')->group(function () {
+    Route::post('/orders/{order:id}/review', [\App\Http\Controllers\Api\V1\ReviewController::class, 'store'])->middleware('throttle:10,1,community.review')->name('orders.review');
+    Route::get('/orders/{order:id}/reorder', [\App\Http\Controllers\Api\V1\OrderController::class, 'reorder'])->name('orders.reorder');
+    Route::get('/shops/{shop:id}/follow', [\App\Http\Controllers\Api\V1\FollowController::class, 'show'])->name('shops.follow.show');
+    Route::post('/shops/{shop:id}/follow', [\App\Http\Controllers\Api\V1\FollowController::class, 'update'])->middleware('throttle:30,1,community.follow')->name('shops.follow');
+});
 // المتجر الحر: community members sell their own products; buyers order through the site.
 Route::get('/free-market', [\App\Http\Controllers\MarketController::class, 'index'])->name('market.index');
 Route::get('/free-market/item/{listing}', [\App\Http\Controllers\MarketController::class, 'show'])->whereNumber('listing')->name('market.show');

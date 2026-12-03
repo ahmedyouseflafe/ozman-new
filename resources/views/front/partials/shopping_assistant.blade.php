@@ -58,6 +58,7 @@
         login: @json(__('سجّل دخول عشان تحكي مع المساعد')), loginBtn: @json(__('تسجيل الدخول')), typing: @json(__('عم بدوّرلك…')),
         failed: @json(__('صار خطأ، جرّب كمان مرة.')), expired: @json(__('حدّث الصفحة وجرّب كمان مرة.')), off: @json(__('المساعد مش متاح هلقيت.')),
         basket: @json(__('سلة :name', ['name' => $saName])), basketEmpty: @json(__('السلة فاضية. احكيلي شو بدك وأنا بحطه هون.')),
+        reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
         delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), sending: @json(__('عم ببعت…')),
         sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
@@ -430,6 +431,19 @@
     window.OzmanFulla = {open: openPanel};
     document.querySelectorAll('[data-open-fulla]').forEach((button) => button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (panel.hidden) openPanel(); else panel.hidden = true; }));
     document.getElementById('ozFlyChat').addEventListener('click', () => { if (panel.hidden) openPanel(); else panel.hidden = true; });
+    // "Order again" from the account page: the old order lands in Fulla's basket on its shop's page, ready to send.
+    (() => {
+        let handoff = null;
+        try { handoff = JSON.parse(sessionStorage.getItem('ozFullaAdd') || 'null'); sessionStorage.removeItem('ozFullaAdd'); } catch (e) {}
+        if (!handoff?.lines?.length || Date.now() - Number(handoff.at || 0) > 10 * 60 * 1000) return;
+        const added = addLines(handoff.lines);
+        if (!added) return;
+        (async () => {
+            if (!state) { try { await load(); } catch (e) {} }
+            panel.hidden = false; basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket();
+            note(T.reordered + (handoff.skipped?.length ? ' ' + T.reorderSkipped.replace(':items', handoff.skipped.join('، ')) : ''));
+        })();
+    })();
     document.getElementById('ozFlyStop').addEventListener('click', () => setTalk(false));
 
     // 🤖 A conversation with Fulla, like the robot in the app: she listens, answers in her voice and does what was asked
