@@ -85,6 +85,7 @@
         notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
+        without: @json(__('بدون')), mealBack: @json(__('رجّعت')), mealCore: @json(__('هاد أساسي بالوجبة')), mealHint: @json(__('اكبس على أي مكوّن لتشيله')),
         good: @json(__('رد منيح')), bad: @json(__('مش هيك')), thanks: @json(__('شكراً، هيك بتعلّم 🌱')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
@@ -112,8 +113,11 @@
     const basketBox = document.getElementById('ozSaBasket'), basketBtn = document.getElementById('ozSaBasketBtn'), basketCount = document.getElementById('ozSaBasketCount');
     let basket = [];
     try { const kept = JSON.parse(localStorage.getItem(BK) || '[]'); if (Array.isArray(kept)) basket = kept.filter((l) => l && l.product_id && l.shop?.id); } catch (e) {}
-    const sameLine = (a, b) => a.product_id === b.product_id && (a.variant_id || null) === (b.variant_id || null) && (a.size || '') === (b.size || '') && (a.color || '') === (b.color || '');
-    const options = (l) => [l.size, l.color].filter(Boolean).join(' · ');
+    const list = (v) => (Array.isArray(v) ? v : []).map(String).sort().join(',');
+    const sameLine = (a, b) => a.product_id === b.product_id && (a.variant_id || null) === (b.variant_id || null) && (a.size || '') === (b.size || '') && (a.color || '') === (b.color || '')
+        && list(a.excluded) === list(b.excluded) && list(a.addons) === list(b.addons);
+    // "بدون بصل" and "+ جبنة" show under the meal's name, as the restaurant will read them.
+    const options = (l) => [l.size, l.color, ...(l.addons || []).map((a) => `+ ${a}`), (l.excluded || []).length ? `${T.without} ${l.excluded.join('، ')}` : ''].filter(Boolean).join(' · ');
     const saveBasket = () => {
         basket.forEach((l, i) => { l.key = `L${i + 1}`; });
         try { localStorage.setItem(BK, JSON.stringify(basket)); } catch (e) {}
@@ -125,8 +129,9 @@
             const p = l.product || {};
             if (!p.id || !l.shop?.id) continue;
             const variant = (p.variants || []).find((v) => v.id === l.variant_id);
-            const line = {product_id: p.id, name: p.name, image: p.image || null, price: Number(variant?.price ?? p.final_price ?? p.price ?? 0), qty: Math.max(1, Number(l.qty || 1)),
-                shop: {id: l.shop.id, name: l.shop.name, type: l.shop.type}, variant_id: l.variant_id || null, size: l.size || null, color: l.color || null, url: l.url || null};
+            const line = {product_id: p.id, name: p.name, image: p.image || null, price: Number(variant?.price ?? p.final_price ?? p.price ?? 0) + Number(l.extra || 0), qty: Math.max(1, Number(l.qty || 1)),
+                shop: {id: l.shop.id, name: l.shop.name, type: l.shop.type}, variant_id: l.variant_id || null, size: l.size || null, color: l.color || null, url: l.url || null,
+                excluded: Array.isArray(l.excluded) && l.excluded.length ? l.excluded.map(String) : undefined, addons: Array.isArray(l.addons) && l.addons.length ? l.addons.map(String) : undefined};
             const same = basket.find((b) => sameLine(b, line));
             if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
             n++;
@@ -137,19 +142,35 @@
     const byShop = () => basket.reduce((all, l) => { (all[l.shop.id] ||= {shop: l.shop, lines: []}).lines.push(l); return all; }, {});
     const note = (text, cls = 'oz-sa-note') => { const div = Object.assign(document.createElement('div'), {className: cls, textContent: text}); log.append(div); scroll(); return div; };
     // The product she's talking about pops up at once (photo, price, add, open), while she answers.
+    // The 3D meal is loaded the first time a meal is shown.
+    const whenMeal = (fn) => {
+        if (window.OzmanMeal) return fn();
+        window.addEventListener('ozmeal:ready', fn, {once: true});
+        if (!document.getElementById('ozMealJs')) document.head.append(Object.assign(document.createElement('script'), {id: 'ozMealJs', type: 'module', src: @json(asset('meal-builder.js'))}));
+    };
     const sheet = (p) => {
         document.getElementById('ozSaSheet')?.remove();
         if (!p?.id) return;
         const box = Object.assign(document.createElement('section'), {id: 'ozSaSheet', className: 'oz-sa-sheet'});
         box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', p.name || '');
+        const meal = p.meal_parts?.parts?.length ? p.meal_parts : null;
+        let mealView = null;
+        if (meal) box.classList.add('with-meal');
         box.innerHTML = `<button type="button" class="oz-sa-sheet-x" aria-label="${esc(T.close)}">×</button>
-            ${p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}
+            ${meal ? '<div class="oz-sa-sheet-meal"></div>' : p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}
             <div class="oz-sa-sheet-info"><small>${esc(p.shop?.name)}</small><b>${esc(p.name)}</b>
             <span><bdi class="price">${money(p.final_price)}</bdi>${p.discount_price ? ` <s><bdi>${money(p.price)}</bdi></s>` : ''}</span>
-            <div class="oz-sa-sheet-act">${p.has_options ? '' : `<button type="button" class="oz-sa-sheet-add">${esc(T.addIt)}</button>`}<a href="${esc(p.url)}">${esc(T.openIt)}</a></div></div>`;
-        box.querySelector('.oz-sa-sheet-x').addEventListener('click', () => box.remove());
+            <div class="oz-sa-sheet-act">${p.has_options || p.needs_choice ? '' : `<button type="button" class="oz-sa-sheet-add">${esc(T.addIt)}</button>`}<a href="${esc(p.url)}">${esc(T.openIt)}</a></div></div>`;
+        box.querySelector('.oz-sa-sheet-x').addEventListener('click', () => { mealView?.destroy(); box.remove(); });
         box.querySelector('.oz-sa-sheet-add')?.addEventListener('click', (e) => {
-            if (addLines([{product: p, shop: p.shop, qty: 1, url: p.url}])) { drawBasket(); e.currentTarget.textContent = T.added; e.currentTarget.disabled = true; }
+            const excluded = mealView?.removed() || [];
+            if (addLines([{product: p, shop: p.shop, qty: 1, url: p.url, excluded}])) { drawBasket(); e.currentTarget.textContent = T.added; e.currentTarget.disabled = true; }
+        });
+        if (meal) whenMeal(() => {
+            if (!box.isConnected) return;
+            mealView = window.OzmanMeal.mount(box.querySelector('.oz-sa-sheet-meal'), {shape: meal.shape, parts: meal.parts, height: 200, chipsLabel: p.name,
+                labels: {without: T.without, back: T.mealBack, core: T.mealCore, hint: T.mealHint},
+                onChange: () => { const b = box.querySelector('.oz-sa-sheet-add'); if (b?.disabled) { b.disabled = false; b.textContent = T.addIt; } }});
         });
         document.body.append(box);
         requestAnimationFrame(() => box.classList.add('on'));
@@ -199,7 +220,8 @@
         if (button) { button.disabled = true; button.textContent = T.sending; }
         try {
             const data = await post(urls.order(shopId, lines[0].shop.type === 'restaurant'), {order_type: type, customer_address: address || undefined,
-                items: lines.map((l) => ({product_id: l.product_id, qty: l.qty, variant_id: l.variant_id || undefined, size: l.size || undefined, color: l.color || undefined}))});
+                items: lines.map((l) => ({product_id: l.product_id, qty: l.qty, variant_id: l.variant_id || undefined, size: l.size || undefined, color: l.color || undefined,
+                    excluded: l.excluded?.length ? l.excluded : undefined, addons: l.addons?.length ? l.addons : undefined}))});
             basket = basket.filter((l) => !lines.includes(l)); saveBasket();
             note(T.sent.replace('__SHOP__', lines[0].shop.name).replace('__NUMBER__', data.order_number || ''), 'oz-sa-note ok');
             return data;

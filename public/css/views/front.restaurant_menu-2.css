@@ -98,3 +98,7 @@
         display: none;
     }
 }
+
+/* Parts shown in the 3D meal are ticked from there */
+.choice[hidden] { display: none !important; }
+.meal-3d .ozm-chip { color: inherit; }

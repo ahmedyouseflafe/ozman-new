@@ -728,3 +728,8 @@
 .oz-sa-rate button:hover { filter: none; transform: scale(1.08); }
 .oz-sa-rate button[aria-pressed="true"] { filter: none; background: rgba(124, 92, 255, .14); border-color: rgba(124, 92, 255, .55); }
 .oz-sa-rate small { font-size: 11px; color: #6b5fa8; margin-inline-start: 4px; }
+
+/* The 3D meal in the product sheet */
+.oz-sa-sheet.with-meal { grid-template-columns: 1fr; }
+.oz-sa-sheet-meal { min-width: 0; }
+.oz-sa-sheet-meal .ozm-chips { max-height: 76px; overflow: auto; }

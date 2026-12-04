@@ -17,7 +17,12 @@ class BasketLines
      * @param  int|null  $shopId  only this shop's products (an old order is from one shop)
      * @return array{lines: array<int, array<string, mixed>>, skipped: array<int, string>}
      */
-    public static function from(array $items, ?int $shopId = null, bool $withShop = false): array
+    /**
+     * With $mealChanges, a meal can come with parts taken out ("excluded") and extras ("addons"), as long as the
+     * restaurant still offers them; the line then carries them and the extras' price. Without it (an app that doesn't
+     * know about them yet) such lines are skipped, never sent without the change.
+     */
+    public static function from(array $items, ?int $shopId = null, bool $withShop = false, bool $mealChanges = false): array
     {
         $ids = collect($items)->pluck('product_id')->filter()->map(fn ($id) => (int) $id)->unique()->all();
         $products = Product::with(['images', 'variants', 'shop'])->where('is_active', true)->whereIn('id', $ids)
@@ -30,8 +35,9 @@ class BasketLines
         $skipped = [];
         foreach ($items as $item) {
             $product = $products->get((int) ($item['product_id'] ?? 0));
-            $custom = ! empty($item['addons']) || ! empty($item['choices']) || ! empty($item['excluded']);
             $name = (string) ($item['name'] ?? $product?->name ?? $names[(int) ($item['product_id'] ?? 0)] ?? __('صنف'));
+            $change = $product && $mealChanges ? self::mealChange($product, $item) : null;
+            $custom = ! empty($item['choices']) || ((! empty($item['addons']) || ! empty($item['excluded'])) && $change === null);
             if (! $product || $custom) {
                 $skipped[] = $name;
                 continue;
@@ -49,9 +55,31 @@ class BasketLines
                 'variant_id' => $variantId ? (int) $variantId : null,
                 'size' => isset($item['size']) && $item['size'] !== '' ? (string) $item['size'] : null,
                 'color' => isset($item['color']) && $item['color'] !== '' ? (string) $item['color'] : null,
+                'excluded' => $change['excluded'] ?? null ?: null,
+                'addons' => $change['addons'] ?? null ?: null,
+                'extra' => ! empty($change['extra']) ? $change['extra'] : null,
             ], fn ($v) => $v !== null);
         }
 
         return ['lines' => $lines, 'skipped' => $skipped];
+    }
+
+    /** The meal's taken-out parts and extras, if the restaurant still offers all of them; null otherwise. */
+    public static function mealChange(Product $product, array $item): ?array
+    {
+        $attributes = $product->catalog_attributes ?? [];
+        $removable = collect($attributes['removable_ingredients'] ?? [])->map(fn ($n) => trim((string) $n))->filter();
+        $prices = collect($attributes['addon_prices'] ?? [])->mapWithKeys(function ($value) {
+            [$name, $price] = array_pad(explode(':', (string) $value, 2), 2, null);
+
+            return trim((string) $name) !== '' && is_numeric($price) ? [trim($name) => max(0, (float) $price)] : [];
+        });
+        $excluded = collect((array) ($item['excluded'] ?? []))->map(fn ($n) => trim((string) $n))->filter()->unique()->values();
+        $addons = collect((array) ($item['addons'] ?? []))->map(fn ($n) => trim((string) $n))->filter()->unique()->values();
+        if ($excluded->diff($removable)->isNotEmpty() || $addons->reject(fn ($n) => $prices->has($n))->isNotEmpty()) {
+            return null;
+        }
+
+        return ['excluded' => $excluded->all(), 'addons' => $addons->all(), 'extra' => round($addons->sum(fn ($n) => $prices[$n]), 2)];
     }
 }

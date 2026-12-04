@@ -19,7 +19,7 @@
             'estimated_prep' => 'مدة التجهيز المتوقعة:', 'ready_in' => 'طلبك بيجهز خلال', 'almost_ready' => 'طلبك قرّب يجهز 🙏', 'received' => 'تم الاستلام', 'preparing' => 'قيد التحضير', 'ready' => 'جاهز',
             'completed' => 'مكتمل', 'full_tracking' => 'فتح صفحة التتبّع الكاملة', 'view_order' => 'عرض الطلب', 'choose_size' => 'اختر حجم الوجبة',
             'addons' => 'إضافات على الوجبة', 'remove_ingredients' => 'حذف مكونات', 'quantity' => 'الكمية', 'meal_notes' => 'ملاحظات خاصة بهذه الوجبة',
-            'add_to_order' => 'إضافة إلى الطلب', 'cancel' => 'إلغاء', 'empty_cart' => 'لم تضف أي وجبة بعد', 'without' => 'بدون', 'about' => 'نحو',
+            'add_to_order' => 'إضافة إلى الطلب', 'cancel' => 'إلغاء', 'empty_cart' => 'لم تضف أي وجبة بعد', 'without' => 'بدون', 'about' => 'نحو', 'meal_back' => 'رجّعت', 'meal_core' => 'هاد أساسي بالوجبة', 'meal_hint' => 'اكبس على أي مكوّن لتشيله',
             'geo_unsupported' => 'المتصفح لا يدعم تحديد الموقع.', 'locating' => 'جاري تحديد موقعك بدقة...', 'location_success' => 'تم تحديد موقعك بنجاح',
             'open_location' => 'فتح الموقع', 'location_failed' => 'تعذر تحديد الموقع. اسمح للموقع بالوصول إلى اللوكيشن ثم حاول مجدداً.',
             'order_number' => 'رقم الطلب:', 'add_meal_error' => 'أضف وجبة واحدة على الأقل.', 'set_location_error' => 'حدد موقعك للتوصيل قبل إرسال الطلب.',
@@ -41,7 +41,7 @@
             'estimated_prep' => 'זמן הכנה משוער:', 'ready_in' => 'ההזמנה תהיה מוכנה בעוד', 'almost_ready' => 'ההזמנה כמעט מוכנה 🙏', 'received' => 'התקבלה', 'preparing' => 'בהכנה', 'ready' => 'מוכנה',
             'completed' => 'הושלמה', 'full_tracking' => 'פתיחת עמוד המעקב המלא', 'view_order' => 'צפייה בהזמנה', 'choose_size' => 'בחירת גודל המנה',
             'addons' => 'תוספות למנה', 'remove_ingredients' => 'הסרת מרכיבים', 'quantity' => 'כמות', 'meal_notes' => 'הערות למנה זו',
-            'add_to_order' => 'הוספה להזמנה', 'cancel' => 'ביטול', 'empty_cart' => 'עדיין לא הוספתם מנה', 'without' => 'ללא', 'about' => 'כ־',
+            'add_to_order' => 'הוספה להזמנה', 'cancel' => 'ביטול', 'empty_cart' => 'עדיין לא הוספתם מנה', 'without' => 'ללא', 'about' => 'כ־', 'meal_back' => 'החזרתי', 'meal_core' => 'זה חלק בסיסי במנה', 'meal_hint' => 'הקישו על רכיב כדי להוריד אותו',
             'geo_unsupported' => 'הדפדפן אינו תומך באיתור מיקום.', 'locating' => 'מאתרים את המיקום המדויק...', 'location_success' => 'המיקום אותר בהצלחה',
             'open_location' => 'פתיחת המיקום', 'location_failed' => 'לא ניתן לאתר את המיקום. אשרו גישה למיקום ונסו שוב.',
             'order_number' => 'מספר הזמנה:', 'add_meal_error' => 'הוסיפו לפחות מנה אחת.', 'set_location_error' => 'סמנו מיקום למשלוח לפני שליחת ההזמנה.',
@@ -63,7 +63,7 @@
             'estimated_prep' => 'Estimated preparation time:', 'ready_in' => 'Your order will be ready in', 'almost_ready' => 'Your order is almost ready 🙏', 'received' => 'Received', 'preparing' => 'Preparing', 'ready' => 'Ready',
             'completed' => 'Completed', 'full_tracking' => 'Open full tracking page', 'view_order' => 'View order', 'choose_size' => 'Choose meal size',
             'addons' => 'Meal extras', 'remove_ingredients' => 'Remove ingredients', 'quantity' => 'Quantity', 'meal_notes' => 'Notes for this meal',
-            'add_to_order' => 'Add to order', 'cancel' => 'Cancel', 'empty_cart' => 'You have not added a meal yet', 'without' => 'Without', 'about' => 'about',
+            'add_to_order' => 'Add to order', 'cancel' => 'Cancel', 'empty_cart' => 'You have not added a meal yet', 'without' => 'Without', 'about' => 'about', 'meal_back' => 'Back in:', 'meal_core' => 'this is part of the meal', 'meal_hint' => 'Tap any part to take it out',
             'geo_unsupported' => 'Your browser does not support location services.', 'locating' => 'Finding your precise location...', 'location_success' => 'Location set successfully',
             'open_location' => 'Open location', 'location_failed' => 'Could not find your location. Allow location access and try again.',
             'order_number' => 'Order number:', 'add_meal_error' => 'Add at least one meal.', 'set_location_error' => 'Set your delivery location before sending the order.',
@@ -121,6 +121,8 @@
                     'addons' => $attributes['addon_prices'] ?? [],
                     'choice_groups' => app(\App\Services\MealChoiceService::class)->forProduct($product, $products),
                     'ingredients' => $attributes['removable_ingredients'] ?? [],
+                    // What is inside, as the restaurant confirmed it: the meal in 3D, where parts can be taken out.
+                    'meal' => \App\Services\Products\MealParts::forCustomers($product),
                     'preparation_time' => max(0, (int) ($attributes['preparation_time'] ?? 0)),
                 ];
             })
@@ -555,6 +557,10 @@
             </section>
             <div id="mealChoices"></div>
             <p id="mealChoicesError" role="alert" hidden style="color:#ff9da9"></p>
+            <section class="option-section meal-3d" id="mealSection" hidden>
+                <h4>{{ $copy['remove_ingredients'] }}</h4>
+                <div id="mealBuilder"></div>
+            </section>
             <section class="option-section" id="addonsSection">
                 <h4>{{ $copy['addons'] }}</h4>
                 <div class="choices" id="addons"></div>
@@ -771,8 +777,29 @@
                 $('excluded').innerHTML = (current.ingredients || []).map(name =>
                     `<label class="choice"><span><input type="checkbox" value="${escapeHtml(name)}"> ${escapeHtml(ui.without)} ${escapeHtml(name)}</span></label>`
                     ).join('');
+                showMeal(current);
                 modal.showModal();
             };
+
+            // The meal in 3D: tapping a part takes it out, and ticks the same "without" box the order reads.
+            let mealView = null;
+            const showMeal = (meal) => {
+                mealView?.destroy(); mealView = null;
+                const parts = meal.meal?.parts || [];
+                const inMeal = new Set(parts.filter(p => p.removable).map(p => p.name));
+                $('mealSection').hidden = !parts.length;
+                $('excluded').querySelectorAll('input').forEach(box => { box.closest('label').hidden = inMeal.has(box.value); });
+                $('excludedSection').hidden = !$('excluded').querySelector('label:not([hidden])');
+                if (!parts.length) return;
+                const start = () => {
+                    if (current !== meal) return;
+                    mealView = window.OzmanMeal.mount($('mealBuilder'), {shape: meal.meal.shape, parts, height: 240, chipsLabel: meal.name,
+                        labels: {without: ui.without, back: ui.meal_back, core: ui.meal_core, hint: ui.meal_hint},
+                        onChange: (removed) => $('excluded').querySelectorAll('input').forEach(box => { if (inMeal.has(box.value)) box.checked = removed.includes(box.value); })});
+                };
+                if (window.OzmanMeal) start(); else window.addEventListener('ozmeal:ready', start, {once: true});
+            };
+            modal.addEventListener('close', () => { mealView?.destroy(); mealView = null; });
 
             document.querySelectorAll('.meal[data-product-id]').forEach(card => {
                 card.addEventListener('click', event => {
@@ -1109,6 +1136,7 @@
     </script>
 @include('front.partials.shop_bottom_screens')
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
+    <script type="module" src="{{ asset('meal-builder.js') }}"></script>
 </body>
 
 </html>

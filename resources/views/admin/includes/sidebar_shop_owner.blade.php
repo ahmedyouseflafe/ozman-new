@@ -38,6 +38,10 @@
         $item(route('products', $shopParam), 'ti-package', $catalogItemsLabel, request()->routeIs('products', 'products.create', 'products.edit', 'products.show'), ['products']),
         $item(route('categories', $shopParam), 'ti-category', $catalogCategoriesLabel, request()->routeIs('categories*'), ['categories']),
     ];
+    if ($type === 'restaurant') {
+        // What is inside each meal: customers see it in 3D and take out what they don't want.
+        $catalog[] = $item(route('meal-parts.index', $shop), 'ti-burger', 'مكونات الوجبات (3D)', request()->routeIs('meal-parts.*'), ['meal-parts.index']);
+    }
 
     // 3) Rewards that bring customers back.
     $rewards = [];

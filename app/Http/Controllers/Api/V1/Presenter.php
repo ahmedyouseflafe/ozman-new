@@ -104,6 +104,8 @@ class Presenter
                 'colors' => self::optionList($product, 'colors'),
                 // Restaurant meals: sizes, extras, "without…" and choice groups, as the menu page offers them.
                 'meal' => self::mealOptions($product),
+                // What is inside the meal, as the restaurant confirmed it, for the 3D meal (null until confirmed).
+                'meal_parts' => \App\Services\Products\MealParts::forCustomers($product),
                 'variants' => $product->variants->where('is_active', true)->values()->map(fn ($variant) => [
                     'id' => $variant->id,
                     'size' => $variant->size,

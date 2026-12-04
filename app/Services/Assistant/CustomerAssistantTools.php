@@ -175,6 +175,8 @@ class CustomerAssistantTools
                         'variant_id' => ['type' => 'integer'],
                         'size' => ['type' => 'string'],
                         'color' => ['type' => 'string'],
+                        'without' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'meal parts to leave out, by the names in product_details (removable), e.g. ["بصل"] for "بدون بصل"'],
+                        'extras' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'paid extras to add, by the names in product_details (meal_options.addons)'],
                     ]]],
                 ]]],
             ['name' => 'my_points', 'description' => 'The signed-in customer\'s loyalty points: balance, pending, per shop, and how points are earned.',
@@ -489,6 +491,8 @@ class CustomerAssistantTools
             'sizes' => $full['sizes'] ?? [],
             'colors' => collect($full['colors'] ?? [])->map(fn ($c) => is_array($c) ? ($c['name'] ?? $c['value'] ?? null) : $c)->filter()->values()->all(),
             'meal_options' => $full['meal'] ?? null,
+            // What is inside, as the restaurant confirmed it (removable: can be left out).
+            'inside' => \App\Services\Products\MealParts::forCustomers($product)['parts'] ?? null,
             'specs' => collect($product->catalog_attributes ?? [])->filter(fn ($v, $k) => is_scalar($v) && filled($v) && ! str_starts_with((string) $k, 'meal_'))->take(15)->all(),
             'variants' => collect($full['variants'] ?? [])->map(fn ($v) => array_filter(['size' => $v['size'], 'color' => $v['color_name'] ?? $v['color'], 'storage' => $v['storage'], 'price' => $v['price']]))->take(15)->values()->all(),
         ];
@@ -635,7 +639,19 @@ class CustomerAssistantTools
             $items = $order->items ?? [];
         } else {
             $items = collect((array) ($input['items'] ?? []))->take(15)->filter(fn ($item) => is_array($item) && ! empty($item['product_id']))
-                ->map(fn ($item) => array_intersect_key($item, array_flip(['product_id', 'qty', 'variant_id', 'size', 'color'])))->values()->all();
+                ->map(fn ($item) => array_intersect_key($item, array_flip(['product_id', 'qty', 'variant_id', 'size', 'color', 'without', 'extras'])))->values()->all();
+            // "بدون بصل" / "زيادة جبنة": matched to the restaurant's own names; anything it doesn't offer, she asks about.
+            foreach ($items as $i => $item) {
+                if (empty($item['without']) && empty($item['extras'])) {
+                    continue;
+                }
+                $change = $this->mealChange((int) $item['product_id'], (array) ($item['without'] ?? []), (array) ($item['extras'] ?? []));
+                if (isset($change['error'])) {
+                    return $change;
+                }
+                unset($items[$i]['without'], $items[$i]['extras']);
+                $items[$i] += array_filter(['excluded' => $change['excluded'], 'addons' => $change['addons']]);
+            }
         }
         if (empty($items)) {
             return ['error' => 'Give order_number or items.'];
@@ -645,24 +661,27 @@ class CustomerAssistantTools
         if ($missing) {
             return ['error' => 'Not added: a choice is missing. Ask the customer which one, then call propose_basket again with it.', 'missing' => $missing];
         }
-        ['lines' => $lines, 'skipped' => $skipped] = \App\Services\Basket\BasketLines::from($items);
+        ['lines' => $lines, 'skipped' => $skipped] = \App\Services\Basket\BasketLines::from($items, null, false, $this->surface === 'web');
         if (empty($lines)) {
             return ['error' => 'None of these can be put in the basket now.', 'skipped' => $skipped];
         }
         // Kept as the item specs; the card is built fresh (prices, stock) each time the message is shown.
         // Several calls in one reply (an old order, then another shop's item) add up to one basket.
-        $new = collect($lines)->map(fn ($line) => array_intersect_key($line, array_flip(['qty', 'variant_id', 'size', 'color'])) + ['product_id' => $line['product']['id']]);
+        $new = collect($lines)->map(fn ($line) => array_intersect_key($line, array_flip(['qty', 'variant_id', 'size', 'color', 'excluded', 'addons'])) + ['product_id' => $line['product']['id']]);
         $cards['basket'] = [
             'items' => collect($cards['basket']['items'] ?? [])->concat($new)
-                ->unique(fn ($item) => $item['product_id'].'|'.($item['variant_id'] ?? '').'|'.($item['size'] ?? '').'|'.($item['color'] ?? ''))
+                ->unique(fn ($item) => $item['product_id'].'|'.($item['variant_id'] ?? '').'|'.($item['size'] ?? '').'|'.($item['color'] ?? '')
+                    .'|'.implode(',', $item['excluded'] ?? []).'|'.implode(',', $item['addons'] ?? []))
                 ->take(20)->values()->all(),
+            'meal_changes' => $this->surface === 'web' || ! empty($cards['basket']['meal_changes']),
             'skipped' => array_values(array_unique([...($cards['basket']['skipped'] ?? []), ...$skipped])),
         ];
         $shops = collect($lines)->groupBy(fn ($line) => $line['product']['shop_id'] ?? 0);
 
         return [
-            'ready' => collect($lines)->map(fn ($line) => ['name' => $line['product']['name'], 'qty' => $line['qty'], 'price' => $line['product']['final_price'] ?? null,
-                'shop_id' => $line['product']['shop_id'] ?? null] + array_intersect_key($line, array_flip(['size', 'color'])))->all(),
+            'ready' => collect($lines)->map(fn ($line) => ['name' => $line['product']['name'], 'qty' => $line['qty'],
+                'price' => isset($line['product']['final_price']) ? round((float) $line['product']['final_price'] + (float) ($line['extra'] ?? 0), 2) : null,
+                'shop_id' => $line['product']['shop_id'] ?? null] + array_intersect_key($line, array_flip(['size', 'color', 'excluded', 'addons'])))->all(),
             'shops' => $shops->count(),
             'skipped' => $skipped,
             'note' => ($this->robot
@@ -671,6 +690,37 @@ class CustomerAssistantTools
                 .($shops->count() > 1 ? 'Each shop gets its own order and delivers it itself. ' : '')
                 .($this->robot ? 'Mention anything skipped with why.' : 'Write a short reply listing what is ready (qty × name, price), and anything skipped with why (they pick it again on the product). Don\'t say you ordered or added anything.'),
         ];
+    }
+
+    /** Matches "بصل" / "البصل" to the restaurant's own part and extra names. */
+    private function mealChange(int $productId, array $without, array $extras): array
+    {
+        $product = Product::where('is_active', true)->find($productId);
+        $attributes = $product?->catalog_attributes ?? [];
+        $norm = fn ($n) => preg_replace('/^ال/u', '', str_replace(' ', '', mb_strtolower(trim((string) $n))));
+        $removable = collect($attributes['removable_ingredients'] ?? [])->map(fn ($n) => trim((string) $n))->filter()->values();
+        $offered = collect($attributes['addon_prices'] ?? [])->map(fn ($v) => trim(explode(':', (string) $v, 2)[0]))->filter()->values();
+        $match = function (array $asked, $names) use ($norm) {
+            $found = [];
+            $missing = [];
+            foreach ($asked as $name) {
+                $hit = $names->first(fn ($n) => $norm($n) === $norm($name)) ?? $names->first(fn ($n) => str_contains($norm($n), $norm($name)) || str_contains($norm($name), $norm($n)));
+                $hit !== null && $norm($name) !== '' ? $found[] = $hit : $missing[] = (string) $name;
+            }
+
+            return [array_values(array_unique($found)), $missing];
+        };
+        [$excluded, $cantRemove] = $match($without, $removable);
+        [$addons, $cantAdd] = $match($extras, $offered);
+        if ($this->surface !== 'web' && ($excluded || $addons)) {
+            return ['error' => 'The app can\'t take a meal with changes from you yet. Tell the customer to open the meal and pick "بدون …" / extras there (open it for them).'];
+        }
+        if ($cantRemove || $cantAdd) {
+            return ['error' => 'Not added: the restaurant doesn\'t offer that change. Tell the customer, then call again with only these.',
+                'cant_remove' => $cantRemove, 'can_remove' => $removable->all(), 'cant_add' => $cantAdd, 'extras_offered' => $offered->all()];
+        }
+
+        return ['excluded' => $excluded, 'addons' => $addons];
     }
 
     private function myPoints(?User $user): array
@@ -1027,7 +1077,7 @@ class CustomerAssistantTools
         // A ready basket: the app shows a "put in basket" button; the website shows its products as cards.
         $basket = null;
         if (! empty($cards['basket']['items'])) {
-            $built = \App\Services\Basket\BasketLines::from($cards['basket']['items'], null, true);
+            $built = \App\Services\Basket\BasketLines::from($cards['basket']['items'], null, true, ! empty($cards['basket']['meal_changes']));
             $basket = $built['lines'] ? ['lines' => $built['lines'], 'skipped' => array_values(array_unique([...($cards['basket']['skipped'] ?? []), ...$built['skipped']]))] : null;
         }
 
@@ -1065,7 +1115,10 @@ class CustomerAssistantTools
             // The product itself, so the website can show it the moment she starts talking (before the page loads).
             if ($open['page'] === 'product' && $open['id'] && ($item = Product::with('shop')->where('is_active', true)->find($open['id']))) {
                 $open['product'] = Presenter::product($item) + ['shop' => $item->shop ? ['id' => $item->shop->id, 'name' => $item->shop->name, 'type' => $item->shop->catalog_type] : null,
-                    'url' => route('share.product', $item), 'has_options' => $item->variants()->where('is_active', true)->exists()];
+                    'url' => route('share.product', $item), 'has_options' => $item->variants()->where('is_active', true)->exists()]
+                    // A meal's parts for the 3D meal in the sheet; "needs_choice": a size or a meal choice must be picked on its page.
+                    + ['meal_parts' => \App\Services\Products\MealParts::forCustomers($item),
+                        'needs_choice' => ! empty(($item->catalog_attributes ?? [])['meal_size_prices'] ?? null) || ! empty(($item->catalog_attributes ?? [])['meal_choice_groups'] ?? null)];
             }
         }
         $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();

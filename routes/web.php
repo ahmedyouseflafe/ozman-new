@@ -385,6 +385,11 @@ Route::middleware(['auth', 'admin.access'])->group(function () {
     Route::post('/push-notifications', [PushNotificationController::class, 'send'])->name('push-notifications.send');
     Route::get('/shops/{shop}/salon-appointments', [SalonAppointmentController::class, 'index'])->name('salon-appointments.index');
     // The shop owner's AI assistant.
+    // "مكونات الوجبات": the restaurant confirms what is inside each meal (for the 3D meal and "without …").
+    Route::get('/shops/{shop}/meal-parts', [\App\Http\Controllers\MealPartsController::class, 'index'])->name('meal-parts.index');
+    Route::post('/shops/{shop}/meal-parts/suggest', [\App\Http\Controllers\MealPartsController::class, 'suggest'])->middleware('throttle:6,10')->name('meal-parts.suggest');
+    Route::post('/shops/{shop}/meal-parts/confirm-all', [\App\Http\Controllers\MealPartsController::class, 'confirmAll'])->name('meal-parts.confirm-all');
+    Route::put('/shops/{shop}/meal-parts/{product}', [\App\Http\Controllers\MealPartsController::class, 'update'])->whereNumber('product')->name('meal-parts.update');
     Route::get('/shops/{shop}/assistant', [\App\Http\Controllers\ShopAssistantController::class, 'page'])->name('shop-assistant.index');
     Route::get('/shops/{shop}/assistant/state', [\App\Http\Controllers\ShopAssistantController::class, 'show'])->name('shop-assistant.state');
     Route::post('/shops/{shop}/assistant/messages', [\App\Http\Controllers\ShopAssistantController::class, 'send'])->middleware('throttle:15,1')->name('shop-assistant.send');
