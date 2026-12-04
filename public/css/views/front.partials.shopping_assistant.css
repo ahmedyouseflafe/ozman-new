@@ -642,3 +642,14 @@
         left: 0;
     }
 }
+/* The product she's talking about, shown at once while she answers. */
+.oz-sa-sheet{position:fixed;z-index:10002;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;width:min(440px,calc(100vw - 24px));padding:12px;border-radius:18px;background:rgba(10,14,22,.96);color:#f2f7fa;border:1px solid rgba(8,222,244,.45);box-shadow:0 14px 36px rgba(0,0,0,.45);font-family:inherit;direction:inherit}
+.oz-sa-sheet.on{transform:translate(-50%,0)}
+.oz-sa-sheet img,.oz-sa-sheet .ph{width:96px;height:96px;border-radius:14px;object-fit:cover;background:#1b2530}
+.oz-sa-sheet-info{display:grid;gap:3px;min-width:0}.oz-sa-sheet-info small{color:#93aab7;font-size:12px}.oz-sa-sheet-info b{font-size:15px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.oz-sa-sheet .price{color:#08def4;font-weight:800}.oz-sa-sheet s{color:#93aab7;font-size:12px}
+.oz-sa-sheet-act{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}.oz-sa-sheet-act button,.oz-sa-sheet-act a{min-height:36px;padding:0 12px;border-radius:10px;font:inherit;font-size:13px;font-weight:700;display:inline-flex;align-items:center;cursor:pointer}
+.oz-sa-sheet-add{background:linear-gradient(90deg,#1fa8ee,#08def4);color:#02161a;border:0}.oz-sa-sheet-add:disabled{opacity:.7}
+.oz-sa-sheet-act a{border:1px solid rgba(8,222,244,.5);color:#08def4;text-decoration:none}
+.oz-sa-sheet-x{position:absolute;inset-inline-end:6px;top:4px;width:30px;height:30px;border:0;background:none;color:#93aab7;font-size:22px;cursor:pointer;line-height:1}
+@media (prefers-reduced-motion:reduce){.oz-sa-sheet{transition:none}}

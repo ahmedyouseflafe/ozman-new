@@ -174,7 +174,7 @@
 
     /** Listens until the person has finished talking, and returns everything they said. Computers keep one listening
         session open the whole time; phones' browsers stop at the first short breath, so there it is started again and
-        the pieces are joined. It ends after ~3s of silence while listening (the restart between pieces doesn't count),
+        the pieces are joined. It ends after ~2s of silence while listening (the restart between pieces doesn't count),
         or when stop() is called (a tap on the mic). onText gets the words as they come; onEnd the final text. */
     const keepsListening = !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     const listen = ({lang, onText, onEnd, onError, onStatus}) => {
@@ -231,7 +231,7 @@
             const now = Date.now();
             const quiet = (pausedAt || now) - lastHeard;
             const stuck = pausedAt && now - pausedAt > 4000;
-            if (now - began > 90000 || (all() && (quiet > 3000 || stuck)) || (!all() && now - lastHeard > 8000)) finish();
+            if (now - began > 90000 || (all() && (quiet > 2200 || stuck)) || (!all() && now - lastHeard > 8000)) finish();
         }, 250);
         round();
         return () => { stopAsked = true; try { recognition?.stop(); } catch (e) {} };

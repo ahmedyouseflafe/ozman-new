@@ -58,6 +58,7 @@
         login: @json(__('سجّل دخول عشان تحكي مع المساعد')), loginBtn: @json(__('تسجيل الدخول')), typing: @json(__('عم بدوّرلك…')),
         failed: @json(__('صار خطأ، جرّب كمان مرة.')), expired: @json(__('حدّث الصفحة وجرّب كمان مرة.')), off: @json(__('المساعد مش متاح هلقيت.')),
         basket: @json(__('سلة :name', ['name' => $saName])), basketEmpty: @json(__('السلة فاضية. احكيلي شو بدك وأنا بحطه هون.')),
+        close: @json(__('سكّر')), addIt: @json(__('أضف للسلة')), openIt: @json(__('افتح الصفحة')), added: @json(__('انضاف ✓')),
         reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
         delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), sending: @json(__('عم ببعت…')),
@@ -122,6 +123,24 @@
     };
     const byShop = () => basket.reduce((all, l) => { (all[l.shop.id] ||= {shop: l.shop, lines: []}).lines.push(l); return all; }, {});
     const note = (text, cls = 'oz-sa-note') => { const div = Object.assign(document.createElement('div'), {className: cls, textContent: text}); log.append(div); scroll(); return div; };
+    // The product she's talking about pops up at once (photo, price, add, open), while she answers.
+    const sheet = (p) => {
+        document.getElementById('ozSaSheet')?.remove();
+        if (!p?.id) return;
+        const box = Object.assign(document.createElement('section'), {id: 'ozSaSheet', className: 'oz-sa-sheet'});
+        box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', p.name || '');
+        box.innerHTML = `<button type="button" class="oz-sa-sheet-x" aria-label="${esc(T.close)}">×</button>
+            ${p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}
+            <div class="oz-sa-sheet-info"><small>${esc(p.shop?.name)}</small><b>${esc(p.name)}</b>
+            <span><span class="price">${money(p.final_price)}</span>${p.discount_price ? ` <s>${money(p.price)}</s>` : ''}</span>
+            <div class="oz-sa-sheet-act">${p.has_options ? '' : `<button type="button" class="oz-sa-sheet-add">${esc(T.addIt)}</button>`}<a href="${esc(p.url)}">${esc(T.openIt)}</a></div></div>`;
+        box.querySelector('.oz-sa-sheet-x').addEventListener('click', () => box.remove());
+        box.querySelector('.oz-sa-sheet-add')?.addEventListener('click', (e) => {
+            if (addLines([{product: p, shop: p.shop, qty: 1, url: p.url}])) { drawBasket(); e.currentTarget.textContent = T.added; e.currentTarget.disabled = true; }
+        });
+        document.body.append(box);
+        requestAnimationFrame(() => box.classList.add('on'));
+    };
     function drawBasket() {
         const count = basket.reduce((n, l) => n + l.qty, 0);
         basketCount.hidden = !count; basketCount.textContent = count;
@@ -277,6 +296,9 @@
             const m = {...data.message, robot};
             if (robot) {
                 typing.remove();
+                // A product she's opening shows straight away; its page follows when she has finished talking.
+                const here = m.open?.url && location.href.split('#')[0] === m.open.url;
+                if (m.open?.page === 'product' && m.open.product && !here) sheet(m.open.product);
                 // Her voice made on the server comes with the answer; the text shows as she starts talking.
                 let shown = false;
                 const show = () => { if (!shown) { shown = true; bubble(m); flyText(m.content); } };
@@ -287,7 +309,7 @@
                 if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
                 if (m.send?.length) await sendKeys(m.send);
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
-                else if (m.open?.url) next = m.open.url;
+                else if (m.open?.url && location.href.split('#')[0] !== m.open.url) next = m.open.url;
                 if (!next && m.guide?.length) await runGuide(m.guide);
             } else {
                 // When she reads it, the text appears as she starts talking (not seconds before her voice).

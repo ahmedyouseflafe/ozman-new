@@ -80,6 +80,9 @@ class CustomerAssistantTools
     /** Where the robot lives: "app", or "web" (on the website she opens pages and fills her own basket there). */
     public string $surface = 'app';
 
+    /** The product the customer is asking about in this turn (looked up by name, or its details read): the robot opens it. */
+    public ?int $focus = null;
+
     /** Pages the robot can open on the customer's screen. */
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
@@ -391,6 +394,10 @@ class CustomerAssistantTools
             $products = $products->sortByDesc(fn ($p) => collect($words)->filter(fn ($w) => Str::contains(mb_strtolower($p->name.' '.$p->description), mb_strtolower(trim($w, '%'))))->count())->values();
         }
 
+        if (filled($input['query'] ?? null) && $products->isNotEmpty()) {
+            $this->focus ??= $products->first()->id;
+        }
+
         return ['count' => $total, 'products' => $products->map(fn (Product $p) => $this->productRow($p))->all(),
             'note' => $total === 0 ? 'Nothing matched. Try a shorter or different word (other spelling, singular), or search shops instead.' : null];
     }
@@ -401,6 +408,7 @@ class CustomerAssistantTools
         if (! $product) {
             throw new \InvalidArgumentException('No active product with this id.');
         }
+        $this->focus = $product->id;
         $full = Presenter::product($product, true);
 
         return $this->productRow($product) + [
@@ -917,6 +925,11 @@ class CustomerAssistantTools
                 'delete_account' => route('policies.delete-account'),
                 default => null,
             };
+            // The product itself, so the website can show it the moment she starts talking (before the page loads).
+            if ($open['page'] === 'product' && $open['id'] && ($item = Product::with('shop')->where('is_active', true)->find($open['id']))) {
+                $open['product'] = Presenter::product($item) + ['shop' => $item->shop ? ['id' => $item->shop->id, 'name' => $item->shop->name, 'type' => $item->shop->catalog_type] : null,
+                    'url' => route('share.product', $item), 'has_options' => $item->variants()->where('is_active', true)->exists()];
+            }
         }
         $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();
 

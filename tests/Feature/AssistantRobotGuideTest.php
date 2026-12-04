@@ -61,7 +61,10 @@ class AssistantRobotGuideTest extends TestCase
         $cards = [];
         $tools->run('open_page', ['page' => 'product', 'id' => $dress->id], null, $cards);
         // The app opens its own screen from page and id; the website goes to the url.
-        $this->assertSame(['page' => 'product', 'id' => $dress->id, 'url' => route('share.product', $dress)], CustomerAssistantTools::cardsFor($cards)['open']);
+        $open = CustomerAssistantTools::cardsFor($cards)['open'];
+        $this->assertSame(['page' => 'product', 'id' => $dress->id, 'url' => route('share.product', $dress)], array_diff_key($open, ['product' => 1]));
+        // The product comes along, so the website shows it the moment she starts talking.
+        $this->assertSame(['فستان صيفي', 129.0, false], [$open['product']['name'], $open['product']['final_price'], $open['product']['has_options']]);
 
         $cards = [];
         $this->assertArrayHasKey('error', $tools->run('open_page', ['page' => 'product', 'id' => 999999], null, $cards));

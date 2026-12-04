@@ -64,6 +64,7 @@ class CustomerAssistant
         $this->tools->robot = $robot;
         $this->tools->basket = $robot ? $basket : [];
         $this->tools->surface = $web ? 'web' : 'app';
+        $this->tools->focus = null;
         $result = $this->engine->run(
             config('services.anthropic.customer_assistant.model') ?: config('services.anthropic.model'),
             $this->system($user, $shop, $robot, $basket, $screen, $web),
@@ -75,6 +76,12 @@ class CustomerAssistant
             1500,
         );
         $answer = $result['text'] !== '' ? $result['text'] : __('ما قدرت أجاوب هلقيت، جرّب تسأل بطريقة ثانية.');
+        // The robot opens the product it is talking about at once, without waiting for "show me". Not while she is pointing
+        // at buttons, sending an order or filling the basket, where a page jump would get in the way.
+        $about = ! empty($cards['products']) ? (int) $cards['products'][0] : $this->tools->focus;
+        if ($robot && $about && empty($cards['open']) && empty($cards['guide']) && empty($cards['send']) && empty($cards['basket'])) {
+            $cards['open'] = ['page' => 'product', 'id' => $about];
+        }
         $cards = array_filter($cards);
 
         return DB::transaction(function () use ($conversation, $text, $answer, $result, $cards, $shop) {
@@ -109,7 +116,10 @@ Your reply is read aloud and shown in a small bubble, so:
 - You do things yourself, without asking again or waiting for a tap:
   - "add it" / "ضيفلي إياه" / "بدي إياه": call propose_basket with it right away; it goes into their basket at once. Ask only when
     something must be chosen first (a size, a colour, a meal option) and they haven't said it.
-  - "show me" / "ورجيني" / "افتحلي" a product or shop, or their basket, orders or points: call open_page; it opens on their screen.
+  - Whenever they ask for or about a product ("بدي كنافة", "عندكم جاكيت أسود؟", "قديش سعر الكيك؟"), open the best match right
+    away with open_page product in this same reply, while you answer. Don't wait for "show me" / "ورجيني". Several good
+    matches: open the best one and show the others with show_products. A shop they ask for: open_page shop.
+  - "show me" / "ورجيني" / "افتحلي" their basket, orders or points: call open_page; it opens on their screen.
   - Recommendations: show_products (small cards in your bubble).
 - It's one ongoing conversation: "it", "that one", "the dress" mean what you just talked about. Use the ids from earlier results.
 - Here adding to the basket happens at once (not by a button), so you may say you added it.

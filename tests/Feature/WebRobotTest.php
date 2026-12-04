@@ -130,4 +130,36 @@ class WebRobotTest extends TestCase
         }
         $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'شو في عروض؟'])->assertOk();
     }
+
+    public function test_the_robot_opens_the_product_asked_for_without_being_told_show_me(): void
+    {
+        $shop = $this->shop('sweets');
+        $kunafa = $this->product($shop, 'كنافة نابلسية', 70);
+        $cake = $this->product($shop, 'كيك شوكولاتة', 120);
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $search = fn () => $this->reply([['type' => 'tool_use', 'id' => 't1', 'name' => 'search_products', 'input' => ['query' => 'كنافة']]], 'tool_use');
+        $say = fn (string $text) => $this->reply([['type' => 'text', 'text' => $text]], 'end_turn');
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($search())->push($say('في كنافة نابلسية بـ70 شيكل'))           // website
+            ->push($search())->push($say('في كنافة نابلسية بـ70 شيكل'))           // app
+            ->push($this->reply([['type' => 'tool_use', 'id' => 't1', 'name' => 'show_products', 'input' => ['product_ids' => [$cake->id, $kunafa->id]]]], 'tool_use'))
+            ->push($say('كيك أو كنافة'))
+            ->push($this->reply([['type' => 'tool_use', 'id' => 't1', 'name' => 'propose_basket', 'input' => ['items' => [['product_id' => $kunafa->id, 'qty' => 1]]]]], 'tool_use'))
+            ->push($say('ضفتها'))
+            ->push($search())->push($say('في كنافة'))]);
+
+        // She looks it up and just answers: the page opens anyway, on the website and in the app.
+        foreach (['web', 'app'] as $surface) {
+            $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'بدي كنافة', 'via' => 'robot', 'surface' => $surface])
+                ->assertOk()->assertJsonPath('message.open.page', 'product')->assertJsonPath('message.open.id', $kunafa->id);
+        }
+        // Several shown: the first (her best pick) opens.
+        $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'شو عندكم حلو؟', 'via' => 'robot', 'surface' => 'web'])
+            ->assertOk()->assertJsonPath('message.open.id', $cake->id);
+        // Adding to the basket or a plain chat (not the robot) doesn't jump to a page.
+        $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'ضيفلي كنافة', 'via' => 'robot', 'surface' => 'web'])
+            ->assertOk()->assertJsonPath('message.open', null);
+        $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'في كنافة؟'])
+            ->assertOk()->assertJsonPath('message.open', null);
+    }
 }
