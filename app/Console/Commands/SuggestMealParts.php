@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  */
 class SuggestMealParts extends Command
 {
-    protected $signature = 'meals:suggest-parts {--shop= : one shop id} {--limit=200} {--confirm-demo}';
+    protected $signature = 'meals:suggest-parts {--shop= : one shop id} {--limit=200} {--confirm-demo} {--again : with --confirm-demo, take the demo meals apart again}';
 
     protected $description = 'Suggest the parts of restaurant meals (for the 3D meal); restaurants confirm them';
 
@@ -33,6 +33,14 @@ class SuggestMealParts extends Command
         $shops = $this->option('confirm-demo')
             ? Shop::where('catalog_type', 'restaurant')->where(fn ($s) => $s->where('slug', 'like', 'demo-%')->orWhere('slug', 'like', 'room-%'))->get()
             : collect([$this->option('shop') ? Shop::findOrFail((int) $this->option('shop')) : null]);
+        if ($this->option('confirm-demo') && $this->option('again')) {
+            Product::whereIn('shop_id', $shops->pluck('id'))->get()->each(function (Product $product) {
+                $attributes = $product->catalog_attributes ?? [];
+                unset($attributes['meal_parts'], $attributes['meal_shape'], $attributes['meal_parts_status']);
+                $product->catalog_attributes = $attributes;
+                $product->save();
+            });
+        }
         $products = $shops->flatMap(fn ($shop) => $parts->waiting($shop, $limit))->take($limit)->values();
         $done = $parts->suggest($products);
         $this->info("Suggested: {$done} of {$products->count()}");

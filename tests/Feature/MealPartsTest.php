@@ -78,7 +78,7 @@ class MealPartsTest extends TestCase
         $this->actingAs($owner)->put(route('meal-parts.update', [$shop, $burger]), ['action' => 'confirm', 'shape' => 'burger', 'parts' => $parts])->assertRedirect();
         $meal = MealParts::forCustomers($burger->fresh());
         $this->assertSame('burger', $meal['shape']);
-        $this->assertSame(['خبز', 'صوص باربكيو', 'خس', 'بصل', 'لحمة'], array_column($meal['parts'], 'name'));
+        $this->assertSame(['خبز', 'صوص باربكيو', 'خس', 'بصل', 'لحمة', 'خبز'], array_column($meal['parts'], 'name'), 'bread on top and below both stay');
         // The checkout's list: removable parts plus what the restaurant typed before.
         $this->assertSame(['صوص باربكيو', 'خس', 'بصل', 'مخلل'], $burger->fresh()->catalog_attributes['removable_ingredients']);
         $this->actingAs($owner)->put(route('meal-parts.update', [$shop, $burger]), ['action' => 'confirm', 'parts' => [['name' => 'بصل, ثوم', 'layer' => 'onion']]])->assertSessionHasErrors('parts.0.name');

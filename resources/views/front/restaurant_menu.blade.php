@@ -551,16 +551,16 @@
         </div>
         <div class="modal-body">
             <p class="modal-prep" id="modalPrep" hidden><i class="ti ti-clock"></i><span></span></p>
+            <section class="option-section meal-3d" id="mealSection" hidden>
+                <h4>{{ $copy['remove_ingredients'] }}</h4>
+                <div id="mealBuilder"></div>
+            </section>
             <section class="option-section" id="sizesSection">
                 <h4>{{ $copy['choose_size'] }}</h4>
                 <div class="choices" id="sizes"></div>
             </section>
             <div id="mealChoices"></div>
             <p id="mealChoicesError" role="alert" hidden style="color:#ff9da9"></p>
-            <section class="option-section meal-3d" id="mealSection" hidden>
-                <h4>{{ $copy['remove_ingredients'] }}</h4>
-                <div id="mealBuilder"></div>
-            </section>
             <section class="option-section" id="addonsSection">
                 <h4>{{ $copy['addons'] }}</h4>
                 <div class="choices" id="addons"></div>

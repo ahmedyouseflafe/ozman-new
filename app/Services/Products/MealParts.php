@@ -46,7 +46,8 @@ class MealParts
                 'name' => Str::limit(trim(str_replace([',', ':'], ' ', (string) $p['name'])), 60, ''),
                 'layer' => in_array($p['layer'] ?? '', self::LAYERS, true) ? $p['layer'] : 'other',
                 'removable' => filter_var($p['removable'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            ])->unique('name')->take(self::MAX_PARTS)->values()->all();
+            // A burger has bread on top and bread below: same name, different part.
+            ])->unique(fn ($p) => $p['name'].'|'.$p['layer'])->take(self::MAX_PARTS)->values()->all();
     }
 
     /** The restaurant (or Ozman for its demo shops) confirms the parts; customers see them from now on. */

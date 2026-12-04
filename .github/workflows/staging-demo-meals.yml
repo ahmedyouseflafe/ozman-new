@@ -22,4 +22,4 @@ jobs:
           printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
           chmod 600 ~/.ssh/staging_key
           ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'cd ~/staging-app && php artisan meals:suggest-parts --confirm-demo --limit=80 2>&1 | tail -5'
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'cd ~/staging-app && php artisan meals:suggest-parts --confirm-demo --again --limit=80 2>&1 | tail -5'
