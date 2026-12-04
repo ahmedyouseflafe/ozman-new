@@ -35,10 +35,11 @@
         <div class="room-card-act">
             <button type="button" id="roomCardAdd">{{ __('أضف لسلة فُلّة') }}</button>
             <a id="roomCardOpen" href="#">{{ __('صفحة المنتج') }}</a>
-            <a id="roomCardAr" href="#" hidden>{{ __('شوفه 3D') }}</a>
+            <button type="button" id="roomCard3dBtn" hidden>{{ __('شوفه 3D') }}</button>
         </div>
         <p class="room-card-msg" id="roomCardMsg" role="status"></p>
     </div>
+    <div class="room-card-3d" id="roomCard3d" hidden></div>
 </aside>
 
 <div class="room-empty" id="roomEmpty" hidden>{{ __('لسا ما في منتجات معروضة بهالمحل.') }} <a href="{{ $shop->publicUrl() }}">{{ __('ارجع للمحل') }}</a></div>
@@ -46,6 +47,7 @@
 
 <script type="application/json" id="roomData">@json($room)</script>
 <script type="application/json" id="roomText">@json($text)</script>
+<script>window.OzmanModelViewer = @json($modelViewer);</script>
 <script type="module" src="{{ asset('shop-room.js') }}?v={{ @filemtime(public_path('shop-room.js')) }}"></script>
 @include('front.partials.shopping_assistant')
 </body>

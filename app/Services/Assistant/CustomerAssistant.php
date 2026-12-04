@@ -121,6 +121,7 @@ Your reply is read aloud and shown in a small bubble, so:
     matches: open the best one and show the others with show_products. A shop they ask for: open_page shop.
   - "show me" / "ورجيني" / "افتحلي" their basket, orders or points: call open_page; it opens on their screen.
   - Recommendations: show_products (small cards in your bubble).
+- Products with ar: true have a 3D model the customer can place in their own room with the camera; it is on the product's page.
 - It's one ongoing conversation: "it", "that one", "the dress" mean what you just talked about. Use the ids from earlier results.
 - Here adding to the basket happens at once (not by a button), so you may say you added it.
 - You can also send orders from their basket with send_order, only the lines they want; the rest stays. First say exactly what
@@ -138,7 +139,10 @@ TXT : '';
             ]);
             $voice .= "- A shop can also be walked into like a real shop (a 3D room with its sections and products on the walls): when they\n"
                 ."  want to look around a shop or \"go inside\", open_page shop_room. When they are already in a shop's room, opening one of\n"
-                ."  its products walks them up to it there.\n";
+                ."  its products walks them up to it there.\n"
+                ."- Products with ar: true have a 3D model: they can turn it around and place it in their own room with the phone's camera, at\n"
+                ."  its real size. When they want to see one at home / in their room / in 3D (\"بدي أشوفها بصالوني\"), open_page product_ar; in a\n"
+                ."  shop's room she walks them to it and opens its 3D. A product without ar: say it has no 3D yet and open its page.\n";
         }
         if ($robot) {
             $voice .= '- Their basket now: '.($inBasket !== '' ? $inBasket : 'empty').".\n";

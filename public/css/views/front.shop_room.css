@@ -25,9 +25,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
 .room-sections button[aria-current="true"] { background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; border-color: transparent; }
 .room-sections button:focus-visible, .room-card button:focus-visible, .room-card a:focus-visible, .room-back:focus-visible { outline: 2px solid var(--room-cyan); outline-offset: 2px; }
 
-.room-card { box-sizing: border-box; position: fixed; z-index: 6; inset-inline-end: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 28px)); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 18px; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.45); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); animation: room-card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.room-card { box-sizing: border-box; position: fixed; z-index: 10010; inset-inline-end: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 28px)); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 18px; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.45); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); animation: room-card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .room-card[hidden] { display: none; }
-@keyframes room-card-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes room-card-in { from { opacity: 0; } }
 .room-card img { width: 104px; height: 104px; border-radius: 14px; object-fit: cover; background: #1b2530; }
 .room-card-info { display: grid; gap: 3px; min-width: 0; align-content: start; }
 .room-card-info small { color: var(--room-muted); font-size: 12px; }
@@ -60,3 +60,14 @@ body[data-theme="sweets"] .room-welcome b, body[data-theme="krembo"] .room-welco
 body[data-theme="clothing"] .room-welcome b { color: #1c1a18; }
 body[data-theme="cosmetics"] .room-welcome b { color: #a8545d; }
 body[data-theme="furniture_appliances"] .room-welcome b { color: #5a4030; }
+/* The product in 3D inside its card. */
+#roomCard3dBtn { border: 1px solid rgba(8, 222, 244, 0.5); background: rgba(8, 222, 244, 0.12); color: var(--room-cyan); }
+#roomCard3dBtn[hidden] { display: none; }
+.room-card.with-3d { width: min(440px, calc(100vw - 28px)); backdrop-filter: none; background: rgba(8, 12, 20, 0.96); } /* a blurred backdrop stops the 3D view from drawing */
+.room-card-3d { grid-column: 1 / -1; display: grid; gap: 6px; }
+.room-card-3d[hidden] { display: none; }
+.room-card-3d model-viewer { width: 100%; height: min(46vh, 320px); border-radius: 14px; background: radial-gradient(circle at 50% 40%, #ffffff, #dfe7ee); --poster-color: transparent; }
+.room-card-place { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); min-height: 42px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; font: inherit; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3); }
+.room-card-3d-note, .room-card-3d-wait { margin: 0; font-size: 12.5px; color: #c8f6fc; text-align: center; }
+.room-card-3d-note:empty { display: none; }
+@media (max-width: 640px) { .room-card.with-3d { width: auto; } .room-card-3d model-viewer { height: 38vh; } }

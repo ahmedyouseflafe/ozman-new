@@ -69,4 +69,27 @@ class ShopRoomTest extends TestCase
         $tools->run('open_page', ['page' => 'shop_room', 'id' => $shop->id], null, $cards);
         $this->assertSame(route('shop.room', $shop), CustomerAssistantTools::cardsFor($cards)['open']['url']);
     }
+
+    public function test_a_product_with_a_3d_model_is_marked_in_the_room_and_fulla_can_show_it_at_home(): void
+    {
+        [$shop, $products] = $this->shopWithProducts();
+        [$sofa, $plain] = [$products[2], $products[3]];
+        $sofa->update(['model_3d' => 'products/3d/sofa.glb', 'model_3d_size' => ['w' => 180, 'd' => 85, 'h' => 80]]);
+
+        $room = $this->get(route('shop.room', $shop))->assertOk()->assertSee('model-viewer.min.js', false)->viewData('room');
+        $row = collect($room['sections'])->flatMap(fn ($s) => $s['products'])->firstWhere('id', $sofa->id);
+        $this->assertSame(asset('storage/products/3d/sofa.glb'), $row['model']);
+        $this->assertSame(['w' => 180, 'd' => 85, 'h' => 80], $row['model_size']);
+        $this->assertNull(collect($room['sections'])->flatMap(fn ($s) => $s['products'])->firstWhere('id', $plain->id)['model']);
+
+        $tools = app(CustomerAssistantTools::class);
+        $tools->robot = true;
+        $tools->surface = 'web';
+        $cards = [];
+        $found = collect($tools->run('search_products', ['query' => 'جاكيت مطر'], null, $cards)['products'])->firstWhere('id', $sofa->id);
+        $this->assertTrue($found['ar']);
+        $tools->run('open_page', ['page' => 'product_ar', 'id' => $sofa->id], null, $cards);
+        $this->assertSame(route('products.ar', $sofa->id), CustomerAssistantTools::cardsFor($cards)['open']['url']);
+        $this->assertArrayHasKey('error', $tools->run('open_page', ['page' => 'product_ar', 'id' => $plain->id], null, $cards));
+    }
 }

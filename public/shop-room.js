@@ -399,6 +399,23 @@ const ISLANDS = {
     },
 };
 
+// A small "3D" badge on the corner of a product that has a 3D model (it can be placed at home through the camera).
+const badgeTex = canvasTexture(256, 128, (g, w, h) => {
+    g.fillStyle = `#${accent.getHexString()}`;
+    g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 40); g.fill();
+    g.fillStyle = '#02161a'; g.font = '900 72px Cairo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('3D', w / 2, h / 2 + 4);
+});
+function badge3d(art) {
+    const { width, height } = art.geometry.parameters;
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true }));
+    b.position.set(art.position.x + (width / 2 - 0.2) * (rtl ? -1 : 1), art.position.y + height / 2 - 0.12, art.position.z + 0.01);
+    b.rotation.copy(art.rotation);
+    art.parent.add(b);
+    b.userData.badge = true;
+    badges.push(b);
+}
+const badges = [];
+
 const gltf = new GLTFLoader();
 const turning = [];
 const display = DISPLAYS[theme.display] || DISPLAYS.frames;
@@ -443,6 +460,7 @@ sections.forEach((section, si) => {
         group.rotation.y = left ? Math.PI / 2 : -Math.PI / 2;
         scene.add(group);
         const built = display(group, p);
+        if (p.model) badge3d(built.art);
         for (const m of built.picks) { m.userData.product = p.id; pickables.push(m); }
         spots.set(p.id, { p, section: section.name, stand: new THREE.Vector3(left ? -W / 2 + built.stand : W / 2 - built.stand, 0, z), yaw: left ? Math.PI / 2 : -Math.PI / 2, pitch: built.pitch ?? -0.04, art: built.art });
     });
@@ -589,11 +607,11 @@ function markSection() {
 
 const card = $('roomCard');
 let focused = null;
-function visit(id) {
+function visit(id, { in3d = false } = {}) {
     const spot = spots.get(Number(id));
     if (!spot) return false;
     closeCard();
-    walkTo(spot.stand.x, spot.stand.z, spot.yaw, () => showCard(spot), 2.6, spot.pitch);
+    walkTo(spot.stand.x, spot.stand.z, spot.yaw, () => { showCard(spot); if (in3d && spot.p.model) show3d(spot.p); }, 2.6, spot.pitch);
     return true;
 }
 function showCard({ p, section, art }) {
@@ -612,14 +630,72 @@ function showCard({ p, section, art }) {
         price.append(was);
     }
     $('roomCardOpen').href = p.url;
-    $('roomCardAr').hidden = !p.ar_url;
-    if (p.ar_url) $('roomCardAr').href = p.ar_url;
+    $('roomCard3dBtn').hidden = !p.model;
+    $('roomCard3dBtn').textContent = T.see3d;
+    hide3d();
     $('roomCardAdd').disabled = false;
     $('roomCardAdd').hidden = !!p.has_options;
     $('roomCardMsg').textContent = p.has_options ? T.options : '';
     card.hidden = false;
 }
-function closeCard() { if (focused?.art) focused.art.material.emissiveIntensity = focused.art.userData.glow; card.hidden = true; focused = null; }
+function closeCard() { if (focused?.art) focused.art.material.emissiveIntensity = focused.art.userData.glow; hide3d(); card.hidden = true; focused = null; }
+
+// The product in 3D inside its card (you turn it with a finger) and, on a phone, "place it at home" with the camera.
+// One viewer is made once and reused for every product.
+const box3d = $('roomCard3d');
+let viewerReady = null, viewer = null, note = null, wait = null;
+// Models made from a photo have no real size: the scale that makes them the size the shop entered (width, depth, height).
+const scales = new Map();
+function modelScale(p) {
+    const size = p.model_size;
+    if (!size || !(size.w || size.d || size.h)) return Promise.resolve('1 1 1');
+    if (!scales.has(p.id)) scales.set(p.id, new Promise((resolve) => gltf.load(p.model, (loaded) => {
+        const dims = new THREE.Box3().setFromObject(loaded.scene).getSize(new THREE.Vector3());
+        const ratios = [[size.w, dims.x], [size.d, dims.z], [size.h, dims.y]].filter(([cm, m]) => cm && m > 0).map(([cm, m]) => cm / 100 / m);
+        const k = ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 1;
+        resolve(Math.abs(k - 1) > 0.02 ? `${k} ${k} ${k}` : '1 1 1');
+    }, undefined, () => resolve('1 1 1'))));
+    return scales.get(p.id);
+}
+function hide3d() { box3d.hidden = true; card.classList.remove('with-3d'); $('roomCard3dBtn').textContent = T.see3d; if (viewer) viewer.autoRotate = false; }
+async function show3d(p) {
+    if (!p?.model) return;
+    box3d.hidden = false; card.classList.add('with-3d');
+    $('roomCard3dBtn').textContent = T.hide3d;
+    if (!viewer) {
+        wait = Object.assign(document.createElement('p'), { className: 'room-card-3d-wait', textContent: T.loading3d });
+        box3d.append(wait);
+        viewerReady ??= import(window.OzmanModelViewer).catch(() => null);
+        await viewerReady;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));   // the card at its new size first
+        viewer = document.createElement('model-viewer');
+        Object.entries({ ar: '', 'ar-modes': 'webxr scene-viewer quick-look', 'ar-placement': 'floor', 'ar-scale': 'fixed',
+            'camera-controls': '', 'touch-action': 'pan-y', 'shadow-intensity': '1', exposure: '1' }).forEach(([k, v]) => viewer.setAttribute(k, v));
+        const place = Object.assign(document.createElement('button'), { type: 'button', className: 'room-card-place', textContent: T.placeHome });
+        place.slot = 'ar-button';
+        viewer.append(place);
+        note = Object.assign(document.createElement('p'), { className: 'room-card-3d-note' });
+        viewer.addEventListener('load', () => {
+            wait.hidden = true;
+            note.textContent = viewer.canActivateAR ? '' : T.phoneOnly;
+            // The card changed size while the viewer started: a tiny size change makes it draw at its real size.
+            viewer.style.width = '99.9%';
+            requestAnimationFrame(() => { viewer.style.width = ''; });
+        });
+        box3d.append(viewer, note);
+    }
+    if (focused?.p !== p) return;
+    viewer.alt = p.name;
+    if (viewer.getAttribute('src') !== p.model) {
+        wait.hidden = false;
+        // Set the true size before the model loads (changing it afterwards upsets the viewer), so "at home" is life-size.
+        viewer.setAttribute('scale', await modelScale(p));
+        if (focused?.p !== p) return;
+        viewer.src = p.model;
+    }
+    viewer.autoRotate = true;   // only once it has a model (turning an empty viewer trips it up)
+}
+$('roomCard3dBtn').addEventListener('click', () => { if (!focused) return; if (box3d.hidden) show3d(focused.p); else hide3d(); });
 $('roomCardX').addEventListener('click', closeCard);
 $('roomCardAdd').addEventListener('click', () => {
     if (!focused) return;
@@ -632,7 +708,7 @@ $('roomCardAdd').addEventListener('click', () => {
 // Fulla takes the customer to a product in this room instead of leaving it.
 addEventListener('ozfulla:open', (e) => {
     const d = e.detail || {};
-    if (d.page === 'product' && spots.has(Number(d.id))) { e.preventDefault(); visit(d.id); }
+    if ((d.page === 'product' || d.page === 'product_ar') && spots.has(Number(d.id))) { e.preventDefault(); visit(d.id, { in3d: d.page === 'product_ar' }); }
     else if (d.page === 'shop' && Number(d.id) === Number(data.shop.id)) e.preventDefault();
 });
 window.OzmanRoom = { visit, theme: THEMES[data.shop?.type] ? data.shop.type : 'general', sections: () => sections.map((s) => s.name) };
@@ -669,6 +745,7 @@ function frame(now) {
     setTimeout(() => $('roomWelcome').classList.add('gone'), 1600);
     walkTo(0, -1.2, 0, null, 2.2);
     // Opened by Fulla with ?product=ID: go straight to it.
-    const asked = Number(new URLSearchParams(location.search).get('product'));
-    if (asked) setTimeout(() => visit(asked), reduced ? 0 : 3400);
+    const query = new URLSearchParams(location.search);
+    const asked = Number(query.get('product'));
+    if (asked) setTimeout(() => visit(asked, { in3d: query.has('ar') }), reduced ? 0 : 3400);
 })();

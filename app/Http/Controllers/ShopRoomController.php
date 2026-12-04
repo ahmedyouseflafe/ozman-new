@@ -28,6 +28,7 @@ class ShopRoomController extends Controller
             'url' => route('share.product', $p),
             'has_options' => $p->active_variants_count > 0,
             'model' => $p->model_3d ? $models->url($p->model_3d) : null,
+            'model_size' => $p->model_3d ? $p->model_3d_size : null,
         ];
 
         // Offers first (like a shop window), then one bay per section, the fullest first.
@@ -46,6 +47,7 @@ class ShopRoomController extends Controller
         return view('front.shop_room', [
             'shop' => $shop,
             'room' => ['shop' => Presenter::shop($shop) + ['url' => $shop->publicUrl()], 'sections' => $sections->values()],
+            'modelViewer' => asset('vendor/model-viewer/model-viewer.min.js'),
             'welcome' => match ($shop->catalog_type) {
                 'restaurant' => __('تفضّل… الطاولة جاهزة والمنيو عالحيط'),
                 'sweets' => __('تفضّل… شمّ ريحة الحلو'),
@@ -58,7 +60,10 @@ class ShopRoomController extends Controller
                 default => __('تفضّل… فوت وتطلّع حواليك'),
             },
             'text' => ['added' => __('انضاف لسلة فُلّة ✓'), 'options' => __('إله مقاسات أو خيارات: اختار من صفحته.'),
-                'noBasket' => __('سجّل دخول عشان تضيف للسلة.'), 'placeholder' => __('منتج')],
+                'noBasket' => __('سجّل دخول عشان تضيف للسلة.'), 'placeholder' => __('منتج'),
+                'see3d' => __('شوفه 3D'), 'hide3d' => __('سكّر الـ3D'), 'placeHome' => __('📷 حطّه ببيتك'),
+                'phoneOnly' => __('لفّه بإصبعك. لتحطه ببيتك بالكاميرا افتح هالصفحة من تلفونك.'), 'loading3d' => __('عم نجهّز الـ3D…')],
+
         ]);
     }
 }
