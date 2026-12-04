@@ -1,6 +1,6 @@
 /* The walk-in shop room (3D). Dark glass overlays in Ozman's cyan over a bright gallery. */
 :root { --room-ink: #f2f7fa; --room-muted: #93aab7; --room-cyan: #08def4; --room-glass: rgba(8, 12, 20, 0.82); }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #e9edf1; font-family: Cairo, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #e9edf1; font-family: Cairo, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 #room { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; cursor: grab; }
 #room.walking { cursor: progress; }
 #room:active { cursor: grabbing; }
@@ -25,7 +25,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #e9edf1; fon
 .room-sections button[aria-current="true"] { background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; border-color: transparent; }
 .room-sections button:focus-visible, .room-card button:focus-visible, .room-card a:focus-visible, .room-back:focus-visible { outline: 2px solid var(--room-cyan); outline-offset: 2px; }
 
-.room-card { position: fixed; z-index: 6; inset-inline-end: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 28px)); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 18px; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.45); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); animation: room-card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.room-card { box-sizing: border-box; position: fixed; z-index: 6; inset-inline-end: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 28px)); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 18px; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.45); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); animation: room-card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
 .room-card[hidden] { display: none; }
 @keyframes room-card-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
 .room-card img { width: 104px; height: 104px; border-radius: 14px; object-fit: cover; background: #1b2530; }

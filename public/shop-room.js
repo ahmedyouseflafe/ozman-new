@@ -277,7 +277,9 @@ function markSection() {
     if (i === current || me.z > 0.5) return;
     current = i;
     [...bar.children].forEach((b, j) => b.setAttribute('aria-current', String(j === i)));
-    bar.children[i]?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduced ? 'auto' : 'smooth' });
+    // Scroll only the bar (scrollIntoView would shift the whole page sideways).
+    const chip = bar.children[i];
+    if (chip) bar.scrollTo({ left: chip.offsetLeft - (bar.clientWidth - chip.offsetWidth) / 2, behavior: reduced ? 'auto' : 'smooth' });
 }
 
 const card = $('roomCard');
