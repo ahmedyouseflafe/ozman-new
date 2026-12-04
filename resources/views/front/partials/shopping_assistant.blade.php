@@ -68,6 +68,8 @@
         login: @json(__('سجّل دخول عشان تحكي مع المساعد')), loginBtn: @json(__('تسجيل الدخول')), typing: @json(__('عم بدوّرلك…')),
         failed: @json(__('صار خطأ، جرّب كمان مرة.')), expired: @json(__('حدّث الصفحة وجرّب كمان مرة.')), off: @json(__('المساعد مش متاح هلقيت.')),
         basket: @json(__('سلة :name', ['name' => $saName])), basketEmpty: @json(__('السلة فاضية. احكيلي شو بدك وأنا بحطه هون.')),
+        coachGood: @json(__('برافو 👌')), coachDone: @json(__('خلصنا 🎉 إذا بدك إشي ثاني احكيلي')), coachStuck: @json(__('محتار؟ اكبس على اللي عليه الدائرة 👆')),
+        coachStuck2: @json(__('أنا هون. إذا بدك أشرحلك احكيلي أو اكبسني')), coachOther: @json(__('مش هاد 🙂 اللي عليه الدائرة')), coachPaused: @json(__('وقفنا هون. لما ترجع اكبسني ومنكمّل')),
         close: @json(__('سكّر')), addIt: @json(__('أضف للسلة')), openIt: @json(__('افتح الصفحة')), added: @json(__('انضاف ✓')),
         reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
@@ -128,7 +130,7 @@
             if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
             n++;
         }
-        if (n) saveBasket();
+        if (n) { saveBasket(); window.dispatchEvent(new CustomEvent('ozfulla:did', {detail: {k: 'add', t: (lines || []).map((l) => l.product?.name).filter(Boolean).join('، ')}})); }
         return n;
     };
     const byShop = () => basket.reduce((all, l) => { (all[l.shop.id] ||= {shop: l.shop, lines: []}).lines.push(l); return all; }, {});
@@ -299,7 +301,7 @@
         window.OzmanAvatar?.set('thinking');
         let next = null;
         try {
-            const body = {message: text, conversation_id: conversationId, shop_id: shopId};
+            const body = {message: text, conversation_id: conversationId, shop_id: shopId, page: pageNow()};
             if (robot) Object.assign(body, {via: 'robot', surface: 'web', screen: document.title.slice(0, 190),
                 basket: basket.slice(0, 30).map((l) => ({key: l.key, name: String(l.name).slice(0, 120), qty: l.qty, shop: String(l.shop.name).slice(0, 120), price: l.price, options: options(l) || undefined}))});
             const data = await post(urls.send, body);
@@ -324,6 +326,7 @@
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
                 else if (m.open?.url && !handled && location.href.split('#')[0] !== m.open.url) next = m.open.url;
                 if (!next && m.guide?.length) await runGuide(m.guide);
+                if (!next && m.coach?.length) runCoach(m.coach);   // not awaited: they can keep talking while she coaches
             } else {
                 // When she reads it, the text appears as she starts talking (not seconds before her voice).
                 if ((speakReplies || spoken) && window.OzmanVoice) await window.OzmanVoice.speakThen(m.content, voiceLang);
@@ -332,6 +335,7 @@
                 const handledHere = !!m.open && !window.dispatchEvent(new CustomEvent('ozfulla:open', {detail: m.open, cancelable: true}));
                 if (m.open?.page === 'product' && m.open.product && !handledHere) { sheet(m.open.product); if (phone()) minimize(); }
                 else if (handledHere) minimize();
+                if (m.coach?.length) { panel.hidden = true; showFly(true); runCoach(m.coach); }
             }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
@@ -456,6 +460,102 @@
         if (talking) panel.hidden = true;
         flyHome();
     }
+    // ── Watching the page: what is on it and what the customer just did, so she can follow along like someone next
+    // to them. Kept for the visit (sessionStorage), sent with each question, never more than the last few things.
+    const trail = (() => { try { return JSON.parse(sessionStorage.getItem('ozFullaTrail') || '[]'); } catch (e) { return []; } })();
+    const spotHas = (spot, el) => { try { const t = SPOTS[spot]?.(); return !!t && (t === el || t.contains(el) || el.contains(t)); } catch (e) { return false; } };
+    const productOf = (el) => { const card = el?.closest?.('[data-product-id], [data-like-product], [data-id]'); const id = card && Number(card.dataset.productId || card.dataset.likeProduct || card.dataset.id); return id || null; };
+    function track(k, t, {el = null, ...extra} = {}) {
+        const e = {k, t: String(t || '').replace(/\s+/g, ' ').trim().slice(0, 70), at: Date.now(), ...extra};
+        trail.push(e);
+        while (trail.length > 14) trail.shift();
+        try { sessionStorage.setItem('ozFullaTrail', JSON.stringify(trail)); } catch (_) {}
+        coachSaw({...e, el});
+    }
+    const pageNow = () => {
+        const shown = location.pathname.match(/^\/p\/(\d+)/);
+        const ago = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`);
+        return {
+            path: location.pathname.slice(0, 190),
+            heading: (document.querySelector('h1')?.textContent || document.title || '').replace(/\s+/g, ' ').trim().slice(0, 150),
+            product: shown ? Number(shown[1]) : (window.OzmanRoom?.focused?.() || null),
+            trail: trail.slice(-12).map((e) => `${e.k}: ${e.t}${e.pid ? ` (product ${e.pid})` : ''} (${ago(Date.now() - e.at)} ago)`.slice(0, 138)),
+            coaching: coachNow(),
+        };
+    };
+    document.addEventListener('click', (ev) => {
+        const el = ev.target.closest?.('a, button, [role=button], label, summary, [data-product-id], [data-like-product], [data-id]');
+        if (!el || el.closest('#ozFly, .oz-fly-ring')) return;
+        const label = (el.getAttribute('aria-label') || el.textContent || el.value || el.title || '').trim() || el.tagName.toLowerCase();
+        const mine = !!el.closest('#ozSaPanel');   // her own buttons (basket, send…): noted as hers, never "the wrong tap"
+        const k = mine ? (spotHas('fulla.send', el) ? 'checkout' : 'tap') : spotHas('page.checkout', el) ? 'checkout' : spotHas('page.add', el) ? 'add' : spotHas('page.cart', el) ? 'cart' : 'tap';
+        track(k, (mine ? `${@json($saName)}: ` : '') + label, {pid: mine ? null : productOf(el), el, mine});
+    }, true);
+    document.addEventListener('change', (ev) => {
+        const el = ev.target;
+        if (!el.matches?.('select, input[type=radio], input[type=checkbox]') || el.closest('#ozSaPanel')) return;
+        const picked = el.matches('select') ? el.selectedOptions?.[0]?.textContent : (el.closest('label')?.textContent || el.value);
+        track('choose', `${el.name || ''} ${picked || ''}`);
+    }, true);
+    window.addEventListener('ozfulla:did', (e) => track(e.detail?.k || 'did', e.detail?.t || ''));
+
+    // ── Coach: step by step with a new or unsure customer. She points at one button, waits until they really did it
+    // (watching the page), praises them, then the next; reminders when they're stuck, a word when they tap elsewhere.
+    // The steps left survive a page change (sessionStorage), so "open the product" carries on on the product's page.
+    let coach = null;
+    try { coach = JSON.parse(sessionStorage.getItem('ozCoach') || 'null'); } catch (e) {}
+    const saveCoach = () => { try { if (coach) sessionStorage.setItem('ozCoach', JSON.stringify({steps: coach.steps, i: coach.i, at: Date.now()})); else sessionStorage.removeItem('ozCoach'); } catch (e) {} };
+    const coachNow = () => { const step = coach?.steps?.[coach.i]; return step ? `step ${coach.i + 1} of ${coach.steps.length}: "${step.say}" (waiting for: ${step.wait_for})` : ''; };
+    let coachWaiter = null;
+    function coachSaw(e) {
+        const step = coach?.steps?.[coach.i];
+        if (!step || !coachWaiter) return;
+        const onSpot = e.el && spotHas(step.spot, e.el);
+        const done = step.wait_for === e.k || (step.wait_for === 'tap' && onSpot) || (step.wait_for === 'add' && e.k === 'add') || (step.wait_for === 'cart' && (e.k === 'cart' || (e.k === 'tap' && onSpot)));
+        if (done) { coachWaiter(true); return; }
+        if (e.k === 'tap' && !onSpot && !e.mine && !coachWaiter.warned) { coachWaiter.warned = true; flyText(T.coachOther); }
+    }
+    async function runCoach(steps, from = 0) {
+        coach = {steps, i: from}; saveCoach();
+        guiding = true; hideHint(); fly.classList.add('coaching');
+        while (coach && coach.i < coach.steps.length) {
+            const step = coach.steps[coach.i];
+            if (String(step.spot).startsWith('fulla.')) { panel.hidden = false; setSize('half'); }
+            const el = SPOTS[step.spot]?.();
+            if (el && visible(el)) {
+                el.scrollIntoView({block: 'center', behavior: 'smooth'});
+                await wait(450);
+                const r = el.getBoundingClientRect();
+                flyAt(r.left + r.width / 2 - 36, r.top > 120 ? r.top - 100 : r.bottom + 12);
+                ringFor = el; placeRing(); flyRing.hidden = false;
+            } else { flyHome(); }
+            flyText(`${coach.i + 1}/${coach.steps.length} · ${step.say}`);
+            const ok = await new Promise((resolve) => {
+                const reminders = [setTimeout(() => flyText(T.coachStuck), 22000), setTimeout(() => flyText(T.coachStuck2), 50000)];
+                const timeout = setTimeout(() => finish(false), 110000);
+                // A step that opens another page: when the page goes while it waits, the step is done (it carries on there).
+                const onLeave = () => { if (coachWaiter === finish && coach && ['page', 'tap'].includes(step.wait_for)) { coach.i++; saveCoach(); } };
+                function finish(result) { reminders.forEach(clearTimeout); clearTimeout(timeout); window.removeEventListener('pagehide', onLeave); coachWaiter = null; resolve(result); }
+                coachWaiter = finish;
+                window.addEventListener('pagehide', onLeave);
+            });
+            ringFor = null; flyRing.hidden = true;
+            if (!coach) return;
+            if (!ok) { flyText(T.coachPaused); coach = null; saveCoach(); break; }
+            flyText(step.praise || T.coachGood);
+            coach.i++; saveCoach();
+            await wait(1100);
+        }
+        if (coach) { flyText(T.coachDone); coach = null; saveCoach(); }
+        guiding = false; fly.classList.remove('coaching'); flyHome();
+    }
+    track('page', document.title);
+    // Back on a new page in the middle of coaching: carry on from the next step.
+    if (coach?.steps?.length && coach.i < coach.steps.length && Date.now() - Number(coach.at || 0) < 10 * 60 * 1000) {
+        const resumeAt = coach.i;
+        setTimeout(() => { showFly(true); runCoach(coach.steps, resumeAt); }, 900);
+    } else { coach = null; saveCoach(); }
+
     // Like the robot in the app: she is there from the start; a tap on her and you talk (signed in, with a mic),
     // otherwise her chat opens. While talking, a tap shows the conversation; × stops it.
     // ── The panel's size. Phones: a sheet from the bottom (half, full, or a small bar), so the page stays in sight; it
@@ -506,7 +606,7 @@
         else openPanel();
     });
     // Other chat buttons on the page (the home page's bottom bar) open Fulla too.
-    window.OzmanFulla = {open: openPanel, add: (lines) => { const n = addLines(lines); if (n) drawBasket(); return n; }};
+    window.OzmanFulla = {open: openPanel, add: (lines) => { const n = addLines(lines); if (n) drawBasket(); return n; }, coach: runCoach};
     document.querySelectorAll('[data-open-fulla]').forEach((button) => button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (panel.hidden) openPanel(); else panel.hidden = true; }));
     document.getElementById('ozFlyChat').addEventListener('click', () => { if (panel.hidden) openPanel(); else panel.hidden = true; });
     // "Order again" from the account page: the old order lands in Fulla's basket on its shop's page, ready to send.

@@ -687,7 +687,7 @@
 /* The flying Fulla: a clear label saying a tap starts the talk, and rings while she listens. */
 .oz-fly-tap { display: block; width: max-content; margin: 2px auto 0; padding: 3px 9px; border-radius: 999px; background: rgba(10, 20, 27, 0.9); color: #e8fbff; border: 1px solid rgba(8, 222, 244, 0.5);
     font-size: 11.5px; font-weight: 800; pointer-events: none; animation: ozFlyTap 2.4s ease-in-out infinite; }
-.oz-fly.talking .oz-fly-tap, .oz-fly[data-resume="1"] .oz-fly-tap { display: none; }
+.oz-fly.talking .oz-fly-tap, .oz-fly.coaching .oz-fly-tap, .oz-fly[data-resume="1"] .oz-fly-tap { display: none; }
 @keyframes ozFlyTap { 50% { transform: translateY(-2px); box-shadow: 0 0 0 4px rgba(8, 222, 244, 0.18); } }
 .oz-fly-face { position: relative; }
 .oz-fly.talking .oz-fly-face:has(.oz-av[data-state="listening"])::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid rgba(255, 93, 122, 0.8); animation: ozFlyListen 1.1s ease-out infinite; pointer-events: none; }

@@ -86,6 +86,9 @@ class CustomerAssistantTools
     /** Pages the robot can open on the customer's screen. */
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
+    /** What finishes a coach step (the page watches for it). */
+    public const COACH_WAITS = ['tap', 'add', 'choose', 'cart', 'checkout', 'page'];
+
     /** More pages of the website (the app has its own screens for these). */
     public const WEB_PAGES = ['shop_room', 'product_ar', 'favourites', 'account', 'settings', 'invite', 'signup', 'home', 'shop_reviews', 'free_market', 'market_item',
         'sell', 'promoters', 'real_estate', 'property', 'cars', 'business', 'privacy', 'delete_account'];
@@ -104,6 +107,17 @@ class CustomerAssistantTools
                     'say' => ['type' => 'string', 'maxLength' => 90, 'description' => 'a few words shown next to the button, in the customer\'s language, e.g. "اكبس هون عشان تفتح السلة"'],
                 ]]],
             ]]]] : [];
+        // Coach: step by step with a new or unsure customer, watching what they do (the page checks each step itself).
+        $coach = $web ? [['name' => 'coach', 'description' => 'Walk the customer through something step by step and watch them do it ("أول مرة", "مش عارف كيف", "علّميني", or a new customer who seems unsure): each step points at one button and waits until they really did it (tapped it, added to the basket, picked an option, opened the basket, pressed send, or a new page opened), praises them, then the next step; if they are stuck or tap something else, you are told. Use it instead of guide_to when they want to learn or do it themselves. Put a useful tip in a step\'s say when there is one (a bigger size is cheaper per piece, a discount code, delivery minimum). The customer always presses send themselves. Spots: '
+            .collect($spots)->map(fn ($what, $spot) => "$spot = $what")->implode('; ').'.',
+            'input_schema' => ['type' => 'object', 'required' => ['steps'], 'properties' => [
+                'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => ['type' => 'object', 'required' => ['spot', 'say', 'wait_for'], 'properties' => [
+                    'spot' => ['type' => 'string', 'enum' => array_keys($spots)],
+                    'say' => ['type' => 'string', 'maxLength' => 110, 'description' => 'what to do now, in a few friendly words (and a tip when useful)'],
+                    'wait_for' => ['type' => 'string', 'enum' => self::COACH_WAITS, 'description' => 'what counts as done: tap (they tapped this button), add (something went into a basket), choose (picked a size, colour or option), cart (opened the basket or cart), checkout (pressed send / checkout), page (another page opened, e.g. a product)'],
+                    'praise' => ['type' => 'string', 'maxLength' => 60, 'description' => 'a short "well done" for when it is done'],
+                ]]],
+            ]]]] : [];
         $robotTools = $robot ? [
             ['name' => 'send_order', 'description' => 'Send orders from the customer\'s basket '.$where.', only the lines they chose (by key, e.g. L1); the rest stays in the basket. Each shop gets its own order, picked up at the shop (or to their table if they scanned one); payment on pickup. Call it ONLY after you told them exactly what will be sent (items, shop, total) and they said yes in their latest message. For delivery, open the basket page instead (they type the address there).',
                 'input_schema' => ['type' => 'object', 'required' => ['lines', 'customer_said_yes'], 'properties' => [
@@ -118,7 +132,7 @@ class CustomerAssistantTools
                     'id' => ['type' => 'integer', 'description' => 'the product, shop, listing or property id'],
                 ]]]] : [];
 
-        return [...$guide, ...$robotTools,
+        return [...$guide, ...$coach, ...$robotTools,
             ['name' => 'search_products', 'description' => 'Find products in shops on Ozman by keywords (Arabic, Hebrew or English names). Short keywords work best, e.g. "برغر" or "فستان". Filter by shop, kind of shop, price, or only discounted items. Returns id, name, price, discount price, shop, whether the shop is open now.',
                 'input_schema' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string'],
@@ -306,6 +320,25 @@ class CustomerAssistantTools
         return ['shown' => count($clean), 'note' => 'The robot will fly to these buttons after your reply is read. Mention it in a few words ("خليني أوريك"), don\'t describe the buttons again.'];
     }
 
+    private function coach(mixed $steps, array &$cards): array
+    {
+        $spots = $this->surface === 'web' ? self::WEB_SPOTS : self::SPOTS;
+        $clean = collect(is_array($steps) ? $steps : [])
+            ->filter(fn ($step) => is_array($step) && isset($spots[$step['spot'] ?? '']))
+            ->map(fn ($step) => array_filter([
+                'spot' => $step['spot'],
+                'say' => mb_substr(trim((string) ($step['say'] ?? '')), 0, 110),
+                'wait_for' => in_array($step['wait_for'] ?? '', self::COACH_WAITS, true) ? $step['wait_for'] : 'tap',
+                'praise' => mb_substr(trim((string) ($step['praise'] ?? '')), 0, 60) ?: null,
+            ]))->take(8)->values()->all();
+        if (! $clean) {
+            throw new \InvalidArgumentException('No known spots. Use one of: '.implode(', ', array_keys($spots)));
+        }
+        $cards['coach'] = $clean;
+
+        return ['steps' => count($clean), 'note' => 'She walks them through it now and watches each step. Say in a few words that you will do it together ("يلا نعملها مع بعض").'];
+    }
+
     /** @param  array{products: int[], shops: int[], actions?: int[]}  $cards */
     public function run(string $name, array $input, ?User $user, array &$cards, ?AssistantConversation $conversation = null): array
     {
@@ -334,6 +367,7 @@ class CustomerAssistantTools
                 'show_products' => $this->show('products', $input['product_ids'] ?? [], $cards),
                 'show_shops' => $this->show('shops', $input['shop_ids'] ?? [], $cards),
                 'guide_to' => $this->guide($input['steps'] ?? [], $cards),
+                'coach' => $this->coach($input['steps'] ?? [], $cards),
                 'open_page' => $this->openPage($input, $cards),
                 'send_order' => $this->sendOrder($input, $cards),
                 default => ['error' => 'unknown tool'],
@@ -942,7 +976,9 @@ class CustomerAssistantTools
         }
         $guide = collect($cards['guide'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();
 
-        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send];
+        $coach = collect($cards['coach'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();
+
+        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach];
     }
 
     public static function presentAction(AssistantAction $action): array

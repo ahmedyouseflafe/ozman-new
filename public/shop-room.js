@@ -711,7 +711,7 @@ addEventListener('ozfulla:open', (e) => {
     if ((d.page === 'product' || d.page === 'product_ar') && spots.has(Number(d.id))) { e.preventDefault(); visit(d.id, { in3d: d.page === 'product_ar' }); }
     else if (d.page === 'shop' && Number(d.id) === Number(data.shop.id)) e.preventDefault();
 });
-window.OzmanRoom = { visit, theme: THEMES[data.shop?.type] ? data.shop.type : 'general', sections: () => sections.map((s) => s.name) };
+window.OzmanRoom = { visit, focused: () => focused?.p?.id ?? null, theme: THEMES[data.shop?.type] ? data.shop.type : 'general', sections: () => sections.map((s) => s.name) };
 
 // ── Drawing ─────────────────────────────────────────────────────────────────
 function resize() {

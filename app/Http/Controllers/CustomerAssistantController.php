@@ -50,6 +50,14 @@ class CustomerAssistantController extends Controller
             'basket.*.options' => ['nullable', 'string', 'max:160'],
             // With "robot": the page the customer is looking at in the app.
             'screen' => ['nullable', 'string', 'max:200'],
+            // What is on the customer's screen and what they just did there (so she can follow and coach them).
+            'page' => ['nullable', 'array'],
+            'page.path' => ['nullable', 'string', 'max:200'],
+            'page.heading' => ['nullable', 'string', 'max:160'],
+            'page.product' => ['nullable', 'integer'],
+            'page.trail' => ['nullable', 'array', 'max:14'],
+            'page.trail.*' => ['string', 'max:140'],
+            'page.coaching' => ['nullable', 'string', 'max:200'],
         ]);
         if (! $this->assistant->enabled()) {
             return response()->json(['message' => __('المساعد مش مفعّل هلقيت.')], 503);
@@ -66,7 +74,7 @@ class CustomerAssistantController extends Controller
                 'name' => $line['name'], 'qty' => (int) $line['qty'], 'shop' => $line['shop'],
                 'price' => (float) ($line['price'] ?? 0), 'options' => (string) ($line['options'] ?? ''),
             ])->all();
-            $message = $this->assistant->reply($conversation, $user, $data['message'], $this->shop($request), ($data['via'] ?? null) === 'robot', $basket, (string) ($data['screen'] ?? ''), ($data['surface'] ?? 'app') === 'web');
+            $message = $this->assistant->reply($conversation, $user, $data['message'], $this->shop($request), ($data['via'] ?? null) === 'robot', $basket, (string) ($data['screen'] ?? ''), ($data['surface'] ?? 'app') === 'web', $data['page'] ?? []);
         } catch (\Throwable $e) {
             report($e);
 
@@ -163,7 +171,7 @@ class CustomerAssistantController extends Controller
             'role' => $message->role,
             'content' => $message->content,
             'created_at' => $message->created_at?->toIso8601String(),
-        ] + ($message->role === 'assistant' ? CustomerAssistantTools::cardsFor($message->attachments) : ['products' => [], 'shops' => [], 'actions' => [], 'basket' => null, 'guide' => [], 'open' => null, 'send' => []]);
+        ] + ($message->role === 'assistant' ? CustomerAssistantTools::cardsFor($message->attachments) : ['products' => [], 'shops' => [], 'actions' => [], 'basket' => null, 'guide' => [], 'open' => null, 'send' => [], 'coach' => []]);
     }
 
     private function usage(Request $request): array
