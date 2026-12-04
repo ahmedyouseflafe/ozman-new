@@ -65,9 +65,19 @@ class CustomerAssistant
         $this->tools->basket = $robot ? $basket : [];
         $this->tools->surface = $web ? 'web' : 'app';
         $this->tools->focus = null;
+        $this->tools->signals = [];
+        $this->tools->missed = null;
+        $learning = app(FullaLearning::class);
+        // "لا، مش هيك" right after her answer: a moment to learn from.
+        if ($learning->isCorrection($text)) {
+            $last = $conversation->messages()->where('role', 'assistant')->latest('id')->first();
+            if ($last) {
+                $learning->signal('correction', $text, $last->content, $last->id, $web ? 'web' : 'app');
+            }
+        }
         $result = $this->engine->run(
             config('services.anthropic.customer_assistant.model') ?: config('services.anthropic.model'),
-            $this->system($user, $shop, $robot, $basket, $screen, $web).$this->pageNow($user, $page),
+            $this->system($user, $shop, $robot, $basket, $screen, $web).$learning->promptBlock().$this->pageNow($user, $page),
             $this->tools->definitions($shop, $robot, $web),
             [...$this->engine->history($conversation, self::HISTORY), $this->engine->userTurn($text)],
             function (string $name, array $input) use ($user, &$cards, $conversation) {
@@ -90,6 +100,9 @@ class CustomerAssistant
                 'attachments' => $cards ?: null, 'input_tokens' => $result['input_tokens'], 'output_tokens' => $result['output_tokens']]);
             if (! empty($cards['actions'])) {
                 AssistantAction::whereIn('id', $cards['actions'])->update(['assistant_message_id' => $message->id]);
+            }
+            if ($this->tools->signals) {
+                \App\Models\FullaSignal::whereIn('id', $this->tools->signals)->update(['assistant_message_id' => $message->id]);
             }
             $conversation->forceFill(['title' => $conversation->title ?: mb_substr($text, 0, 80), 'shop_id' => $shop?->id ?? $conversation->shop_id])->save();
 
@@ -254,7 +267,7 @@ What you do:
   - A shop owner who wants to sell on Ozman: the business page explains how to open a shop.
   - Pages come in Arabic, Hebrew and English (the language button on the page). Privacy policy and deleting the account have
     their own pages.
-  If something isn't covered here or by the tools, say you're not sure rather than guessing.
+  If something isn't covered here or by the tools, say you're not sure rather than guessing, and quietly note the question (note_gap).
 
 Rules:
 - Use only facts from the tools. Never invent products, prices, hours, ingredients, sizes or delivery details. If the data doesn't say

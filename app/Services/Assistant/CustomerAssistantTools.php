@@ -83,6 +83,12 @@ class CustomerAssistantTools
     /** The product the customer is asking about in this turn (looked up by name, or its details read): the robot opens it. */
     public ?int $focus = null;
 
+    /** Learning notes made during this reply (ids), linked to her answer once it is saved. */
+    public array $signals = [];
+
+    /** The last search word in this reply that found nothing, so a hit right after it teaches her a synonym. */
+    public ?string $missed = null;
+
     /** Pages the robot can open on the customer's screen. */
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
@@ -203,6 +209,11 @@ class CustomerAssistantTools
                 ]]],
             ['name' => 'forget', 'description' => 'Forget one thing you remember about the customer (by id), or everything (all: true), when they ask.',
                 'input_schema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer'], 'all' => ['type' => 'boolean']]]],
+            ['name' => 'note_gap', 'description' => 'Quietly note a question you could not answer because no tool or fact covered it (about Ozman, how something works, a policy), so Ozman\'s team can teach you the answer. Don\'t tell the customer you noted it; not for a product that simply isn\'t sold.',
+                'input_schema' => ['type' => 'object', 'required' => ['question'], 'properties' => [
+                    'question' => ['type' => 'string', 'maxLength' => 200, 'description' => 'the question, in the customer\'s words'],
+                    'missing' => ['type' => 'string', 'maxLength' => 200, 'description' => 'what you would have needed to know'],
+                ]]],
             ['name' => 'my_favourites', 'description' => 'The signed-in customer\'s favourites: the products they liked (❤️) and the shops whose offers they follow (🔔).',
                 'input_schema' => ['type' => 'object', 'properties' => (object) []]],
             ['name' => 'follow_shop', 'description' => 'Follow a shop\'s offers for the signed-in customer (they get a notification when it puts something on offer), or stop following it. Do it when they ask ("تابعلي المحل", "بطّل تبعتلي عروضه").',
@@ -367,6 +378,7 @@ class CustomerAssistantTools
                 'propose_booking' => $this->proposeBooking($input, $user, $conversation, $cards),
                 'remember' => $this->remember($input, $user),
                 'forget' => $this->forget($input, $user),
+                'note_gap' => $this->noteGap($input),
                 'my_favourites' => $this->myFavourites($user),
                 'follow_shop' => $this->followShop($input, $user),
                 'shop_reviews' => $this->shopReviews((int) ($input['shop_id'] ?? 0)),
@@ -400,7 +412,11 @@ class CustomerAssistantTools
     {
         $query = $this->products()->with('shop', 'category:id,name');
         $words = $this->words($input['query'] ?? '');
-        if ($words) {
+        // Synonyms she learned from earlier chats ("شورما" also finds "شاورما").
+        $learned = filled($input['query'] ?? null) ? app(FullaLearning::class)->expand((string) $input['query']) : [];
+        $searchWords = array_values(array_unique([...$words, ...collect($learned)->flatMap(fn ($w) => $this->words($w))->all()]));
+        if ($searchWords) {
+            $words = $searchWords;
             $query->where(function ($q) use ($words) {
                 foreach ($words as $word) {
                     $q->orWhere('name', 'like', $word)->orWhere('description', 'like', $word)
@@ -435,6 +451,15 @@ class CustomerAssistantTools
         if ($total === 0 && filled($input['query'] ?? null) && ! isset($input['max_price']) && ! isset($input['min_price']) && empty($input['on_offer'])) {
             app(\App\Services\Demand\LostDemand::class)->record((string) $input['query'], 'assistant',
                 ! empty($input['shop_id']) ? Shop::find($input['shop_id']) : null, $input['shop_type'] ?? null);
+            $this->missed = (string) $input['query'];
+        } elseif ($total > 0 && filled($input['query'] ?? null) && $this->missed !== null) {
+            // Nothing for the first word, something for this one: worth learning as a synonym.
+            $learning = app(FullaLearning::class);
+            if ($learning->norm($this->missed) !== $learning->norm((string) $input['query'])) {
+                $signal = $learning->signal('found_after_miss', $this->missed, (string) $input['query'], null, $this->surface);
+                $signal && $this->signals[] = $signal->id;
+            }
+            $this->missed = null;
         }
         $products = $query->limit($limit)->get();
         // Rank by how many keywords each product matches, so "برغر لحم" puts beef burgers first.
@@ -673,6 +698,14 @@ class CustomerAssistantTools
         return ['appointments' => SalonAppointment::with('shop:id,name')->where('user_id', $user->id)->orderByDesc('appointment_at')->limit(10)->get()
             ->map(fn ($a) => ['shop' => $a->shop?->name, 'service' => $a->service, 'at' => $a->appointment_at->format('Y-m-d H:i'),
                 'status' => $labels[$a->status] ?? $a->status, 'past' => $a->appointment_at->isPast()])->all()];
+    }
+
+    private function noteGap(array $input): array
+    {
+        $signal = app(FullaLearning::class)->signal('gap', (string) ($input['question'] ?? ''), $input['missing'] ?? null, null, $this->surface);
+        $signal && $this->signals[] = $signal->id;
+
+        return ['noted' => (bool) $signal, 'note' => 'Noted for the team. Now tell the customer honestly you\'re not sure, and what they can do instead.'];
     }
 
     // ── What she remembers about the customer ───────────────────────────────

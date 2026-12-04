@@ -720,3 +720,11 @@
 .oz-sa[data-size="mini"] .oz-sa-talk-ic { width: 36px; height: 36px; font-size: 18px; }
 .oz-sa[data-size="mini"] .oz-sa-talk-t small { display: none; }
 @media (prefers-reduced-motion: reduce) { .oz-sa, .oz-fly-tap, .oz-sa-talkbig.hinting, .oz-sa-waves i { transition: none; animation: none; } }
+
+/* 👍 / 👎 under her answers */
+.oz-sa-rate { display: flex; align-items: center; gap: 4px; margin-top: 6px; opacity: .55; transition: opacity .2s; }
+.oz-sa-msg.assistant:hover .oz-sa-rate, .oz-sa-msg.assistant:last-of-type .oz-sa-rate, .oz-sa-rate:focus-within, .oz-sa-rate:has([aria-pressed="true"]) { opacity: 1; }
+.oz-sa-rate button { border: 1px solid rgba(124, 92, 255, .22); background: transparent; border-radius: 999px; width: 30px; height: 26px; font-size: 13px; line-height: 1; cursor: pointer; filter: grayscale(1); transition: transform .15s, filter .15s, background .15s; }
+.oz-sa-rate button:hover { filter: none; transform: scale(1.08); }
+.oz-sa-rate button[aria-pressed="true"] { filter: none; background: rgba(124, 92, 255, .14); border-color: rgba(124, 92, 255, .55); }
+.oz-sa-rate small { font-size: 11px; color: #6b5fa8; margin-inline-start: 4px; }

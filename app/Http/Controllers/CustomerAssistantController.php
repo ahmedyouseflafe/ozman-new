@@ -157,6 +157,17 @@ class CustomerAssistantController extends Controller
         return response()->json(['action' => CustomerAssistantTools::presentAction($action->fresh())]);
     }
 
+    /** 👍 / 👎 on one of her answers (good: true/false; null takes it back). She learns from these. */
+    public function rate(Request $request, AssistantMessage $message): JsonResponse
+    {
+        $data = $request->validate(['good' => ['present', 'nullable', 'boolean'], 'surface' => ['nullable', 'string', 'in:app,web']]);
+        abort_unless($message->role === 'assistant' && $message->conversation()->where('kind', 'customer')->where('user_id', $request->user()->id)->exists(), 404);
+        app(\App\Services\Assistant\FullaLearning::class)->rate($message, $data['good'] === null ? null : (bool) $data['good'],
+            $data['surface'] ?? ($request->hasSession() ? 'web' : 'app'));
+
+        return response()->json(['id' => $message->id, 'rating' => $message->rating]);
+    }
+
     public function reset(Request $request): JsonResponse
     {
         $conversation = AssistantConversation::create(['kind' => 'customer', 'user_id' => $request->user()->id]);
@@ -171,6 +182,7 @@ class CustomerAssistantController extends Controller
             'role' => $message->role,
             'content' => $message->content,
             'created_at' => $message->created_at?->toIso8601String(),
+            'rating' => $message->rating,
         ] + ($message->role === 'assistant' ? CustomerAssistantTools::cardsFor($message->attachments) : ['products' => [], 'shops' => [], 'actions' => [], 'basket' => null, 'guide' => [], 'open' => null, 'send' => [], 'coach' => []]);
     }
 

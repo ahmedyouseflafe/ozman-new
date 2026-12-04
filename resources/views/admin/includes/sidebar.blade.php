@@ -135,6 +135,14 @@
         </a>
         @endif
 
+        @if($isSuperAdmin)
+        <a href="{{ route('fulla-learning.index') }}"
+             class="admin-sidebar-item nav-item {{ request()->routeIs('fulla-learning.*') ? 'active' : '' }}">
+             <i class="ti ti-school" aria-hidden="true"></i>
+             {{ __('فلة بتتعلم') }}
+        </a>
+        @endif
+
         @if($canSee(['store-points.till']))
         <a href="{{ route('store-points.till', $previewShopId ? ['shop_id' => $previewShopId] : []) }}"
              class="admin-sidebar-item nav-item {{ request()->routeIs('store-points.*') ? 'active' : '' }}">

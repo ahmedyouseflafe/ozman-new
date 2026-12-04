@@ -99,6 +99,7 @@ Route::middleware(['auth', 'throttle:60,1,customer-assistant'])->prefix('assista
     Route::get('/state', [\App\Http\Controllers\CustomerAssistantController::class, 'show'])->name('state');
     Route::post('/messages', [\App\Http\Controllers\CustomerAssistantController::class, 'send'])->middleware('throttle:12,1,customer-assistant.send')->name('send');
     Route::post('/reset', [\App\Http\Controllers\CustomerAssistantController::class, 'reset'])->name('reset');
+    Route::put('/messages/{message}/rating', [\App\Http\Controllers\CustomerAssistantController::class, 'rate'])->whereNumber('message')->middleware('throttle:30,1,customer-assistant.rate')->name('rate');
     Route::post('/actions/{action}/confirm', [\App\Http\Controllers\CustomerAssistantController::class, 'confirm'])->middleware('throttle:10,1,customer-assistant.confirm')->name('actions.confirm');
     Route::post('/actions/{action}/cancel', [\App\Http\Controllers\CustomerAssistantController::class, 'cancel'])->name('actions.cancel');
     // Fulla's basket on the website sends its orders the same way the app does (pickup or delivery, pay on pickup).
@@ -369,6 +370,12 @@ Route::get('/display/shop/{shop}', [ScreenController::class, 'shopDisplay'])->na
 Route::middleware(['auth', 'admin.access'])->group(function () {
     // What customers searched for and didn't find (shop owners: their shops; admins: all of Ozman).
     Route::get('/lost-demand', [\App\Http\Controllers\LostDemandPageController::class, 'index'])->name('demand.index');
+    // «فلة بتتعلم»: what Fulla learned from her chats, and lessons waiting for approval (Ozman admin only).
+    Route::get('/fulla-learning', [\App\Http\Controllers\FullaLearningPageController::class, 'index'])->name('fulla-learning.index');
+    Route::post('/fulla-learning', [\App\Http\Controllers\FullaLearningPageController::class, 'store'])->name('fulla-learning.store');
+    Route::post('/fulla-learning/run', [\App\Http\Controllers\FullaLearningPageController::class, 'run'])->middleware('throttle:6,10')->name('fulla-learning.run');
+    Route::patch('/fulla-learning/{lesson}', [\App\Http\Controllers\FullaLearningPageController::class, 'update'])->whereNumber('lesson')->name('fulla-learning.update');
+    Route::delete('/fulla-learning/{lesson}', [\App\Http\Controllers\FullaLearningPageController::class, 'destroy'])->whereNumber('lesson')->name('fulla-learning.destroy');
     // Points for purchases in the shop: the till's one-time QR, like the app's.
     Route::get('/store-points', [\App\Http\Controllers\StorePointsTillController::class, 'page'])->name('store-points.till');
     Route::post('/store-points/shops/{shop}', [\App\Http\Controllers\StorePointsTillController::class, 'store'])->middleware('throttle:30,1')->name('store-points.make');

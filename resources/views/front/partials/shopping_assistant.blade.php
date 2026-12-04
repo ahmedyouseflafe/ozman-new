@@ -60,7 +60,7 @@
     const lastLine = document.getElementById('ozSaLast');
     const form = document.getElementById('ozSaForm'), input = document.getElementById('ozSaInput'), send = document.getElementById('ozSaSend');
     const shopId = @json($saShop?->id);
-    const urls = { action: (id, verb) => @json(url('/assistant/actions')) + `/${id}/${verb}`, state: @json(route('customer-assistant.state')), send: @json(route('customer-assistant.send')), reset: @json(route('customer-assistant.reset')),
+    const urls = { action: (id, verb) => @json(url('/assistant/actions')) + `/${id}/${verb}`, rate: (id) => @json(url('/assistant/messages')) + `/${id}/rating`, state: @json(route('customer-assistant.state')), send: @json(route('customer-assistant.send')), reset: @json(route('customer-assistant.reset')),
         login: @json(route('community.login', ['return' => '/'.ltrim(request()->path(), '/')])),
         order: (shop, restaurant) => @json(url('/assistant/shops')) + `/${shop}/${restaurant ? 'restaurant-orders' : 'orders'}` };
     const T = { hello: @json($saHello),
@@ -85,6 +85,7 @@
         notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
+        good: @json(__('رد منيح')), bad: @json(__('مش هيك')), thanks: @json(__('شكراً، هيك بتعلّم 🌱')),
         today: @json(__('أسئلة اليوم')), listening: @json(__('عم بسمعك…')), noMic: @json(__('اسمح للموقع يستعمل الميكروفون وجرّب كمان مرة.')), book: @json(__('احجز')), cancel: @json(__('إلغاء')), cancelled: @json(__('انلغى')), stale: @json(__('انتهت صلاحيته، اطلبه من جديد')) };
     let state = null, csrf = null, conversationId = null, busy = false;
 
@@ -220,6 +221,7 @@
         div.innerHTML = m.role === 'assistant' ? render(m.content) : `<p>${esc(m.content)}</p>`;
         log.append(div);
         if (m.role === 'assistant') lastLine.textContent = String(m.content || '').replace(/[*#_`]/g, '').replace(/\s+/g, ' ').slice(0, 140);
+        if (m.role === 'assistant' && m.id) div.append(rateRow(m));
         const basket = (m.basket?.lines || []).map((l) => ({ ...l.product, url: l.url, shop: l.shop })).filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i && !(m.products || []).some((p) => p.id === b.id));
         const cards = [...[...(m.products || []), ...basket].map((p) => `<a class="oz-sa-card" href="${esc(p.url)}">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<b>${esc(p.name)}</b><small>${esc(p.shop?.name)}</small><span><span class="price">${money(p.final_price)}</span>${p.discount_price ? `<s>${money(p.price)}</s>` : ''}</span></a>`),
             ...(m.shops || []).map((s) => `<a class="oz-sa-card" href="${esc(s.web_url)}">${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<b>${esc(s.name)}</b><small>${esc(s.city || '')}</small></a>`)];
@@ -231,6 +233,28 @@
             log.append(put);
         }
         scroll();
+    };
+    // 👍 / 👎 under her answer: she learns from these. Tapping the chosen one again takes it back.
+    const rateRow = (m) => {
+        const row = document.createElement('div');
+        row.className = 'oz-sa-rate';
+        const draw = () => {
+            row.innerHTML = `<button type="button" data-good="1" aria-label="${esc(T.good)}" title="${esc(T.good)}" aria-pressed="${m.rating === 1}">👍</button>`
+                + `<button type="button" data-good="0" aria-label="${esc(T.bad)}" title="${esc(T.bad)}" aria-pressed="${m.rating === -1}">👎</button>`
+                + (row.dataset.thanks ? `<small>${esc(T.thanks)}</small>` : '');
+            row.querySelectorAll('button').forEach((b) => b.onclick = async () => {
+                const want = b.dataset.good === '1' ? 1 : -1;
+                const good = m.rating === want ? null : want === 1;
+                const before = m.rating;
+                m.rating = good === null ? null : want; row.dataset.thanks = good === null ? '' : '1'; draw();
+                try {
+                    const r = await fetch(urls.rate(m.id), {method: 'PUT', credentials: 'same-origin', headers: {Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf || ''}, body: JSON.stringify({good, surface: 'web'})});
+                    if (!r.ok) throw new Error();
+                } catch (e) { m.rating = before; row.dataset.thanks = ''; draw(); }
+            });
+        };
+        draw();
+        return row;
     };
     // A booking the assistant prepared: "book" makes it, "cancel" drops it; afterwards the card says what happened.
     const actionCard = (a) => {
