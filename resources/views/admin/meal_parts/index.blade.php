@@ -99,7 +99,7 @@
         </p></section>
     @endforelse
 </main>
-<script type="module" src="{{ asset('meal-builder.js') }}"></script>
+<script type="module" src="{{ asset('meal-builder.js').'?v='.filemtime(public_path('meal-builder.js')) }}"></script>
 <script>
 (() => {
     const labels = {without: @json(__('بدون')), back: @json(__('رجّعت')), core: @json(__('هاد أساسي بالوجبة')), hint: @json(__('هيك بيشوفها الزبون'))};

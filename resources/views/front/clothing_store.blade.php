@@ -142,8 +142,8 @@
 @viewStyle('front.clothing_store-4')
 
 @viewScript('front.clothing_store')
-<script type="module" src="{{ asset('meal-builder.js') }}"></script>
-<script type="module" src="{{ asset('clothing-3d.js') }}"></script>
+<script type="module" src="{{ asset('meal-builder.js').'?v='.filemtime(public_path('meal-builder.js')) }}"></script>
+<script type="module" src="{{ asset('clothing-3d.js').'?v='.filemtime(public_path('clothing-3d.js')) }}"></script>
 <script type="module">
 {!! file_get_contents(base_path('public/clothing-photo-tryon.js')) !!}
 </script>

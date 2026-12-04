@@ -5,7 +5,7 @@ const ready = (fn) => (window.OzmanMeal ? fn() : window.addEventListener('ozmeal
 ready(() => {
     const { thumb } = window.OzmanMeal;
     const spec = (data, extra = {}) => (data.model ? { kind: 'model', src: data.model, poster: data.image, alt: data.name, ...extra }
-        : data.image ? { kind: window.OzmanMeal.hangs(data.name) ? 'hanger' : 'card', image: data.image, ...extra } : null);
+        : data.image ? { kind: (window.OzmanMeal.hangs?.(data.name) ?? true) ? 'hanger' : 'card', image: data.image, ...extra } : null);
 
     // The cards: the photo becomes the piece on its hanger.
     document.querySelectorAll('.fashion-photo').forEach((button) => {

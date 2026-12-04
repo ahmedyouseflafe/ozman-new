@@ -147,7 +147,7 @@
     const whenMeal = (fn) => {
         if (window.OzmanMeal) return fn();
         window.addEventListener('ozmeal:ready', fn, {once: true});
-        if (!document.getElementById('ozMealJs')) document.head.append(Object.assign(document.createElement('script'), {id: 'ozMealJs', type: 'module', src: @json(asset('meal-builder.js'))}));
+        if (!document.getElementById('ozMealJs')) document.head.append(Object.assign(document.createElement('script'), {id: 'ozMealJs', type: 'module', src: @json(asset('meal-builder.js').'?v='.filemtime(public_path('meal-builder.js')))}));
     };
     const sheet = (p) => {
         document.getElementById('ozSaSheet')?.remove();

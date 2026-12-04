@@ -1163,7 +1163,7 @@
     </script>
 @include('front.partials.shop_bottom_screens')
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
-    <script type="module" src="{{ asset('meal-builder.js') }}"></script>
+    <script type="module" src="{{ asset('meal-builder.js').'?v='.filemtime(public_path('meal-builder.js')) }}"></script>
 </body>
 
 </html>
