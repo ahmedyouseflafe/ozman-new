@@ -22,7 +22,11 @@
             ? cart
                   .map(
                       (item) =>
-                          '<div class="cart-row"><span>' +
+                          '<div class="cart-row"><span class="cart-thumb" data-image="' +
+                          (item.image || "").replace(/"/g, "&quot;") +
+                          '" data-model="' +
+                          (item.model || "").replace(/"/g, "&quot;") +
+                          '"></span><span>' +
                           item.qty +
                           "× " +
                           item.name +
@@ -49,6 +53,8 @@
                 qty: 1,
                 size: item.size || null,
                 color: item.color || null,
+                image: item.image || null,
+                model: item.model || null,
             });
         render();
         $("bag").animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], {

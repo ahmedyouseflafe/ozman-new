@@ -91,6 +91,8 @@ class Presenter
             'likes_count' => (int) ($product->likes_count ?? 0),
             // True when the customer must pick a size, colour or option before adding to the basket.
             'has_options' => self::hasOptions($product),
+            // Its 3D model (a .glb), for the turning picture in cards and baskets; null without one.
+            'model_url' => $product->model_3d ? asset('storage/'.$product->model_3d) : null,
         ];
         if ($full) {
             $data += [

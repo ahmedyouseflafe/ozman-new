@@ -131,7 +131,8 @@
             const variant = (p.variants || []).find((v) => v.id === l.variant_id);
             const line = {product_id: p.id, name: p.name, image: p.image || null, price: Number(variant?.price ?? p.final_price ?? p.price ?? 0) + Number(l.extra || 0), qty: Math.max(1, Number(l.qty || 1)),
                 shop: {id: l.shop.id, name: l.shop.name, type: l.shop.type}, variant_id: l.variant_id || null, size: l.size || null, color: l.color || null, url: l.url || null,
-                excluded: Array.isArray(l.excluded) && l.excluded.length ? l.excluded.map(String) : undefined, addons: Array.isArray(l.addons) && l.addons.length ? l.addons.map(String) : undefined};
+                excluded: Array.isArray(l.excluded) && l.excluded.length ? l.excluded.map(String) : undefined, addons: Array.isArray(l.addons) && l.addons.length ? l.addons.map(String) : undefined,
+                meal: p.meal_parts?.parts?.length ? {shape: p.meal_parts.shape, parts: p.meal_parts.parts} : undefined, model: p.model_url || undefined};
             const same = basket.find((b) => sameLine(b, line));
             if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
             n++;
@@ -157,7 +158,7 @@
         let mealView = null;
         if (meal) box.classList.add('with-meal');
         box.innerHTML = `<button type="button" class="oz-sa-sheet-x" aria-label="${esc(T.close)}">×</button>
-            ${meal ? '<div class="oz-sa-sheet-meal"></div>' : p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}
+            ${meal ? '<div class="oz-sa-sheet-meal"></div>' : p.image ? `<span class="oz-sa-sheet-pic"><img src="${esc(p.image)}" alt=""></span>` : '<span class="ph"></span>'}
             <div class="oz-sa-sheet-info"><small>${esc(p.shop?.name)}</small><b>${esc(p.name)}</b>
             <span><bdi class="price">${money(p.final_price)}</bdi>${p.discount_price ? ` <s><bdi>${money(p.price)}</bdi></s>` : ''}</span>
             <div class="oz-sa-sheet-act">${p.has_options || p.needs_choice ? '' : `<button type="button" class="oz-sa-sheet-add">${esc(T.addIt)}</button>`}<a href="${esc(p.url)}">${esc(T.openIt)}</a></div></div>`;
@@ -166,6 +167,7 @@
             const excluded = mealView?.removed() || [];
             if (addLines([{product: p, shop: p.shop, qty: 1, url: p.url, excluded}])) { drawBasket(); e.currentTarget.textContent = T.added; e.currentTarget.disabled = true; }
         });
+        if (!meal && p.image) whenMeal(() => { if (box.isConnected) { const spec = window.OzmanMeal.specFor(p, {interactive: true}); if (spec) mealView = Object.assign(window.OzmanMeal.thumb(box.querySelector('.oz-sa-sheet-pic'), spec), {removed: () => []}); } });
         if (meal) whenMeal(() => {
             if (!box.isConnected) return;
             mealView = window.OzmanMeal.mount(box.querySelector('.oz-sa-sheet-meal'), {shape: meal.shape, parts: meal.parts, height: 200, chipsLabel: p.name,
@@ -185,7 +187,7 @@
         basketBox.innerHTML = groups.map((g) => {
             const total = g.lines.reduce((n, l) => n + l.price * l.qty, 0);
             return `<section class="oz-sa-bk-shop" data-shop="${g.shop.id}"><h4>${esc(g.shop.name)}</h4>`
-                + g.lines.map((l) => `<div class="oz-sa-bk-line" data-key="${l.key}"><span>${esc(l.name)}${options(l) ? ` <small>${esc(options(l))}</small>` : ''}</span>`
+                + g.lines.map((l) => `<div class="oz-sa-bk-line" data-key="${l.key}"><span class="oz-sa-bk-pic" data-pic="${l.key}">${l.image ? `<img src="${esc(l.image)}" alt="">` : ''}</span><span>${esc(l.name)}${options(l) ? ` <small>${esc(options(l))}</small>` : ''}</span>`
                     + `<span class="oz-sa-bk-qty"><button type="button" data-step="-1" aria-label="−">−</button><b>${l.qty}</b><button type="button" data-step="1" aria-label="+">+</button></span>`
                     + `<b>${esc(money(l.price * l.qty))}</b></div>`).join('')
                 + `<div class="oz-sa-bk-send"><label><input type="radio" name="t${g.shop.id}" value="pickup" checked> ${esc(T.pickup)}</label>`
@@ -193,6 +195,18 @@
                 + `<input type="text" class="oz-sa-bk-address" maxlength="500" placeholder="${esc(T.address)}" aria-label="${esc(T.address)}" hidden>`
                 + `<button type="button" class="oz-sa-bk-go">${esc(T.sendShop)} · ${esc(money(total))}</button><small>${esc(T.payOnPickup)}</small></div></section>`;
         }).join('');
+        drawBasketPics();
+    }
+    // Each line with its picture turning next to its name: the meal without what was taken out, the piece on its hanger,
+    // the product's 3D model, or its photo as a turning card.
+    let basketPics = [];
+    function drawBasketPics() {
+        basketPics.forEach((t) => t.destroy()); basketPics = [];
+        whenMeal(() => basketBox.querySelectorAll('[data-pic]').forEach((box) => {
+            const l = basket.find((x) => x.key === box.dataset.pic);
+            const spec = l && window.OzmanMeal.specFor({image: l.image, model_url: l.model, meal_parts: l.meal, shop: l.shop, name: l.name}, {removed: l.excluded || []});
+            if (spec) basketPics.push(window.OzmanMeal.thumb(box, spec));
+        }));
     }
     basketBox.addEventListener('click', (e) => {
         const step = e.target.closest('[data-step]'), go = e.target.closest('.oz-sa-bk-go');

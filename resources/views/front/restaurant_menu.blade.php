@@ -123,6 +123,7 @@
                     'ingredients' => $attributes['removable_ingredients'] ?? [],
                     // What is inside, as the restaurant confirmed it: the meal in 3D, where parts can be taken out.
                     'meal' => \App\Services\Products\MealParts::forCustomers($product),
+                    'image' => $product->main_image ? asset($product->main_image) : null,
                     'preparation_time' => max(0, (int) ($attributes['preparation_time'] ?? 0)),
                 ];
             })
@@ -781,6 +782,19 @@
                 modal.showModal();
             };
 
+            // The menu's main look: each meal with confirmed parts turns in 3D on its card; its photo stays as a small inset.
+            const upgradeCards = () => document.querySelectorAll('.meal[data-product-id]').forEach(card => {
+                const meal = products.get(Number(card.dataset.productId))?.meal;
+                const img = card.querySelector('.meal-image');
+                if (!meal?.parts?.length || !img || card.dataset.three) return;
+                card.dataset.three = '1';
+                let box = img;
+                if (img.tagName === 'IMG') { box = document.createElement('div'); box.className = 'meal-image meal-visual'; img.replaceWith(box); img.className = 'meal-photo'; box.append(img); }
+                else box.classList.add('meal-visual');
+                window.OzmanMeal.thumb(box, {kind: 'meal', shape: meal.shape, parts: meal.parts});
+            });
+            if (window.OzmanMeal) upgradeCards(); else window.addEventListener('ozmeal:ready', upgradeCards, {once: true});
+
             // The meal in 3D: tapping a part takes it out, and ticks the same "without" box the order reads.
             let mealView = null;
             const showMeal = (meal) => {
@@ -907,10 +921,23 @@
                 render();
             };
 
+            // The basket shows each meal as it will come: its 3D picture without what was taken out.
+            let cartThumbs = [];
+            const drawCartThumbs = () => {
+                cartThumbs.forEach(t => t.destroy()); cartThumbs = [];
+                if (!window.OzmanMeal) return;
+                $('cartItems').querySelectorAll('[data-thumb]').forEach(box => {
+                    const item = cart[Number(box.dataset.thumb)], meal = products.get(Number(item?.product_id))?.meal;
+                    if (meal?.parts?.length) cartThumbs.push(window.OzmanMeal.thumb(box, {kind: 'meal', shape: meal.shape, parts: meal.parts, removed: item.excluded}));
+                });
+            };
+            window.addEventListener('ozmeal:ready', () => drawCartThumbs(), {once: true});
+
             function render() {
                 $('cartItems').innerHTML = cart.length ? cart.map((item, index) =>
-                    `<article class="cart-item"><div class="cart-item-head"><strong>${item.qty}× ${escapeHtml(item.name)}</strong><button class="remove" onclick="removeRestaurantCartItem(${index})"><i class="ti ti-trash"></i></button></div><small>${escapeHtml(item.size||'')} ${item.addons.length?'• '+escapeHtml(item.addons.join('، ')):''}${item.preparation_time?' • '+escapeHtml(ui.about)+' '+item.preparation_time+' '+escapeHtml(ui.minute):''}</small><p>${escapeHtml(item.choice_summary||'')}</p><span class="price">${(item.unit*item.qty).toFixed(2)} ₪</span></article>`
+                    `<article class="cart-item${products.get(Number(item.product_id))?.meal ? ' with-thumb' : ''}">${products.get(Number(item.product_id))?.meal ? `<span class="cart-thumb" data-thumb="${index}">${products.get(Number(item.product_id))?.image ? `<img src="${escapeHtml(products.get(Number(item.product_id)).image)}" alt="">` : ''}</span>` : ''}<div class="cart-item-head"><strong>${item.qty}× ${escapeHtml(item.name)}</strong><button class="remove" onclick="removeRestaurantCartItem(${index})"><i class="ti ti-trash"></i></button></div><small>${escapeHtml(item.size||'')} ${item.addons.length?'• '+escapeHtml(item.addons.join('، ')):''}${item.preparation_time?' • '+escapeHtml(ui.about)+' '+item.preparation_time+' '+escapeHtml(ui.minute):''}</small>${item.excluded?.length ? `<small class="cart-without">${escapeHtml(ui.without)} ${escapeHtml(item.excluded.join('، '))}</small>` : ''}<p>${escapeHtml(item.choice_summary||'')}</p><span class="price">${(item.unit*item.qty).toFixed(2)} ₪</span></article>`
                     ).join('') : `<div class="empty"><i class="ti ti-shopping-bag"></i>${escapeHtml(ui.empty_cart)}</div>`;
+                drawCartThumbs();
                 const total = cart.reduce((sum, item) => sum + item.unit * item.qty, 0);
                 const signupDiscount = window.OzmanSignupReward?.discount(total) || 0;
                 if ($('signupGiftLine')) {

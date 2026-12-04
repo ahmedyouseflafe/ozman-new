@@ -733,3 +733,11 @@
 .oz-sa-sheet.with-meal { grid-template-columns: 1fr; }
 .oz-sa-sheet-meal { min-width: 0; }
 .oz-sa-sheet-meal .ozm-chips { max-height: 76px; overflow: auto; }
+
+/* Basket lines and the sheet: the product's turning picture */
+.oz-sa-bk-line .oz-sa-bk-pic { flex: none; width: 44px; height: 44px; border-radius: 12px; overflow: hidden; background: radial-gradient(circle at 50% 60%, rgba(255, 210, 150, .25), transparent 66%), #121b24; display: inline-block; vertical-align: middle; margin-inline-end: 8px; }
+.oz-sa-bk-pic > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.oz-sa-sheet-pic { display: block; width: 96px; height: 96px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 50%, #2a3640, #121b24 72%); }
+.oz-sa-sheet-pic > img { width: 100%; height: 100%; object-fit: cover; }
+.oz-sa-bk-line > span.oz-sa-bk-pic:first-child { flex: none; }
+.oz-sa-bk-pic + span { flex: 1; min-width: 0; }

@@ -364,5 +364,176 @@ function mount(el, options) {
     return api;
 }
 
-window.OzmanMeal = { mount };
+// ── Small 3D pictures for cards and baskets ────────────────────────────────────────────────────────────────────
+// One hidden WebGL renderer draws every small 3D picture on the page into its own 2D canvas (browsers allow only a
+// few WebGL canvases), only while it is on screen. A meal is drawn from its parts (without the ones taken out),
+// clothes hang on a hanger that sways, anything else turns gently as a card; products with a real 3D model use
+// model-viewer, which shares one renderer of its own.
+const hub = { renderer: null, items: new Set(), frame: 0, size: [0, 0], io: null };
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const texCache = new Map();
+
+function texture(url) {
+    if (!texCache.has(url)) {
+        texCache.set(url, new Promise((resolve) => {
+            const img = new Image();
+            if (new URL(url, location.href).origin !== location.origin) img.crossOrigin = 'anonymous';
+            img.onload = () => { const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.needsUpdate = true; resolve({ t, ratio: img.naturalWidth / Math.max(1, img.naturalHeight) }); };
+            img.onerror = () => resolve(null);
+            img.src = url;
+        }));
+    }
+    return texCache.get(url);
+}
+
+function roundedPlane(w, h, r) {
+    const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+    s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r);
+    s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+    s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+    const g = new THREE.ShapeGeometry(s, 12), pos = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) - x) / w, (pos.getY(i) - y) / h);
+    return g;
+}
+
+function lights(scene) {
+    scene.add(new THREE.HemisphereLight(0xfff6e8, 0x6b5a4a, 1.25));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2.5, 4, 3); scene.add(sun);
+    const rim = new THREE.DirectionalLight(0xffd9a8, 0.55); rim.position.set(-3, 2, -2); scene.add(rim);
+}
+
+async function photoScene(spec) {
+    const scene = new THREE.Scene(); lights(scene);
+    const root = new THREE.Group(); scene.add(root);
+    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+    const loaded = spec.image ? await texture(spec.image) : null;
+    if (!loaded) return null;
+    const ratio = Math.min(1.4, Math.max(0.55, loaded.ratio));
+    const h = 2, w = h * ratio;
+    const front = new THREE.Mesh(roundedPlane(w, h, 0.12), new THREE.MeshStandardMaterial({ map: loaded.t, roughness: 0.55, metalness: 0 }));
+    const back = new THREE.Mesh(roundedPlane(w, h, 0.12), new THREE.MeshStandardMaterial({ color: 0xf4efe9, roughness: 0.8 }));
+    back.rotation.y = Math.PI; back.position.z = -0.012;
+    const card = new THREE.Group(); card.add(front, back); root.add(card);
+    if (spec.kind === 'hanger') {
+        // The garment hangs from a wooden hanger with a metal hook, a little below it.
+        const wood = new THREE.MeshStandardMaterial({ color: 0x9a6a3c, roughness: 0.5 }), metal = new THREE.MeshStandardMaterial({ color: 0xc9cdd2, roughness: 0.25, metalness: 0.9 });
+        const top = h / 2 + 0.05, half = Math.min(w / 2 + 0.05, 1.05);
+        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(-half, top - 0.05, 0), new THREE.Vector3(-half * 0.5, top + 0.12, 0), new THREE.Vector3(0, top + 0.3, 0), new THREE.Vector3(half * 0.5, top + 0.12, 0), new THREE.Vector3(half, top - 0.05, 0)]);
+        root.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.045, 10, false), wood));
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.018, 8, 24, Math.PI * 1.4), metal); hook.position.set(0, top + 0.5, 0); hook.rotation.z = -0.5; root.add(hook);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), metal); stem.position.set(0, top + 0.36, 0); root.add(stem);
+        card.position.y = -0.02;
+        camera.position.set(0, 0.25, 6.4); camera.lookAt(0, 0.25, 0);
+    } else {
+        camera.position.set(0, 0, 5.6); camera.lookAt(0, 0, 0);
+    }
+    return { scene, camera, update: (t) => {
+        if (spec.kind === 'hanger') { root.rotation.y = Math.sin(t * 0.55) * 0.5; root.rotation.z = Math.sin(t * 0.9) * 0.025; }
+        else { root.rotation.y = Math.sin(t * 0.5) * 0.32; root.rotation.x = Math.sin(t * 0.37) * 0.06; }
+    } };
+}
+
+function mealScene(spec) {
+    const removed = new Set(spec.removed || []);
+    const meal = { shape: spec.shape, parts: (spec.parts || []).filter((p) => !(p.removable && removed.has(p.name))) };
+    const scene = new THREE.Scene(); lights(scene);
+    const built = build(meal); scene.add(built.root);
+    let y = 0;
+    built.pieces.forEach((p) => { if (p.hidden) p.group.visible = false; if (built.stack) { p.group.position.y = y; y += p.height; } });
+    const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    if (meal.shape === 'wrap') { camera.position.set(0, 2.1, 5.4); camera.lookAt(0, 0.55, 0); }
+    else if (built.stack) { const h = Math.max(0.6, y); camera.position.set(0, h * 0.55 + 1.5, 4.3 + h * 0.6); camera.lookAt(0, h * 0.45, 0); }
+    else { camera.position.set(0, 3.3, 3.8); camera.lookAt(0, 0.1, 0); }
+    return { scene, camera, update: (t) => { built.root.rotation.y = t * 0.6; } };
+}
+
+function loop(now) {
+    hub.frame = requestAnimationFrame(loop);
+    const visible = [...hub.items].filter((i) => i.visible && i.ready);
+    if (!visible.length) return;
+    // Up to 8 pictures every frame; more take turns.
+    const batch = visible.length <= 8 ? visible : visible.filter((_, k) => (k + Math.floor(now / 33)) % Math.ceil(visible.length / 8) === 0);
+    const t = reduced() ? 0.6 : now / 1000;
+    for (const item of batch) {
+        const c = item.canvas, w = c.width, h = c.height;
+        if (!w || !h) continue;
+        if (hub.size[0] !== w || hub.size[1] !== h) { hub.renderer.setSize(w, h, false); hub.size = [w, h]; }
+        item.view.camera.aspect = w / h; item.view.camera.updateProjectionMatrix();
+        item.view.update(t + item.offset);
+        hub.renderer.render(item.view.scene, item.view.camera);
+        item.ctx.clearRect(0, 0, w, h);
+        item.ctx.drawImage(hub.renderer.domElement, 0, 0, w, h);
+        // The photo gives way only once its 3D picture is really there.
+        if (!item.drawn) { item.drawn = true; item.el.classList.add('ozm-thumbed'); }
+    }
+}
+
+function loadModelViewer() {
+    if (customElements.get('model-viewer') || document.getElementById('ozMvJs')) return;
+    document.head.append(Object.assign(document.createElement('script'), { id: 'ozMvJs', type: 'module', src: new URL('./vendor/model-viewer/model-viewer.min.js', import.meta.url).href }));
+}
+
+/**
+ * thumb(el, spec): a small turning 3D picture inside el (sized by CSS). spec.kind: 'meal' ({shape, parts, removed}),
+ * 'model' ({src, poster}), 'hanger' or 'card' ({image}). Keeps el's own content (a photo) if 3D can't be drawn.
+ * Returns {destroy()}.
+ */
+function thumb(el, spec) {
+    if (!el || !spec) return { destroy() {} };
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    if (spec.kind === 'model' && spec.src) {
+        loadModelViewer();
+        const mv = document.createElement('model-viewer');
+        mv.setAttribute('src', spec.src); if (spec.poster) mv.setAttribute('poster', spec.poster);
+        ['auto-rotate', 'disable-zoom', 'disable-pan'].forEach((a) => mv.setAttribute(a, ''));
+        if (spec.interactive) mv.setAttribute('camera-controls', ''); else mv.style.pointerEvents = 'none';
+        mv.setAttribute('rotation-per-second', '24deg'); mv.setAttribute('auto-rotate-delay', '0'); mv.setAttribute('interaction-prompt', 'none');
+        mv.setAttribute('shadow-intensity', '0.6'); mv.setAttribute('exposure', '1.05'); mv.setAttribute('loading', 'lazy');
+        mv.setAttribute('alt', spec.alt || '');
+        mv.className = 'ozm-thumb';
+        el.classList.add('ozm-thumbing', 'ozm-thumbed'); el.append(mv);
+        return { destroy() { mv.remove(); el.classList.remove('ozm-thumbing', 'ozm-thumbed'); } };
+    }
+    if (!webgl()) return { destroy() {} };
+    if (!hub.renderer) {
+        hub.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+        hub.renderer.outputColorSpace = THREE.SRGBColorSpace;
+        hub.renderer.setClearColor(0x000000, 0);
+        hub.io = new IntersectionObserver((entries) => entries.forEach((e) => { const it = [...hub.items].find((i) => i.canvas === e.target); if (it) it.visible = e.isIntersecting; }), { rootMargin: '80px' });
+        hub.frame = requestAnimationFrame(loop);
+    }
+    const canvas = document.createElement('canvas'); canvas.className = 'ozm-thumb'; canvas.setAttribute('aria-hidden', 'true');
+    const item = { el, canvas, ctx: canvas.getContext('2d'), visible: false, ready: false, drawn: false, offset: Math.random() * 6, view: null };
+    const fit = () => { const r = el.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(Math.min(640, r.width * d)); canvas.height = Math.round(Math.min(640, r.height * d)); };
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    el.classList.add('ozm-thumbing'); el.append(canvas); fit();
+    hub.items.add(item); hub.io.observe(canvas);
+    Promise.resolve(spec.kind === 'meal' ? mealScene(spec) : photoScene(spec)).then((view) => {
+        if (!view || !hub.items.has(item)) { canvas.remove(); el.classList.remove('ozm-thumbing'); return; }
+        item.view = view; item.ready = true;
+    });
+    return { destroy() { hub.items.delete(item); hub.io.unobserve(canvas); ro.disconnect(); canvas.remove(); el.classList.remove('ozm-thumbing', 'ozm-thumbed'); } };
+}
+
+// What doesn't hang on a hanger: shoes, bags, watches, glasses and other accessories turn as a card.
+const NOT_HUNG = /حذاء|احذي|أحذي|جزم|بوط|كوتش|سنيكر|صندل|شبشب|شوز|shoe|sneaker|boot|sandal|slipper|شنط|حقيب|bag|ساع|watch|نظار|glass|حزام|belt|قبع|طاقي|cap\b|hat\b|اكسسوار|إكسسوار|accessor|محفظ|wallet|عطر|perfume|سوار|خاتم|ring\b|necklace|قلاد/i;
+export const hangs = (name) => !NOT_HUNG.test(String(name || ''));
+
+/** Which picture fits a product: its 3D model, its meal parts, a hanger for clothes, a card for the rest. */
+function specFor(product, extra = {}) {
+    if (!product) return null;
+    if (product.model_url) return { kind: 'model', src: product.model_url, poster: product.image, alt: product.name, ...extra };
+    const meal = product.meal_parts || product.meal;
+    if (meal?.parts?.length) return { kind: 'meal', shape: meal.shape, parts: meal.parts, ...extra };
+    if (!product.image) return null;
+    const clothes = product.shop_type === 'clothing' || product.shop?.type === 'clothing';
+    return { kind: clothes && hangs(product.name) ? 'hanger' : 'card', image: product.image, ...extra };
+}
+
+const THUMB_CSS = `.ozm-thumb{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .5s}
+.ozm-thumbed .ozm-thumb{opacity:1}.ozm-thumbed>img{opacity:0;transition:opacity .5s}model-viewer.ozm-thumb{--poster-color:transparent;background:transparent}`;
+if (!document.getElementById('ozm-thumb-css')) document.head.append(Object.assign(document.createElement('style'), { id: 'ozm-thumb-css', textContent: THUMB_CSS }));
+
+window.OzmanMeal = { mount, thumb, specFor, hangs };
+window.Ozman3D = window.OzmanMeal;
 window.dispatchEvent(new Event('ozmeal:ready'));

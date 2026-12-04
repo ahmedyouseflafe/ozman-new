@@ -36,3 +36,16 @@
         aspect-ratio: 4/5;
     }
 }
+
+/* Clothes in 3D: on a hanger in the card, the quick view and the bag */
+.fashion-photo.ozm-thumbing { background: radial-gradient(circle at 50% 40%, rgba(255, 255, 255, .9), rgba(236, 229, 220, .9) 70%); }
+.fashion-photo .ozm-thumb { z-index: 1; }
+.fashion-photo .badge { z-index: 2; }
+.quick-card { position: relative; }
+.quick-media { position: relative; min-width: 0; }
+.quick-3d { position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle at 50% 40%, #3a3a40, #19191d 72%); }
+.quick-3d[hidden] { display: none; }
+#quickImage.behind-3d { visibility: hidden; }
+.cart-row .cart-thumb { flex: none; width: 46px; height: 46px; border-radius: 12px; overflow: hidden; background: #f3eee8; margin-inline-end: 10px; }
+.cart-row .cart-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+.cart-row { align-items: center; }
