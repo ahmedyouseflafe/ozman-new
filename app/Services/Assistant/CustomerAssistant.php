@@ -116,11 +116,21 @@ class CustomerAssistant
         if (filled($page['coaching'] ?? null)) {
             $lines[] = '- You are coaching them step by step right now: '.$clean($page['coaching'], 200).'. Help with that step; if they went another way, say so kindly and show the step again (coach).';
         }
+        // What she remembers about them (from what they told her), with ids so she can update or forget one.
+        if (! $user->fulla_memory) {
+            $lines[] = '- They turned your memory off on their account: don\'t keep anything about them (remember is off).';
+        } else {
+            $known = $user->fullaMemories()->latest('updated_at')->limit(\App\Models\CustomerMemory::MAX_PER_CUSTOMER)->get();
+            $lines[] = $known->isEmpty()
+                ? '- You don\'t remember anything about them yet. When they tell you something lasting about themselves, keep it (remember).'
+                : '- What you remember about them (they told you; use it naturally, e.g. leave out what they avoid, use their size): '
+                    .$known->map(fn ($m) => "[{$m->id}] {$m->kind}: ".$clean($m->fact, 160))->implode('; ').'.';
+        }
         if (! \App\Models\FrontOrder::where('user_id', $user->id)->exists()) {
             $lines[] = '- This customer has never ordered on Ozman. If they seem unsure, or ask how something works, offer to do it together step by step (coach).';
         }
 
-        return $lines ? "\n\nWhat you can see of them right now:\n".implode("\n", $lines)."\n" : '';
+        return $lines ? "\n\nAbout them right now:\n".implode("\n", $lines)."\n" : '';
     }
 
     private function system(User $user, ?Shop $shop, bool $robot = false, array $basket = [], string $screen = '', bool $web = false): string

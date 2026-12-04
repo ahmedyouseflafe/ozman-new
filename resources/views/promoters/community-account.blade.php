@@ -206,6 +206,25 @@
             @if($user->avatar_path)<form method="post" action="{{ route('community.avatar.destroy') }}">@csrf @method('DELETE')<button class="text-link danger" type="submit">{{ __('حذف الصورة') }}</button></form>@endif
         </section>
         @endif
+        {{-- What Fulla remembers about me (from what I told her): see it, delete it, or turn it off. --}}
+        <section class="panel fulla-memory" id="fulla-memory"><h2>{{ __('🧠 شو بتعرف فلة عني') }}</h2>
+            <p class="muted">{{ __('فلة بتتذكر الإشيات اللي بتحكيلها إياها عن حالك (مقاسك، شو بتحب، شو ما بتاكل، طلبك المعتاد) لحتى تساعدك أسرع. إنت بتشوفها هون وبتمسحها وقت ما بدك.') }}</p>
+            <form method="post" action="{{ route('community.fulla-memory.toggle') }}" class="memory-switch">@csrf @method('PUT')
+                <input type="hidden" name="enabled" value="{{ $user->fulla_memory ? 0 : 1 }}">
+                <span>{{ $user->fulla_memory ? __('الذاكرة شغّالة') : __('الذاكرة مطفية') }}</span>
+                <button class="button small {{ $user->fulla_memory ? 'outline' : '' }}" type="submit">{{ $user->fulla_memory ? __('طفّيها') : __('شغّلها') }}</button>
+            </form>
+            @php($memories = $user->fullaMemories()->latest('updated_at')->get())
+            @if($memories->isEmpty())
+                <p class="quiet-empty">{{ __('لسا ما بتعرف إشي عنك.') }}</p>
+            @else
+                <ul class="memory-list">@foreach($memories as $memory)
+                    <li><span><small>{{ \App\Models\CustomerMemory::kindLabels()[$memory->kind] ?? $memory->kind }}</small>{{ $memory->fact }}</span>
+                        <form method="post" action="{{ route('community.fulla-memory.destroy', $memory->id) }}">@csrf @method('DELETE')<button class="text-link danger" type="submit" aria-label="{{ __('امسح: :fact', ['fact' => $memory->fact]) }}">{{ __('امسح') }}</button></form></li>
+                @endforeach</ul>
+                <form method="post" action="{{ route('community.fulla-memory.clear') }}">@csrf @method('DELETE')<button class="text-link danger" type="submit">{{ __('خلّي فلة تنسى كل إشي') }}</button></form>
+            @endif
+        </section>
         <section class="panel"><h2>{{ __('ملفي الشخصي') }}</h2><form method="post" action="{{ route('community.update') }}" class="stack">@csrf @method('PUT')
             <label>{{ __('الاسم') }}<input name="name" value="{{ old('name',$user->name) }}" maxlength="100" required autocomplete="name"></label>
             @unless($user->isPromoter())<label>{{ __('اسم المستخدم') }}<span class="username-field" dir="ltr"><span aria-hidden="true">@</span><input name="username" value="{{ old('username',$user->username) }}" maxlength="30" autocomplete="username" autocapitalize="none" spellcheck="false" pattern="[a-zA-Z0-9._]{3,30}"></span></label>@endunless

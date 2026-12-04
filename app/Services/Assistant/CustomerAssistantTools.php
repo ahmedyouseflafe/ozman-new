@@ -194,6 +194,15 @@ class CustomerAssistantTools
                     'time' => ['type' => 'string', 'description' => 'HH:MM, one of the free times'],
                     'notes' => ['type' => 'string', 'maxLength' => 500],
                 ]]],
+            ['name' => 'remember', 'description' => 'Keep something lasting the customer just told you about themselves, to use next time: a size ("مقاسي L"), a taste ("بحب الحار"), something they avoid or are allergic to ("ما باكل بصل"), their usual ("دايماً بطلب برغر لحم"), their town, a budget, their household ("عندي 3 ولاد"). Only what they said about themselves, in a few words; never a guess, never religion, politics or health beyond food they avoid. To change an old one, pass its id as replaces.',
+                'input_schema' => ['type' => 'object', 'required' => ['kind', 'fact', 'customer_said_it'], 'properties' => [
+                    'kind' => ['type' => 'string', 'enum' => \App\Models\CustomerMemory::KINDS],
+                    'fact' => ['type' => 'string', 'maxLength' => 160, 'description' => 'short, in their language, e.g. "ما بياكل بصل" or "مقاس القميص L"'],
+                    'replaces' => ['type' => 'integer', 'description' => 'id of an old memory this one replaces'],
+                    'customer_said_it' => ['type' => 'boolean', 'description' => 'true only if they said it themselves'],
+                ]]],
+            ['name' => 'forget', 'description' => 'Forget one thing you remember about the customer (by id), or everything (all: true), when they ask.',
+                'input_schema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer'], 'all' => ['type' => 'boolean']]]],
             ['name' => 'my_favourites', 'description' => 'The signed-in customer\'s favourites: the products they liked (❤️) and the shops whose offers they follow (🔔).',
                 'input_schema' => ['type' => 'object', 'properties' => (object) []]],
             ['name' => 'follow_shop', 'description' => 'Follow a shop\'s offers for the signed-in customer (they get a notification when it puts something on offer), or stop following it. Do it when they ask ("تابعلي المحل", "بطّل تبعتلي عروضه").',
@@ -356,6 +365,8 @@ class CustomerAssistantTools
                 'check_coupon' => $this->checkCoupon($input, $user),
                 'salon_availability' => $this->salonAvailability($input),
                 'propose_booking' => $this->proposeBooking($input, $user, $conversation, $cards),
+                'remember' => $this->remember($input, $user),
+                'forget' => $this->forget($input, $user),
                 'my_favourites' => $this->myFavourites($user),
                 'follow_shop' => $this->followShop($input, $user),
                 'shop_reviews' => $this->shopReviews((int) ($input['shop_id'] ?? 0)),
@@ -662,6 +673,56 @@ class CustomerAssistantTools
         return ['appointments' => SalonAppointment::with('shop:id,name')->where('user_id', $user->id)->orderByDesc('appointment_at')->limit(10)->get()
             ->map(fn ($a) => ['shop' => $a->shop?->name, 'service' => $a->service, 'at' => $a->appointment_at->format('Y-m-d H:i'),
                 'status' => $labels[$a->status] ?? $a->status, 'past' => $a->appointment_at->isPast()])->all()];
+    }
+
+    // ── What she remembers about the customer ───────────────────────────────
+
+    private function remember(array $input, ?User $user): array
+    {
+        $user = $this->needUser($user);
+        if (! $user->fulla_memory) {
+            return ['error' => 'They turned off your memory (on their account). Don\'t keep anything; you may tell them where to turn it on.'];
+        }
+        if (($input['customer_said_it'] ?? false) !== true) {
+            return ['error' => 'Not kept: only what the customer said about themselves.'];
+        }
+        $kind = in_array($input['kind'] ?? '', \App\Models\CustomerMemory::KINDS, true) ? $input['kind'] : 'other';
+        $fact = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($input['fact'] ?? ''))), 0, 160);
+        if ($fact === '') {
+            throw new \InvalidArgumentException('Say what to remember.');
+        }
+        $memories = $user->fullaMemories();
+        if (! empty($input['replaces']) && ($old = $user->fullaMemories()->find((int) $input['replaces']))) {
+            $old->update(['kind' => $kind, 'fact' => $fact]);
+
+            return ['kept' => true, 'id' => $old->id, 'note' => 'Updated. No need to say so unless it fits.'];
+        }
+        if ($same = $user->fullaMemories()->where('kind', $kind)->whereRaw('LOWER(fact) = ?', [mb_strtolower($fact)])->first()) {
+            return ['kept' => true, 'id' => $same->id, 'note' => 'Already remembered.'];
+        }
+        if ($memories->count() >= \App\Models\CustomerMemory::MAX_PER_CUSTOMER) {
+            $user->fullaMemories()->oldest('updated_at')->first()?->delete();
+        }
+        $memory = $user->fullaMemories()->create(['kind' => $kind, 'fact' => $fact]);
+
+        return ['kept' => true, 'id' => $memory->id, 'note' => 'Kept. Use it next time naturally; a short "تمام، رح أتذكر" is enough.'];
+    }
+
+    private function forget(array $input, ?User $user): array
+    {
+        $user = $this->needUser($user);
+        if (($input['all'] ?? false) === true) {
+            $count = $user->fullaMemories()->delete();
+
+            return ['forgotten' => $count];
+        }
+        $memory = $user->fullaMemories()->find((int) ($input['id'] ?? 0));
+        if (! $memory) {
+            throw new \InvalidArgumentException('Nothing remembered with this id.');
+        }
+        $memory->delete();
+
+        return ['forgotten' => 1];
     }
 
     // ── Favourites, follows, reviews, invites ───────────────────────────────

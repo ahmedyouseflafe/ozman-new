@@ -88,6 +88,11 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/orders/{order:id}/wheel/spin', [OrderController::class, 'spin'])->middleware('throttle:10,1,orders.wheel.spin')->name('orders.wheel.spin');
         Route::get('/me/points', [PointsController::class, 'index'])->name('me.points');
         Route::get('/me/invite', [\App\Http\Controllers\InviteController::class, 'show'])->name('me.invite');
+        // What Fulla remembers about me: see it, delete it, or turn her memory off.
+        Route::get('/me/fulla-memory', [\App\Http\Controllers\FullaMemoryController::class, 'index'])->name('me.fulla-memory');
+        Route::put('/me/fulla-memory', [\App\Http\Controllers\FullaMemoryController::class, 'toggle'])->name('me.fulla-memory.toggle');
+        Route::delete('/me/fulla-memory', [\App\Http\Controllers\FullaMemoryController::class, 'clear'])->name('me.fulla-memory.clear');
+        Route::delete('/me/fulla-memory/{memory}', [\App\Http\Controllers\FullaMemoryController::class, 'destroy'])->whereNumber('memory')->name('me.fulla-memory.destroy');
         // Following shops (offer notifications).
         Route::get('/me/following', [\App\Http\Controllers\Api\V1\FollowController::class, 'index'])->name('me.following');
         Route::get('/shops/{shop:id}/follow', [\App\Http\Controllers\Api\V1\FollowController::class, 'show'])->name('shops.follow.show');

@@ -13,12 +13,16 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    /** Same as the column default, so a just-created customer reads "memory on" too. */
+    protected $attributes = ['fulla_memory' => true];
+
     /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
      */
     protected $fillable = [
+        'fulla_memory',
         'name',
         'username',
         'email',
@@ -332,6 +336,13 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'fulla_memory' => 'boolean',
         ];
+    }
+
+    /** What Fulla remembers about this customer. */
+    public function fullaMemories(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CustomerMemory::class);
     }
 }

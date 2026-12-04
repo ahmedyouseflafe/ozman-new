@@ -123,6 +123,9 @@ Route::middleware(['auth', 'throttle:60,1,community.customer'])->prefix('communi
     Route::get('/orders/{order:id}/reorder', [\App\Http\Controllers\Api\V1\OrderController::class, 'reorder'])->name('orders.reorder');
     Route::get('/shops/{shop:id}/follow', [\App\Http\Controllers\Api\V1\FollowController::class, 'show'])->name('shops.follow.show');
     Route::post('/shops/{shop:id}/follow', [\App\Http\Controllers\Api\V1\FollowController::class, 'update'])->middleware('throttle:30,1,community.follow')->name('shops.follow');
+    Route::put('/fulla-memory', [\App\Http\Controllers\FullaMemoryController::class, 'toggle'])->name('fulla-memory.toggle');
+    Route::delete('/fulla-memory', [\App\Http\Controllers\FullaMemoryController::class, 'clear'])->name('fulla-memory.clear');
+    Route::delete('/fulla-memory/{memory}', [\App\Http\Controllers\FullaMemoryController::class, 'destroy'])->whereNumber('memory')->name('fulla-memory.destroy');
 });
 // المتجر الحر: community members sell their own products; buyers order through the site.
 Route::get('/free-market', [\App\Http\Controllers\MarketController::class, 'index'])->name('market.index');
