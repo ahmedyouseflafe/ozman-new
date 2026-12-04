@@ -1,0 +1,25 @@
+# Staging only: Fulla suggests what is inside each meal of Ozman's demo restaurants (slug demo-…), and they are
+# confirmed, so the 3D meal can be tried there. Real restaurants on staging are not touched.
+name: Staging demo meals (3D)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  meals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Suggest and confirm demo meals
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'cd ~/staging-app && php artisan meals:suggest-parts --confirm-demo --limit=80 2>&1 | tail -5'

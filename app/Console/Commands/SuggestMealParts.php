@@ -23,17 +23,21 @@ class SuggestMealParts extends Command
 
             return self::SUCCESS;
         }
-        $shop = $this->option('shop') ? Shop::findOrFail((int) $this->option('shop')) : null;
-        $products = $parts->waiting($shop, max(1, (int) $this->option('limit')));
+        if ($this->option('confirm-demo') && app()->environment('production')) {
+            $this->error('--confirm-demo never runs on production.');
+
+            return self::FAILURE;
+        }
+        $limit = max(1, (int) $this->option('limit'));
+        // With --confirm-demo only Ozman's demo restaurants are touched.
+        $shops = $this->option('confirm-demo')
+            ? Shop::where('catalog_type', 'restaurant')->where(fn ($s) => $s->where('slug', 'like', 'demo-%')->orWhere('slug', 'like', 'room-%'))->get()
+            : collect([$this->option('shop') ? Shop::findOrFail((int) $this->option('shop')) : null]);
+        $products = $shops->flatMap(fn ($shop) => $parts->waiting($shop, $limit))->take($limit)->values();
         $done = $parts->suggest($products);
         $this->info("Suggested: {$done} of {$products->count()}");
 
         if ($this->option('confirm-demo')) {
-            if (app()->environment('production')) {
-                $this->error('--confirm-demo never runs on production.');
-
-                return self::FAILURE;
-            }
             $confirmed = 0;
             Product::whereHas('shop', fn ($q) => $q->where(fn ($s) => $s->where('slug', 'like', 'demo-%')->orWhere('slug', 'like', 'room-%')))
                 ->get()->each(function (Product $product) use ($parts, &$confirmed) {
