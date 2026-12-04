@@ -35,7 +35,7 @@
         <div class="room-card-act">
             <button type="button" id="roomCardAdd">{{ __('أضف لسلة فُلّة') }}</button>
             <a id="roomCardOpen" href="#">{{ __('صفحة المنتج') }}</a>
-            <button type="button" id="roomCard3dBtn" hidden>{{ __('شوفه 3D') }}</button>
+            <button type="button" id="roomCard3dBtn" dir="auto" hidden>{{ __('شوفه 3D') }}</button>
         </div>
         <p class="room-card-msg" id="roomCardMsg" role="status"></p>
     </div>
