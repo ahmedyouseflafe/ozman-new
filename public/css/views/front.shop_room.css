@@ -52,3 +52,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: non
     .room-hint { font-size: 11.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .room-card { animation: none; } .room-welcome { transition: none; } }
+/* Dark rooms (restaurant, tech showroom): the welcome is light. */
+body[data-theme="restaurant"] .room-welcome, body[data-theme="electronics"] .room-welcome { color: #f2f7fa; }
+body[data-theme="restaurant"] .room-welcome b { color: #ffcf7a; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6); }
+body[data-theme="electronics"] .room-welcome b { color: #08def4; text-shadow: 0 0 22px rgba(8, 222, 244, 0.5); }
+body[data-theme="sweets"] .room-welcome b, body[data-theme="krembo"] .room-welcome b { color: #d9416e; }
+body[data-theme="clothing"] .room-welcome b { color: #1c1a18; }
+body[data-theme="cosmetics"] .room-welcome b { color: #a8545d; }
+body[data-theme="furniture_appliances"] .room-welcome b { color: #5a4030; }

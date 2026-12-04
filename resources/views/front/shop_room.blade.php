@@ -12,7 +12,7 @@
     {{-- three.js 0.160.0 (MIT), kept on the site itself. --}}
     <script type="importmap">{"imports": {"three": "{{ asset('vendor/three/three.module.min.js') }}", "three/addons/": "{{ asset('vendor/three/addons') }}/"}}</script>
 </head>
-<body>
+<body data-theme="{{ $shop->catalog_type }}">
 <canvas id="room" aria-label="{{ __('غرفة المحل ثلاثية الأبعاد') }}"></canvas>
 
 <header class="room-top">
@@ -20,7 +20,7 @@
     <b class="room-name">{{ $shop->name }}</b>
 </header>
 <p class="room-hint" id="roomHint">{{ __('اسحب لتتلفّت · اكبس عالأرض لتمشي · اكبس على منتج لتشوفه') }}</p>
-<div class="room-welcome" id="roomWelcome" aria-hidden="true"><small>{{ __('أهلاً فيك في') }}</small><b>{{ $shop->name }}</b><span>{{ __('تفضّل… فوت وتطلّع حواليك') }}</span></div>
+<div class="room-welcome" id="roomWelcome" aria-hidden="true"><small>{{ __('أهلاً فيك في') }}</small><b>{{ $shop->name }}</b><span>{{ $welcome }}</span></div>
 <div class="room-loading" id="roomLoading" role="status">{{ __('عم نجهّز المحل…') }}</div>
 
 <nav class="room-sections" id="roomSections" aria-label="{{ __('أقسام المحل') }}"></nav>

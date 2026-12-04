@@ -46,6 +46,17 @@ class ShopRoomController extends Controller
         return view('front.shop_room', [
             'shop' => $shop,
             'room' => ['shop' => Presenter::shop($shop) + ['url' => $shop->publicUrl()], 'sections' => $sections->values()],
+            'welcome' => match ($shop->catalog_type) {
+                'restaurant' => __('تفضّل… الطاولة جاهزة والمنيو عالحيط'),
+                'sweets' => __('تفضّل… شمّ ريحة الحلو'),
+                'krembo' => __('تفضّل… عالم الكريمبو'),
+                'clothing' => __('تفضّل… شوف التشكيلة الجديدة'),
+                'cosmetics' => __('تفضّلي… جرّبي وتدلّلي'),
+                'electronics' => __('تفضّل… أحدث الأجهزة قدامك'),
+                'furniture_appliances' => __('تفضّل… تخيّل بيتك هيك'),
+                'dental' => __('تفضّل… ابتسامتك بتهمّنا'),
+                default => __('تفضّل… فوت وتطلّع حواليك'),
+            },
             'text' => ['added' => __('انضاف لسلة فُلّة ✓'), 'options' => __('إله مقاسات أو خيارات: اختار من صفحته.'),
                 'noBasket' => __('سجّل دخول عشان تضيف للسلة.'), 'placeholder' => __('منتج')],
         ]);

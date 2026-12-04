@@ -51,6 +51,14 @@ class ShopRoomTest extends TestCase
         $this->get(route('shop.room', $shop))->assertNotFound();
     }
 
+    public function test_each_kind_of_shop_gets_its_own_room(): void
+    {
+        [$shop] = $this->shopWithProducts();
+        $this->get(route('shop.room', $shop))->assertSee('data-theme="clothing"', false)->assertSee('تفضّل… شوف التشكيلة الجديدة');
+        $shop->update(['catalog_type' => 'restaurant']);
+        $this->get(route('shop.room', $shop))->assertSee('data-theme="restaurant"', false)->assertSee('تفضّل… الطاولة جاهزة والمنيو عالحيط');
+    }
+
     public function test_fulla_can_open_the_room_on_the_website(): void
     {
         [$shop] = $this->shopWithProducts();
