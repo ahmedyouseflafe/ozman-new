@@ -246,6 +246,7 @@ Route::get('/dental/{shop:slug}', [\App\Http\Controllers\DentalClinicController:
 Route::get('/front/shops/{shop}', [FrontController::class, 'index'])->name('front.shop');
 Route::get('/stores/{shop:slug}', [FrontController::class, 'index'])->name('front.shop.slug');
 Route::get('/shops/{shop:slug}/reviews', [\App\Http\Controllers\ShopReviewPageController::class, 'show'])->name('shop.reviews');
+Route::get('/shops/{shop:slug}/room', [\App\Http\Controllers\ShopRoomController::class, 'show'])->name('shop.room');
 Route::post('/shops/{shop:slug}/coupon-check', [\App\Http\Controllers\WebCouponController::class, 'check'])->middleware('throttle:20,1')->name('shop.coupon-check');
 Route::post('/stores/{shop:slug}/orders', [\App\Http\Controllers\CatalogCheckoutController::class, 'store'])
     ->middleware('throttle:20,1')->name('catalog.orders.store');

@@ -87,7 +87,7 @@ class CustomerAssistantTools
     public const PAGES = ['product', 'shop', 'basket', 'orders', 'points'];
 
     /** More pages of the website (the app has its own screens for these). */
-    public const WEB_PAGES = ['favourites', 'account', 'settings', 'invite', 'signup', 'home', 'shop_reviews', 'free_market', 'market_item',
+    public const WEB_PAGES = ['shop_room', 'favourites', 'account', 'settings', 'invite', 'signup', 'home', 'shop_reviews', 'free_market', 'market_item',
         'sell', 'promoters', 'real_estate', 'property', 'cars', 'business', 'privacy', 'delete_account'];
 
     public function definitions(?Shop $shop, bool $robot = false, bool $web = false): array
@@ -111,7 +111,7 @@ class CustomerAssistantTools
                     'customer_said_yes' => ['type' => 'boolean', 'description' => 'true only if their latest message confirms sending exactly these'],
                 ]]],
             ['name' => 'open_page', 'description' => 'Open a page on the customer\'s screen right away: a product (its photos, price, options), a shop, their basket, their orders or their points'
-                .($web ? ' (on the website the basket is your own basket panel; orders and points open their account page). Website pages too: favourites (liked products and followed shops), account, settings (name, phone, photo, password, notifications), invite (their invite link), signup, home, shop_reviews (id = shop id), free_market, market_item (id = listing id), sell (put an item on the free market), promoters, real_estate, property (id = property id), cars, business (open your own shop on Ozman), privacy, delete_account' : '')
+                .($web ? ' (on the website the basket is your own basket panel; orders and points open their account page). Website pages too: shop_room (id = shop id: walk into the shop as a 3D room, when they want to look around the shop or "go inside"), favourites (liked products and followed shops), account, settings (name, phone, photo, password, notifications), invite (their invite link), signup, home, shop_reviews (id = shop id), free_market, market_item (id = listing id), sell (put an item on the free market), promoters, real_estate, property (id = property id), cars, business (open your own shop on Ozman), privacy, delete_account' : '')
                 .'. Use it when they say show me / open it / let me see it, or when seeing it is the natural next step. product and shop need the id from search results.',
                 'input_schema' => ['type' => 'object', 'required' => ['page'], 'properties' => [
                     'page' => ['type' => 'string', 'enum' => $web ? [...self::PAGES, ...self::WEB_PAGES] : self::PAGES],
@@ -274,7 +274,7 @@ class CustomerAssistantTools
         if ($page === 'product' && ! $this->products()->whereKey($id)->exists()) {
             throw new \InvalidArgumentException('No product with this id on sale.');
         }
-        if (in_array($page, ['shop', 'shop_reviews'], true) && ! Shop::where('is_active', true)->whereKey($id)->exists()) {
+        if (in_array($page, ['shop', 'shop_reviews', 'shop_room'], true) && ! Shop::where('is_active', true)->whereKey($id)->exists()) {
             throw new \InvalidArgumentException('No shop with this id.');
         }
         if ($page === 'market_item' && ! \App\Models\MarketListing::visible()->whereKey($id)->exists()) {
@@ -283,7 +283,7 @@ class CustomerAssistantTools
         if ($page === 'property' && ! \App\Models\RealEstateProperty::published()->whereKey($id)->exists()) {
             throw new \InvalidArgumentException('No property with this id.');
         }
-        $cards['open'] = ['page' => $page, 'id' => in_array($page, ['product', 'shop', 'shop_reviews', 'market_item', 'property'], true) ? $id : null];
+        $cards['open'] = ['page' => $page, 'id' => in_array($page, ['product', 'shop', 'shop_reviews', 'shop_room', 'market_item', 'property'], true) ? $id : null];
 
         return ['opened' => $page, 'note' => 'It opens on their screen as your reply is read. Say it in a few words ("هيو قدامك").'];
     }
@@ -913,6 +913,7 @@ class CustomerAssistantTools
                 'signup' => route('community.login', ['tab' => 'register']),
                 'home' => route('home'),
                 'shop_reviews' => ($found = Shop::where('is_active', true)->find($open['id'])) ? route('shop.reviews', $found) : null,
+                'shop_room' => ($found = Shop::where('is_active', true)->find($open['id'])) ? route('shop.room', $found) : null,
                 'free_market' => route('market.index'),
                 'market_item' => $open['id'] ? route('market.show', $open['id']) : null,
                 'sell' => route('market.create'),

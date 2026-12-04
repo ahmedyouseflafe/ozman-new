@@ -132,7 +132,7 @@
         box.innerHTML = `<button type="button" class="oz-sa-sheet-x" aria-label="${esc(T.close)}">×</button>
             ${p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}
             <div class="oz-sa-sheet-info"><small>${esc(p.shop?.name)}</small><b>${esc(p.name)}</b>
-            <span><span class="price">${money(p.final_price)}</span>${p.discount_price ? ` <s>${money(p.price)}</s>` : ''}</span>
+            <span><bdi class="price">${money(p.final_price)}</bdi>${p.discount_price ? ` <s><bdi>${money(p.price)}</bdi></s>` : ''}</span>
             <div class="oz-sa-sheet-act">${p.has_options ? '' : `<button type="button" class="oz-sa-sheet-add">${esc(T.addIt)}</button>`}<a href="${esc(p.url)}">${esc(T.openIt)}</a></div></div>`;
         box.querySelector('.oz-sa-sheet-x').addEventListener('click', () => box.remove());
         box.querySelector('.oz-sa-sheet-add')?.addEventListener('click', (e) => {
@@ -298,7 +298,9 @@
                 typing.remove();
                 // A product she's opening shows straight away; its page follows when she has finished talking.
                 const here = m.open?.url && location.href.split('#')[0] === m.open.url;
-                if (m.open?.page === 'product' && m.open.product && !here) sheet(m.open.product);
+                // A page can take her "open" itself (the walk-in shop room walks you to the product instead).
+                const handled = !!m.open && !window.dispatchEvent(new CustomEvent('ozfulla:open', {detail: m.open, cancelable: true}));
+                if (m.open?.page === 'product' && m.open.product && !here && !handled) sheet(m.open.product);
                 // Her voice made on the server comes with the answer; the text shows as she starts talking.
                 let shown = false;
                 const show = () => { if (!shown) { shown = true; bubble(m); flyText(m.content); } };
@@ -309,7 +311,7 @@
                 if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
                 if (m.send?.length) await sendKeys(m.send);
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
-                else if (m.open?.url && location.href.split('#')[0] !== m.open.url) next = m.open.url;
+                else if (m.open?.url && !handled && location.href.split('#')[0] !== m.open.url) next = m.open.url;
                 if (!next && m.guide?.length) await runGuide(m.guide);
             } else {
                 // When she reads it, the text appears as she starts talking (not seconds before her voice).
@@ -450,7 +452,7 @@
         else openPanel();
     });
     // Other chat buttons on the page (the home page's bottom bar) open Fulla too.
-    window.OzmanFulla = {open: openPanel};
+    window.OzmanFulla = {open: openPanel, add: (lines) => { const n = addLines(lines); if (n) drawBasket(); return n; }};
     document.querySelectorAll('[data-open-fulla]').forEach((button) => button.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (panel.hidden) openPanel(); else panel.hidden = true; }));
     document.getElementById('ozFlyChat').addEventListener('click', () => { if (panel.hidden) openPanel(); else panel.hidden = true; });
     // "Order again" from the account page: the old order lands in Fulla's basket on its shop's page, ready to send.

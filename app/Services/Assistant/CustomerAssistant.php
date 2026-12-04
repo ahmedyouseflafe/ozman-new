@@ -136,6 +136,9 @@ TXT : '';
                 'it goes into their basket at once' => 'it goes into your basket on the website at once (they see it in your panel)',
                 "The app's basket" => 'Your basket on the website',
             ]);
+            $voice .= "- A shop can also be walked into like a real shop (a 3D room with its sections and products on the walls): when they\n"
+                ."  want to look around a shop or \"go inside\", open_page shop_room. When they are already in a shop's room, opening one of\n"
+                ."  its products walks them up to it there.\n";
         }
         if ($robot) {
             $voice .= '- Their basket now: '.($inBasket !== '' ? $inBasket : 'empty').".\n";

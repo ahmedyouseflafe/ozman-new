@@ -1,0 +1,54 @@
+/* The walk-in shop room (3D). Dark glass overlays in Ozman's cyan over a bright gallery. */
+:root { --room-ink: #f2f7fa; --room-muted: #93aab7; --room-cyan: #08def4; --room-glass: rgba(8, 12, 20, 0.82); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e9edf1; font-family: Cairo, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+#room { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; touch-action: none; cursor: grab; }
+#room.walking { cursor: progress; }
+#room:active { cursor: grabbing; }
+
+.room-top { position: fixed; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); inset-inline: 12px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.room-back, .room-name { pointer-events: auto; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.35); border-radius: 999px; padding: 8px 14px; font-weight: 800; font-size: 14px; text-decoration: none; backdrop-filter: blur(8px); }
+.room-name { margin-inline-start: auto; max-width: 55vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--room-cyan); }
+.room-hint { position: fixed; z-index: 4; top: calc(60px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 999px; background: rgba(8, 12, 20, 0.6); color: #dce6ec; font-size: 12.5px; white-space: nowrap; transition: opacity 0.6s; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+.room-hint.gone { opacity: 0; }
+
+.room-welcome { position: fixed; z-index: 3; inset: 0; display: grid; place-content: center; text-align: center; gap: 4px; pointer-events: none; color: #0b1620; transition: opacity 1s, transform 1.2s; }
+.room-welcome small { font-size: 18px; font-weight: 700; opacity: 0.75; }
+.room-welcome b { font-size: clamp(30px, 7vw, 58px); font-weight: 900; color: #0a7fa0; text-shadow: 0 2px 18px rgba(255, 255, 255, 0.9); }
+.room-welcome span { font-size: 17px; font-weight: 700; }
+.room-welcome.gone { opacity: 0; transform: scale(1.08); }
+.room-loading { position: fixed; z-index: 6; left: 50%; bottom: 45%; transform: translateX(-50%); padding: 10px 16px; border-radius: 12px; background: var(--room-glass); color: var(--room-ink); font-weight: 700; }
+.room-loading[hidden] { display: none; }
+
+.room-sections { position: fixed; z-index: 5; inset-inline: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); display: flex; gap: 8px; padding: 4px 12px; overflow-x: auto; scrollbar-width: none; justify-content: safe center; }
+.room-sections::-webkit-scrollbar { display: none; }
+.room-sections button { flex: 0 0 auto; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(8, 222, 244, 0.35); background: var(--room-glass); color: var(--room-ink); font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; backdrop-filter: blur(8px); }
+.room-sections button[aria-current="true"] { background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; border-color: transparent; }
+.room-sections button:focus-visible, .room-card button:focus-visible, .room-card a:focus-visible, .room-back:focus-visible { outline: 2px solid var(--room-cyan); outline-offset: 2px; }
+
+.room-card { position: fixed; z-index: 6; inset-inline-end: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); width: min(360px, calc(100vw - 28px)); display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px; border-radius: 18px; background: var(--room-glass); color: var(--room-ink); border: 1px solid rgba(8, 222, 244, 0.45); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); backdrop-filter: blur(10px); animation: room-card-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.room-card[hidden] { display: none; }
+@keyframes room-card-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+.room-card img { width: 104px; height: 104px; border-radius: 14px; object-fit: cover; background: #1b2530; }
+.room-card-info { display: grid; gap: 3px; min-width: 0; align-content: start; }
+.room-card-info small { color: var(--room-muted); font-size: 12px; }
+.room-card-info b { font-size: 16px; line-height: 1.35; }
+.room-card-price { color: var(--room-cyan); font-weight: 900; font-size: 17px; }
+.room-card-price s { color: var(--room-muted); font-weight: 600; font-size: 13px; margin-inline-start: 6px; }
+.room-card-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.room-card-act button, .room-card-act a { min-height: 38px; padding: 0 12px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; cursor: pointer; text-decoration: none; }
+#roomCardAdd { border: 0; background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; }
+#roomCardAdd:disabled { opacity: 0.7; cursor: default; }
+.room-card-act a { border: 1px solid rgba(8, 222, 244, 0.5); color: var(--room-cyan); }
+.room-card-act a[hidden] { display: none; }
+.room-card-x { position: absolute; top: 4px; inset-inline-start: 6px; width: 30px; height: 30px; border: 0; background: none; color: var(--room-muted); font-size: 22px; cursor: pointer; }
+.room-card-msg { margin: 2px 0 0; font-size: 12.5px; color: #c8f6fc; }
+.room-card-msg:empty { display: none; }
+.room-empty { position: fixed; z-index: 7; inset: 0; display: grid; place-content: center; gap: 10px; text-align: center; background: #e9edf1; color: #0b1620; font-size: 18px; font-weight: 700; }
+.room-empty[hidden] { display: none; }
+
+@media (max-width: 640px) {
+    .room-card { inset-inline: 10px; width: auto; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); grid-template-columns: 88px minmax(0, 1fr); }
+    .room-card img { width: 88px; height: 88px; }
+    .room-hint { font-size: 11.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .room-card { animation: none; } .room-welcome { transition: none; } }

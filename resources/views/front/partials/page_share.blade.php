@@ -24,6 +24,10 @@
         <span class="oz-shop-follow-bell" aria-hidden="true">🔔</span><span class="oz-shop-follow-label">{{ $followLabels['follow'] }}</span>
     </button>
     <p class="oz-shop-follow-toast" id="ozShopFollowToast" role="status" aria-live="polite" hidden></p>
+    {{-- Walk into the shop (3D room). --}}
+    <a class="oz-shop-room {{ $shopRating['count'] > 0 ? 'with-rating' : '' }}" href="{{ route('shop.room', $shop) }}" title="{{ __('ادخل المحل وتجوّل فيه') }}" aria-label="{{ __('ادخل المحل وتجوّل فيه') }}">
+        <span aria-hidden="true">🚪</span><span>{{ __('ادخل') }}</span>
+    </a>
     @once
         @viewStyle('front.partials.page_share')
         <script>

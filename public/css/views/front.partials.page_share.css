@@ -86,3 +86,28 @@
     box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
 }
 .oz-shop-follow-toast[hidden] { display: none; }
+/* 🚪 walk into the shop (3D room): above the rating, or in its place. */
+.oz-shop-room {
+    position: fixed;
+    z-index: 9990;
+    inset-inline-start: 10px;
+    bottom: calc(250px + env(safe-area-inset-bottom, 0px));
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    background: linear-gradient(135deg, #08def4, #1fa8ee);
+    color: #02161a;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1;
+    text-decoration: none;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 0 3px rgba(8, 222, 244, 0.25);
+}
+.oz-shop-room span:first-child { font-size: 18px; }
+.oz-shop-room.with-rating { bottom: calc(316px + env(safe-area-inset-bottom, 0px)); }
+.oz-shop-room:focus-visible { outline: 2px solid #08def4; outline-offset: 3px; }
