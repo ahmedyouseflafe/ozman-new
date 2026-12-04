@@ -653,3 +653,70 @@
 .oz-sa-sheet-act a{border:1px solid rgba(8,222,244,.5);color:#08def4;text-decoration:none}
 .oz-sa-sheet-x{position:absolute;inset-inline-end:6px;top:4px;width:30px;height:30px;border:0;background:none;color:#93aab7;font-size:22px;cursor:pointer;line-height:1}
 @media (prefers-reduced-motion:reduce){.oz-sa-sheet{transition:none}}
+
+/* ── Fulla's panel, redone: one big "tap and talk" button, labelled buttons, and on phones a sheet from the bottom that
+   steps aside (a small bar) when she shows something on the page. ─────────────────────────────────────────────── */
+.oz-sa-grip { display: none; }
+.oz-sa-icon { width: auto; min-width: 44px; height: 44px; padding: 2px 6px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 17px; position: relative; }
+.oz-sa-icon i { font-style: normal; font-size: 10px; font-weight: 700; color: #93aab7; line-height: 1; }
+.oz-sa-icon .ic { line-height: 1; }
+.oz-sa-icon:focus-visible, .oz-sa-talkbig:focus-visible, .oz-sa-grip:focus-visible { outline: 2px solid #08def4; outline-offset: 2px; }
+.oz-sa-last { display: none; }
+.oz-sa-talkbig { flex-shrink: 0; margin: 10px 10px 0; min-height: 64px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 0; border-radius: 18px;
+    background: linear-gradient(90deg, #1fa8ee, #08def4); color: #02161a; font: inherit; text-align: start; cursor: pointer; box-shadow: 0 8px 22px rgba(8, 222, 244, 0.25); }
+.oz-sa-talkbig[hidden] { display: none; }
+.oz-sa-talk-ic { position: relative; flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%; background: #02161a; color: #fff; display: grid; place-items: center; font-size: 22px; }
+.oz-sa-talk-t { display: grid; gap: 1px; min-width: 0; }
+.oz-sa-talk-t b { font-size: 16px; font-weight: 900; line-height: 1.3; }
+.oz-sa-talk-t small { font-size: 12px; opacity: 0.8; line-height: 1.3; }
+.oz-sa-talkbig .t-on { display: none; }
+.oz-sa-talkbig.on { background: linear-gradient(90deg, #ff5d7a, #ff8fa3); color: #fff; }
+.oz-sa-talkbig.on .t-on { display: block; }
+.oz-sa-talkbig.on .t-idle { display: none; }
+.oz-sa-waves { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: 3px; }
+.oz-sa-waves i { width: 4px; height: 10px; border-radius: 2px; background: #fff; animation: ozSaWave 0.9s ease-in-out infinite; }
+.oz-sa-waves i:nth-child(2) { animation-delay: 0.15s; } .oz-sa-waves i:nth-child(3) { animation-delay: 0.3s; } .oz-sa-waves i:nth-child(4) { animation-delay: 0.45s; }
+.oz-sa-talkbig.on .oz-sa-talk-ic { font-size: 0; background: rgba(0, 0, 0, 0.25); }
+.oz-sa-talkbig.on .oz-sa-waves { display: flex; }
+@keyframes ozSaWave { 50% { height: 26px; } }
+.oz-sa-talkbig.hinting { animation: ozSaHintPulse 1.2s ease-in-out infinite; }
+@keyframes ozSaHintPulse { 50% { box-shadow: 0 0 0 8px rgba(8, 222, 244, 0.28), 0 8px 22px rgba(8, 222, 244, 0.25); } }
+.oz-sa-hint { margin: 6px 12px 0; padding: 6px 10px; border-radius: 10px; background: rgba(8, 222, 244, 0.12); color: #c8f6fc; font-size: 13px; font-weight: 700; text-align: center; }
+.oz-sa-hint[hidden] { display: none; }
+
+/* The flying Fulla: a clear label saying a tap starts the talk, and rings while she listens. */
+.oz-fly-tap { display: block; width: max-content; margin: 2px auto 0; padding: 3px 9px; border-radius: 999px; background: rgba(10, 20, 27, 0.9); color: #e8fbff; border: 1px solid rgba(8, 222, 244, 0.5);
+    font-size: 11.5px; font-weight: 800; pointer-events: none; animation: ozFlyTap 2.4s ease-in-out infinite; }
+.oz-fly.talking .oz-fly-tap, .oz-fly[data-resume="1"] .oz-fly-tap { display: none; }
+@keyframes ozFlyTap { 50% { transform: translateY(-2px); box-shadow: 0 0 0 4px rgba(8, 222, 244, 0.18); } }
+.oz-fly-face { position: relative; }
+.oz-fly.talking .oz-fly-face:has(.oz-av[data-state="listening"])::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid rgba(255, 93, 122, 0.8); animation: ozFlyListen 1.1s ease-out infinite; pointer-events: none; }
+@keyframes ozFlyListen { from { transform: scale(0.85); opacity: 1; } to { transform: scale(1.35); opacity: 0; } }
+.oz-fly.talking .oz-fly-face:has(.oz-av[data-state="thinking"])::after { content: "💭"; position: absolute; top: -10px; inset-inline-end: -6px; font-size: 20px; animation: ozFlyTap 1s ease-in-out infinite; }
+
+/* Phones: the sheet. */
+@media (max-width: 640px) {
+    .oz-sa { inset-inline: 0; bottom: 0; width: 100%; border-radius: 22px 22px 0 0; border-bottom: 0; transition: height 0.28s cubic-bezier(0.2, 0.8, 0.3, 1); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .oz-sa[data-size="half"] { height: 58dvh; }
+    .oz-sa[data-size="full"] { height: calc(100dvh - 12px); }
+    .oz-sa[data-size="mini"] { height: auto; box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.45); }
+    .oz-sa-grip { display: block; flex-shrink: 0; width: 100%; height: 22px; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; }
+    .oz-sa-grip span { display: block; width: 44px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: #3b5a68; }
+    .oz-sa-head { padding: 4px 10px 10px; gap: 4px; }
+    .oz-sa-head .oz-av { width: 36px !important; height: 36px !important; }
+    .oz-sa-icon { min-width: 42px; padding: 2px 4px; }
+    .oz-sa-talkbig { min-height: 58px; }
+    .oz-sa-talk-t small { display: none; }
+    .oz-sa[data-size="half"] .oz-av-stage { display: none; }
+}
+/* The small bar (any screen): her last words and the talk button; a tap on it opens her again. */
+.oz-sa[data-size="mini"] { height: auto; }
+.oz-sa[data-size="mini"] .oz-av-stage, .oz-sa[data-size="mini"] .oz-sa-basket, .oz-sa[data-size="mini"] .oz-sa-log,
+.oz-sa[data-size="mini"] .oz-sa-form, .oz-sa[data-size="mini"] .oz-sa-hint, .oz-sa[data-size="mini"] #ozSaUsage,
+.oz-sa[data-size="mini"] #ozSaReset, .oz-sa[data-size="mini"] #ozSaVoice, .oz-sa[data-size="mini"] #ozSaMin { display: none; }
+.oz-sa[data-size="mini"] .oz-sa-head { cursor: pointer; border-bottom: 0; }
+.oz-sa[data-size="mini"] .oz-sa-last { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c8d8e0; font-size: 12.5px; }
+.oz-sa[data-size="mini"] .oz-sa-talkbig { margin: 0 10px 10px; min-height: 48px; }
+.oz-sa[data-size="mini"] .oz-sa-talk-ic { width: 36px; height: 36px; font-size: 18px; }
+.oz-sa[data-size="mini"] .oz-sa-talk-t small { display: none; }
+@media (prefers-reduced-motion: reduce) { .oz-sa, .oz-fly-tap, .oz-sa-talkbig.hinting, .oz-sa-waves i { transition: none; animation: none; } }

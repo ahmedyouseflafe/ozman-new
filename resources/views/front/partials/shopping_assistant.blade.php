@@ -14,21 +14,29 @@
     <span class="oz-sa-fab-label">{{ $saShop ? __('اسأل :name', ['name' => $saName]) : $saName }}</span>
 </button>
 <section class="oz-sa" id="ozSaPanel" role="dialog" aria-modal="false" aria-label="{{ __('مساعد التسوّق') }}" dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" hidden>
+    {{-- Phones: a sheet from the bottom; drag (or tap) the grip to make it bigger or smaller. --}}
+    <button type="button" class="oz-sa-grip" id="ozSaGrip" aria-label="{{ __('كبّر أو صغّر') }}"><span></span></button>
     <div class="oz-sa-head">
         @include('front.partials.assistant_avatar', ['size' => 42])
-        <div><b>{{ $saName }} · {{ $saShop ? __('اسأل عن :shop', ['shop' => $saShop->name]) : __('مساعدة التسوّق') }}</b><small id="ozSaUsage"></small></div>
-        <button type="button" class="oz-sa-icon oz-sa-bk-btn" id="ozSaBasketBtn" title="{{ __('سلة :name', ['name' => $saName]) }}" aria-label="{{ __('سلة :name', ['name' => $saName]) }}" aria-expanded="false" aria-controls="ozSaBasket">🛒<span id="ozSaBasketCount" hidden></span></button>
-        <button type="button" class="oz-sa-icon" id="ozSaVoice" title="{{ __('اقرأ الردود بصوت') }}" aria-label="{{ __('اقرأ الردود بصوت') }}" aria-pressed="false">🔈</button>
-        <button type="button" class="oz-sa-icon" id="ozSaReset" title="{{ __('محادثة جديدة') }}" aria-label="{{ __('محادثة جديدة') }}">＋</button>
-        <button type="button" class="oz-sa-icon" id="ozSaClose" title="{{ __('إغلاق') }}" aria-label="{{ __('إغلاق') }}">×</button>
+        <div><b>{{ $saName }} · {{ $saShop ? __('اسأل عن :shop', ['shop' => $saShop->name]) : __('مساعدة التسوّق') }}</b><small id="ozSaUsage"></small><small class="oz-sa-last" id="ozSaLast"></small></div>
+        <button type="button" class="oz-sa-icon oz-sa-bk-btn" id="ozSaBasketBtn" title="{{ __('سلة :name', ['name' => $saName]) }}" aria-label="{{ __('سلة :name', ['name' => $saName]) }}" aria-expanded="false" aria-controls="ozSaBasket">🛒<span id="ozSaBasketCount" hidden></span><i>{{ __('السلة') }}</i></button>
+        <button type="button" class="oz-sa-icon" id="ozSaVoice" title="{{ __('اقرأ الردود بصوت') }}" aria-label="{{ __('اقرأ الردود بصوت') }}" aria-pressed="false"><span class="ic">🔈</span><i>{{ __('صوت') }}</i></button>
+        <button type="button" class="oz-sa-icon" id="ozSaReset" title="{{ __('محادثة جديدة') }}" aria-label="{{ __('محادثة جديدة') }}">＋<i>{{ __('جديد') }}</i></button>
+        <button type="button" class="oz-sa-icon oz-sa-min" id="ozSaMin" title="{{ __('صغّر') }}" aria-label="{{ __('صغّر') }}">⌄<i>{{ __('صغّر') }}</i></button>
+        <button type="button" class="oz-sa-icon" id="ozSaClose" title="{{ __('إغلاق') }}" aria-label="{{ __('إغلاق') }}">×<i>{{ __('سكّر') }}</i></button>
     </div>
     @include('front.partials.assistant_stage')
     <div class="oz-sa-basket" id="ozSaBasket" hidden></div>
     <div class="oz-sa-log" id="ozSaLog" aria-live="polite"></div>
     <template id="ozSaFaceBig">@include('front.partials.assistant_avatar', ['size' => 96, 'class' => 'oz-sa-face-big'])</template>
+    {{-- The main way to use her: one big button to talk; the text box is for typing instead. --}}
+    <button type="button" id="ozSaTalk" class="oz-sa-talkbig" aria-pressed="false" aria-label="{{ __('اكبس واحكي مع :name', ['name' => $saName]) }}" hidden>
+        <span class="oz-sa-talk-ic" aria-hidden="true">🎙<span class="oz-sa-waves"><i></i><i></i><i></i><i></i></span></span>
+        <span class="oz-sa-talk-t"><b class="t-idle">{{ __('اكبس واحكي مع :name', ['name' => $saName]) }}</b><b class="t-on">{{ __('عم بسمعك… احكي') }}</b><small>{{ __('بتسمعك وبتطلبلك وبتفرجيك وين تكبس') }}</small></span>
+    </button>
+    <p class="oz-sa-hint" id="ozSaHint" hidden>👇 {{ __('اكبس هون واحكي مع :name، أو اكتبلها تحت', ['name' => $saName]) }}</p>
     <form class="oz-sa-form" id="ozSaForm">
         <input type="text" id="ozSaInput" maxlength="1000" autocomplete="off" placeholder="{{ __('شو بتدوّر عليه؟') }}" aria-label="{{ __('رسالتك') }}">
-        <button type="button" id="ozSaTalk" class="oz-sa-mic oz-sa-talk" aria-pressed="false" aria-label="{{ __('احكي مع :name وهي بتطلبلك', ['name' => $saName]) }}" title="{{ __('احكي مع :name وهي بتطلبلك', ['name' => $saName]) }}" hidden>🤖</button>
         <button type="button" id="ozSaMic" class="oz-sa-mic" aria-label="{{ __('احكي بدل ما تكتب') }}" title="{{ __('احكي بدل ما تكتب') }}" hidden>🎤</button>
         <button type="submit" id="ozSaSend" aria-label="{{ __('إرسال') }}">➤</button>
     </form>
@@ -37,6 +45,7 @@
 <div class="oz-fly" id="ozFly" data-dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" hidden>
     <button type="button" class="oz-fly-face" id="ozFlyFace" aria-label="{{ __('احكي مع :name', ['name' => $saName]) }}">@include('front.partials.assistant_avatar', ['size' => 72, 'free' => true])<span class="oz-fly-count" id="ozFlyCount" hidden></span></button>
     <div class="oz-fly-bubble" id="ozFlyBubble" dir="{{ $saLocale === 'en' ? 'ltr' : 'rtl' }}" role="status" aria-live="polite"></div>
+    <span class="oz-fly-tap" aria-hidden="true">🎙 {{ __('اكبسني واحكي') }}</span>
     <span class="oz-fly-tools">
         <button type="button" class="oz-fly-chat" id="ozFlyChat" aria-label="{{ __('اكتب لـ :name', ['name' => $saName]) }}" title="{{ __('اكتب لـ :name', ['name' => $saName]) }}">💬</button>
         <button type="button" class="oz-fly-stop" id="ozFlyStop" aria-label="{{ __('وقّف الحكي') }}" title="{{ __('وقّف الحكي') }}" hidden>×</button>
@@ -48,6 +57,7 @@
 <script>
 (() => {
     const fab = document.getElementById('ozSaFab'), panel = document.getElementById('ozSaPanel'), log = document.getElementById('ozSaLog');
+    const lastLine = document.getElementById('ozSaLast');
     const form = document.getElementById('ozSaForm'), input = document.getElementById('ozSaInput'), send = document.getElementById('ozSaSend');
     const shopId = @json($saShop?->id);
     const urls = { action: (id, verb) => @json(url('/assistant/actions')) + `/${id}/${verb}`, state: @json(route('customer-assistant.state')), send: @json(route('customer-assistant.send')), reset: @json(route('customer-assistant.reset')),
@@ -207,6 +217,7 @@
         div.className = `oz-sa-msg ${m.role}`;
         div.innerHTML = m.role === 'assistant' ? render(m.content) : `<p>${esc(m.content)}</p>`;
         log.append(div);
+        if (m.role === 'assistant') lastLine.textContent = String(m.content || '').replace(/[*#_`]/g, '').replace(/\s+/g, ' ').slice(0, 140);
         const basket = (m.basket?.lines || []).map((l) => ({ ...l.product, url: l.url, shop: l.shop })).filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i && !(m.products || []).some((p) => p.id === b.id));
         const cards = [...[...(m.products || []), ...basket].map((p) => `<a class="oz-sa-card" href="${esc(p.url)}">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<b>${esc(p.name)}</b><small>${esc(p.shop?.name)}</small><span><span class="price">${money(p.final_price)}</span>${p.discount_price ? `<s>${money(p.price)}</s>` : ''}</span></a>`),
             ...(m.shops || []).map((s) => `<a class="oz-sa-card" href="${esc(s.web_url)}">${s.logo ? `<img src="${esc(s.logo)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<b>${esc(s.name)}</b><small>${esc(s.city || '')}</small></a>`)];
@@ -317,6 +328,10 @@
                 // When she reads it, the text appears as she starts talking (not seconds before her voice).
                 if ((speakReplies || spoken) && window.OzmanVoice) await window.OzmanVoice.speakThen(m.content, voiceLang);
                 bubble(m);
+                // Something to see on the page (a product she opens, a page): the panel steps aside.
+                const handledHere = !!m.open && !window.dispatchEvent(new CustomEvent('ozfulla:open', {detail: m.open, cancelable: true}));
+                if (m.open?.page === 'product' && m.open.product && !handledHere) { sheet(m.open.product); if (phone()) minimize(); }
+                else if (handledHere) minimize();
             }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
@@ -333,7 +348,7 @@
     const mic = document.getElementById('ozSaMic'), voiceBtn = document.getElementById('ozSaVoice');
     let speakReplies = false, spoken = false, stopListening = null;
     try { speakReplies = localStorage.getItem('ozSaSpeak') === '1'; } catch (e) {}
-    const drawVoice = () => { voiceBtn.setAttribute('aria-pressed', String(speakReplies)); voiceBtn.textContent = speakReplies ? '🔊' : '🔈'; };
+    const drawVoice = () => { voiceBtn.setAttribute('aria-pressed', String(speakReplies)); voiceBtn.querySelector('.ic').textContent = speakReplies ? '🔊' : '🔈'; };
     drawVoice();
     voiceBtn.addEventListener('click', () => {
         speakReplies = !speakReplies; drawVoice();
@@ -443,7 +458,46 @@
     }
     // Like the robot in the app: she is there from the start; a tap on her and you talk (signed in, with a mic),
     // otherwise her chat opens. While talking, a tap shows the conversation; × stops it.
-    const openPanel = () => { panel.hidden = false; if (!state) load(); else if (!talking) input.focus(); };
+    // ── The panel's size. Phones: a sheet from the bottom (half, full, or a small bar), so the page stays in sight; it
+    // shrinks to the bar by itself when she shows something on the page or the customer taps the page.
+    const phone = () => window.matchMedia('(max-width: 640px)').matches;
+    const setSize = (size) => { panel.dataset.size = size; panel.setAttribute('aria-expanded', String(size !== 'mini')); };
+    const minimize = () => { if (!panel.hidden) setSize('mini'); };
+    setSize('half');
+    const grip = document.getElementById('ozSaGrip');
+    let dragFrom = null;
+    grip.addEventListener('pointerdown', (e) => { dragFrom = e.clientY; grip.setPointerCapture(e.pointerId); });
+    grip.addEventListener('pointerup', (e) => {
+        const dy = dragFrom == null ? 0 : e.clientY - dragFrom;
+        dragFrom = null;
+        const order = ['mini', 'half', 'full'];
+        const at = order.indexOf(panel.dataset.size || 'half');
+        if (Math.abs(dy) < 8) setSize(panel.dataset.size === 'mini' ? 'half' : 'mini');      // a tap
+        else setSize(order[Math.max(0, Math.min(2, at + (dy < 0 ? 1 : -1) * (Math.abs(dy) > 220 ? 2 : 1)))]);
+    });
+    document.getElementById('ozSaMin').addEventListener('click', () => setSize('mini'));
+    // The small bar opens again with a tap on it (not on its buttons).
+    panel.querySelector('.oz-sa-head').addEventListener('click', (e) => { if (panel.dataset.size === 'mini' && !e.target.closest('button')) setSize('half'); });
+    document.addEventListener('pointerdown', (e) => {
+        if (!phone() || panel.hidden || panel.dataset.size === 'mini') return;
+        if (e.target.closest('#ozSaPanel, #ozFly, .oz-sa-sheet, .oz-fly-ring')) return;
+        minimize();
+    }, true);
+    // First time: show where to tap to talk.
+    const hint = document.getElementById('ozSaHint');
+    let hintTimer = null;
+    const hideHint = () => { hint.hidden = true; talkBtn?.classList.remove('hinting'); clearTimeout(hintTimer); };
+    const maybeHint = () => {
+        let seen = false;
+        try { seen = localStorage.getItem('ozSaHinted') === '1'; localStorage.setItem('ozSaHinted', '1'); } catch (e) {}
+        if (seen || talkBtn.hidden) return;
+        hint.hidden = false; talkBtn.classList.add('hinting');
+        hintTimer = setTimeout(hideHint, 9000);
+    };
+    const openPanel = () => {
+        panel.hidden = false; setSize(phone() ? 'half' : 'full');
+        if (!state) load().then(maybeHint); else { maybeHint(); if (!talking && !phone()) input.focus(); }
+    };
     flyFace.addEventListener('click', async () => {
         if (fly.dataset.resume === '1') { delete fly.dataset.resume; setTalk(true); talkLoop(); return; }
         if (talking) { panel.hidden = !panel.hidden; return; }
@@ -476,7 +530,8 @@
     const GOODBYE = /(يعطيك العافي|خلص وقتي|مع السلام|مع السلامة|باي|\bbye\b|goodbye|להתראות|ביי)/i;
     let talking = false, stopTalk = null;
     const setTalk = (on) => {
-        talking = on; talkBtn.classList.toggle('on', on); talkBtn.setAttribute('aria-pressed', String(on));
+        talking = on; talkBtn.classList.toggle('on', on); talkBtn.setAttribute('aria-pressed', String(on)); fly.classList.toggle('talking', on);
+        if (on) hideHint();
         input.placeholder = on ? T.talkOn : @json(__('شو بتدوّر عليه؟'));
         document.getElementById('ozFlyStop').hidden = !on;
         if (!on) { stopTalk?.(); stopTalk = null; window.OzmanVoice?.stopSpeaking(); flyText(''); flyHome(); }

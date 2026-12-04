@@ -462,7 +462,11 @@ class CustomerAssistantTools
             'address' => $shop->address,
             'payment' => $shop->payment_method,
             'whatsapp' => preg_replace('/\D+/', '', (string) ($shop->whatsapp ?: $shop->phone)) ?: null,
-            'loyalty_points' => $this->loyalty->participates($shop),
+            // How many points an order here earns, so "how many points if I buy…?" gets a number.
+            'loyalty_points' => $this->loyalty->participates($shop)
+                ? ['earns' => true, 'rule' => $this->loyalty->settings()['points'].' points for every full '.$this->loyalty->settings()['amount'].' ₪ of the order total',
+                    'when' => 'pending when ordered (signed in), added once the shop completes the order', 'use' => 'a discount at this shop, or gifts to promoters']
+                : ['earns' => false],
             'categories' => $shop->categories()->where('is_active', true)->withCount(['products' => fn ($q) => $q->where('is_active', true)])
                 ->orderBy('name')->limit(30)->get()->map(fn ($c) => ['name' => $c->name, 'products' => $c->products_count])->all(),
             'offers' => $this->products()->where('shop_id', $shop->id)->whereNotNull('discount_price')->where('discount_price', '>', 0)

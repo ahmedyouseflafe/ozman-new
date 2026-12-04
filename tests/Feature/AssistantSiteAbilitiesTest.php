@@ -155,4 +155,20 @@ class AssistantSiteAbilitiesTest extends TestCase
         }
         $this->assertArrayHasKey('error', $this->tool('open_page', ['page' => 'favourites'], $seller, 'app'));
     }
+
+    public function test_she_knows_how_many_points_a_shop_gives(): void
+    {
+        app(\App\Services\LoyaltyPoints::class)->saveSettings(true, 100, 10);
+        $shop = $this->shop('sweets');
+        $points = $this->tool('shop_details', ['shop_id' => $shop->id])['loyalty_points'];
+        $this->assertTrue($points['earns']);
+        $this->assertStringContainsString('10 points for every full 100 ₪', $points['rule']);
+        $shop->update(['loyalty_enabled' => false]);
+        $this->assertFalse($this->tool('shop_details', ['shop_id' => $shop->id])['loyalty_points']['earns']);
+
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => 'أهلين']], 'stop_reason' => 'end_turn', 'usage' => ['input_tokens' => 5, 'output_tokens' => 5]])]);
+        $this->actingAs($this->customer())->postJson(route('customer-assistant.send'), ['message' => 'لو اشتريت بـ250 شو بكسب نقاط؟'])->assertOk();
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->data()['system'], '10 points for every full 100 ₪; e.g. a 250 ₪ order earns
+    20 points'));
+    }
 }
