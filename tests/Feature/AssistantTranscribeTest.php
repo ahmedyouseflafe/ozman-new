@@ -71,6 +71,17 @@ class AssistantTranscribeTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_unclear_audio_that_comes_back_as_the_hint_is_nothing_said(): void
+    {
+        config(['services.openai.key' => 'sk-test']);
+        Http::fake(['api.openai.com/v1/audio/transcriptions' => Http::response(['text' => 'محادثة بالعامية الفلسطينية مع فلة، مساعدة التسوق.'])]);
+
+        $this->post('/api/v1/assistant/transcribe', ['audio' => $this->wav(), 'lang' => 'ar'], $this->auth())
+            ->assertOk()->assertExactJson(['text' => '']);
+        $this->assertFalse(Transcriber::echoesHint('بدي فلة تجيبلي شاورما', 'محادثة مع فلة'));
+        $this->assertFalse(Transcriber::echoesHint('فلة', 'محادثة مع فلة'));
+    }
+
     public function test_words_invented_from_silence_are_dropped(): void
     {
         $this->assertSame('', Transcriber::clean('ترجمة نانسي قنقر'));

@@ -40,7 +40,23 @@ class Transcriber
             throw new RuntimeException('Speech to text failed: HTTP '.$response->status().' '.mb_substr((string) $response->body(), 0, 200));
         }
 
-        return self::clean((string) $response->json('text', ''));
+        $text = self::clean((string) $response->json('text', ''));
+
+        // Unclear audio (a noise, a cough) can come back as the hint itself: that's nothing said.
+        return self::echoesHint($text, $this->hint($lang)) ? '' : $text;
+    }
+
+    /** Most of the words come from the hint, not from the person. */
+    public static function echoesHint(string $text, string $hint): bool
+    {
+        $words = fn (string $s) => array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim(preg_replace('/[\p{P}\p{S}]+/u', ' ', $s)))) ?: []));
+        $said = $words($text);
+        if (count($said) < 3) {
+            return false;
+        }
+        $hinted = array_flip($words($hint));
+
+        return count(array_filter($said, fn ($w) => isset($hinted[$w]))) / count($said) >= 0.7;
     }
 
     /** The heard words without the phrases models invent from silence. */
@@ -65,9 +81,10 @@ class Transcriber
     private function hint(string $lang): string
     {
         return match ($lang) {
-            'he' => 'שיחה עם פולה, עוזרת קניות: הזמנת אוכל, בגדים ומוצרים מחנויות.',
-            'en' => 'A chat with Fulla, a shopping assistant: ordering food, clothes and products from shops.',
-            default => 'حكي بالعامية الفلسطينية مع فلة، مساعدة التسوق: بدي شاورما بدون بصل، زيدلي جبنة، كم سعر الكنافة، ضيفها عالسلة.',
+            'he' => 'שיחה עם פולה, עוזרת הקניות באפליקציית אוזמן.',
+            'en' => 'A chat with Fulla, the shopping assistant in the Ozman app.',
+            // No example sentences: unclear audio can come back as the hint, and an example would read as an order.
+            default => 'محادثة بالعامية الفلسطينية مع فلة، مساعدة التسوق في تطبيق أوزمان.',
         };
     }
 
