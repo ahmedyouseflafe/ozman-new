@@ -86,6 +86,9 @@ class CustomerAssistantTools
     /** Learning notes made during this reply (ids), linked to her answer once it is saved. */
     public array $signals = [];
 
+    /** An app version whose robot can coach step by step (watching each step itself). */
+    public bool $appCoach = false;
+
     /** An app version that understands meal changes ("بدون بصل", extras) in the basket she prepares. */
     public bool $mealChanges = false;
 
@@ -117,7 +120,7 @@ class CustomerAssistantTools
                 ]]],
             ]]]] : [];
         // Coach: step by step with a new or unsure customer, watching what they do (the page checks each step itself).
-        $coach = $web ? [['name' => 'coach', 'description' => 'Walk the customer through something step by step and watch them do it ("أول مرة", "مش عارف كيف", "علّميني", or a new customer who seems unsure): each step points at one button and waits until they really did it (tapped it, added to the basket, picked an option, opened the basket, pressed send, or a new page opened), praises them, then the next step; if they are stuck or tap something else, you are told. Use it instead of guide_to when they want to learn or do it themselves. Put a useful tip in a step\'s say when there is one (a bigger size is cheaper per piece, a discount code, delivery minimum). The customer always presses send themselves. Spots: '
+        $coach = $web || ($robot && $this->appCoach) ? [['name' => 'coach', 'description' => 'Walk the customer through something step by step and watch them do it ("أول مرة", "مش عارف كيف", "علّميني", or a new customer who seems unsure): each step points at one button and waits until they really did it (tapped it, added to the basket, picked an option, opened the basket, pressed send, or a new page opened), praises them, then the next step; if they are stuck or tap something else, you are told. Use it instead of guide_to when they want to learn or do it themselves. Put a useful tip in a step\'s say when there is one (a bigger size is cheaper per piece, a discount code, delivery minimum). The customer always presses send themselves. Spots: '
             .collect($spots)->map(fn ($what, $spot) => "$spot = $what")->implode('; ').'.',
             'input_schema' => ['type' => 'object', 'required' => ['steps'], 'properties' => [
                 'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 8, 'items' => ['type' => 'object', 'required' => ['spot', 'say', 'wait_for'], 'properties' => [

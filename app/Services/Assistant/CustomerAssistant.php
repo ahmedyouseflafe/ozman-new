@@ -54,7 +54,7 @@ class CustomerAssistant
 
     /** With $robot, the question was spoken to Fulla the robot in the app: a short answer read aloud, and she can point at buttons. */
     /** @param  array<string, array>  $basket  with $robot: the app's basket now, key (L1…) → line */
-    public function reply(AssistantConversation $conversation, User $user, string $text, ?Shop $shop = null, bool $robot = false, array $basket = [], string $screen = '', bool $web = false, array $page = [], bool $mealChanges = false): AssistantMessage
+    public function reply(AssistantConversation $conversation, User $user, string $text, ?Shop $shop = null, bool $robot = false, array $basket = [], string $screen = '', bool $web = false, array $page = [], bool $mealChanges = false, bool $appCoach = false): AssistantMessage
     {
         if (! $this->enabled()) {
             throw new RuntimeException('The assistant is not configured.');
@@ -65,6 +65,7 @@ class CustomerAssistant
         $this->tools->basket = $robot ? $basket : [];
         $this->tools->surface = $web ? 'web' : 'app';
         $this->tools->mealChanges = $mealChanges;
+        $this->tools->appCoach = $appCoach;
         $this->tools->focus = null;
         $this->tools->signals = [];
         $this->tools->missed = null;

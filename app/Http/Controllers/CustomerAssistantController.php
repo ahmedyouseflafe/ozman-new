@@ -42,6 +42,8 @@ class CustomerAssistantController extends Controller
             'surface' => ['nullable', 'string', 'in:app,web'],
             // The app says it can put meals with parts left out or extras in the basket (older versions can't).
             'meal_changes' => ['nullable', 'boolean'],
+            // The app's robot can coach step by step (older versions only point at buttons).
+            'can_coach' => ['nullable', 'boolean'],
             // With "robot": what is in the app's basket now, so she can send part of it.
             'basket' => ['nullable', 'array', 'max:30'],
             'basket.*.key' => ['required_with:basket', 'string', 'regex:/^L\d{1,2}$/'],
@@ -77,7 +79,7 @@ class CustomerAssistantController extends Controller
                 'price' => (float) ($line['price'] ?? 0), 'options' => (string) ($line['options'] ?? ''),
             ])->all();
             $message = $this->assistant->reply($conversation, $user, $data['message'], $this->shop($request), ($data['via'] ?? null) === 'robot', $basket, (string) ($data['screen'] ?? ''), ($data['surface'] ?? 'app') === 'web', $data['page'] ?? [],
-                (bool) ($data['meal_changes'] ?? false));
+                (bool) ($data['meal_changes'] ?? false), (bool) ($data['can_coach'] ?? false));
         } catch (\Throwable $e) {
             report($e);
 

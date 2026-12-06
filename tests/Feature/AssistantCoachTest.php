@@ -87,4 +87,30 @@ class AssistantCoachTest extends TestCase
         $cards = [];
         $this->assertArrayHasKey('error', $tools->run('coach', ['steps' => [['spot' => 'nav.home', 'say' => 'x', 'wait_for' => 'tap']]], $customer, $cards));
     }
+
+    public function test_an_app_that_can_coach_gets_coach_steps_with_its_own_buttons(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($this->reply([['type' => 'tool_use', 'id' => 't1', 'name' => 'coach', 'input' => ['steps' => [
+                ['spot' => 'product.add', 'say' => 'اكبس «أضف للسلة»', 'wait_for' => 'add', 'praise' => 'برافو!'],
+                ['spot' => 'page.cart', 'say' => 'x', 'wait_for' => 'tap'],                 // a website button: dropped in the app
+                ['spot' => 'nav.cart', 'say' => 'افتح السلة', 'wait_for' => 'cart'],
+            ]]]], 'tool_use'))
+            ->push($this->reply([['type' => 'text', 'text' => 'يلا مع بعض']], 'end_turn'))
+            ->push($this->reply([['type' => 'text', 'text' => 'أهلين']], 'end_turn'))]);
+
+        $coach = $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'علميني', 'via' => 'robot', 'can_coach' => true, 'page' => ['coaching' => 'step 1 of 2: add']])
+            ->assertOk()->json('message.coach');
+        $this->assertSame(['product.add', 'nav.cart'], array_column($coach, 'spot'));
+        $this->assertSame(['add', 'cart'], array_column($coach, 'wait_for'));
+        Http::assertSent(fn (HttpRequest $r) => collect($r->data()['tools'] ?? [])->pluck('name')->contains('coach')
+            && str_contains($r->data()['system'], 'coaching them step by step right now: step 1 of 2: add'));
+
+        // An older app (no can_coach) still only gets guide_to.
+        $this->actingAs($customer)->postJson(route('customer-assistant.send'), ['message' => 'مرحبا', 'via' => 'robot'])->assertOk();
+        $last = collect(Http::recorded())->last()[0];
+        $this->assertTrue(collect($last->data()['tools'])->pluck('name')->contains('guide_to'));
+        $this->assertFalse(collect($last->data()['tools'])->pluck('name')->contains('coach'));
+    }
 }
