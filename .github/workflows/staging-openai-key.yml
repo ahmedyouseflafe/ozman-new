@@ -1,0 +1,42 @@
+# Puts the OpenAI key (speech to text for voice talk with Fulla) on staging without anyone pasting it into a chat or a
+# file manager, then checks it: Fulla says a line in her voice and the key writes it back as words.
+# Set the repository secret OPENAI_API_KEY first, then run this by hand.
+name: Staging OpenAI key
+
+on:
+  workflow_dispatch:
+
+jobs:
+  set-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write OPENAI_API_KEY into staging .env, then check speech to text
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          NEW_KEY: ${{ secrets.OPENAI_API_KEY }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          NEW_KEY="$(printf '%s' "$NEW_KEY" | tr -d '\r\n ')"
+          if [ -z "$NEW_KEY" ]; then echo "::error::Add the repository secret OPENAI_API_KEY first."; exit 1; fi
+          if ! printf '%s' "$NEW_KEY" | grep -Eq '^sk-[A-Za-z0-9_-]{20,}$'; then echo "::error::The secret doesn't look like an OpenAI key (it starts with sk-)."; exit 1; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          # The key goes in the script text on stdin, not on any command line.
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'bash -s' <<REMOTE
+            set -e
+            cd ~/staging-app
+            export NEW_KEY='$NEW_KEY'
+            php -r '\$f = ".env"; \$env = file_get_contents(\$f);
+              \$line = "OPENAI_API_KEY=".getenv("NEW_KEY");
+              \$env = preg_match("/^OPENAI_API_KEY=.*\$/m", \$env) ? preg_replace("/^OPENAI_API_KEY=.*\$/m", \$line, \$env) : rtrim(\$env)."\n".\$line."\n";
+              file_put_contents(\$f, \$env);'
+            php artisan optimize:clear > /dev/null
+            echo "Staging now has an OpenAI key (ends with ...\${NEW_KEY: -4})."
+            php artisan ozman:transcribe-check
+          REMOTE

@@ -121,6 +121,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('/assistant/messages/{message}/rating', [\App\Http\Controllers\CustomerAssistantController::class, 'rate'])->whereNumber('message')->middleware('throttle:30,1')->name('assistant.rate');
         // Both assistants' replies read aloud in a natural voice.
         Route::post('/assistant/speech', \App\Http\Controllers\AssistantSpeechController::class)->middleware('throttle:40,1,assistant.speech')->name('assistant.speech');
+        // The app's voice talk: one recorded sentence back as words.
+        Route::post('/assistant/transcribe', \App\Http\Controllers\AssistantTranscribeController::class)->middleware('throttle:40,1,assistant.transcribe')->name('assistant.transcribe');
         Route::post('/assistant/actions/{action}/confirm', [\App\Http\Controllers\CustomerAssistantController::class, 'confirm'])->middleware('throttle:10,1')->name('assistant.actions.confirm');
         Route::post('/assistant/actions/{action}/cancel', [\App\Http\Controllers\CustomerAssistantController::class, 'cancel'])->name('assistant.actions.cancel');
 

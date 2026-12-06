@@ -28,6 +28,13 @@ return [
         ],
     ],
 
+    // Speech to text for the assistants' voice talk (the app records a sentence, the server turns it into words).
+    // Without a key the app falls back to the phone's own recognizer.
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+        'transcribe_model' => env('OPENAI_TRANSCRIBE_MODEL', 'gpt-4o-mini-transcribe'),
+    ],
+
     // "Invite a friend": Ozman points for both when the friend's first order is completed (0 turns it off).
     'invites' => [
         'points' => (int) env('INVITE_POINTS', 50),
