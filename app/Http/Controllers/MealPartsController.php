@@ -95,6 +95,28 @@ class MealPartsController extends Controller
         return redirect()->route('meal-parts.index', [$shop, 'tab' => 'confirmed'])->with('status', __('تأكّدت :n وجبات.', ['n' => $count]));
     }
 
+    /**
+     * The meal in 3D on its own page, for the app. ?mode=thumb draws a small turning picture (the basket);
+     * otherwise parts can be tapped out, and the app is told which (OzmanApp channel). ?removed=a,b starts without them.
+     */
+    public function view3d(Request $request, Product $product)
+    {
+        $meal = $product->is_active ? MealParts::forCustomers($product) : null;
+        abort_unless($meal, 404);
+        $lang = in_array($request->query('lang'), ['ar', 'he', 'en'], true) ? $request->query('lang') : 'ar';
+        $labels = [
+            'ar' => ['without' => 'بدون', 'back' => 'رجّعت', 'core' => 'هاد أساسي بالوجبة', 'hint' => 'اكبس على أي مكوّن لتشيله'],
+            'he' => ['without' => 'בלי', 'back' => 'החזרתי', 'core' => 'זה חלק בסיסי במנה', 'hint' => 'הקישו על רכיב כדי להוריד אותו'],
+            'en' => ['without' => 'Without', 'back' => 'Back in:', 'core' => 'this is part of the meal', 'hint' => 'Tap any part to take it out'],
+        ][$lang];
+        $removed = collect(explode(',', (string) $request->query('removed')))->map(fn ($n) => trim($n))->filter()->values()->all();
+
+        return response()->view('front.meal_3d', [
+            'meal' => $meal, 'labels' => $labels, 'lang' => $lang, 'removed' => $removed,
+            'thumb' => $request->query('mode') === 'thumb', 'name' => $product->name,
+        ])->header('Cache-Control', 'public, max-age=300');
+    }
+
     private function authorizeShop(Request $request, Shop $shop): void
     {
         $user = $request->user();

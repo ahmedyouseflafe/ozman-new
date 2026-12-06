@@ -257,6 +257,8 @@ Route::post('/stores/{shop:slug}/orders', [\App\Http\Controllers\CatalogCheckout
 Route::get('/restaurants/{shop:slug}', [RestaurantController::class, 'menu'])->name('restaurant.menu');
 Route::get('/product-likes', [\App\Http\Controllers\ProductLikeController::class, 'state'])->middleware('throttle:120,1,product-likes')->name('product-likes.state');
 Route::get('/products/{product:id}/ar', [\App\Http\Controllers\Product3dController::class, 'ar'])->name('products.ar');
+// The meal in 3D alone, for the app (shown inside it): tap a part to take it out; the app hears which.
+Route::get('/products/{product:id}/meal-3d', [\App\Http\Controllers\MealPartsController::class, 'view3d'])->name('products.meal-3d');
 Route::post('/products/{product:id}/like', [\App\Http\Controllers\ProductLikeController::class, 'toggle'])->middleware('throttle:60,1,product-likes.toggle')->name('product-likes.toggle');
 Route::get('/share/product/{product:id}', [\App\Http\Controllers\ProductShareController::class, 'show'])->name('share.product');
 Route::post('/restaurants/{shop:slug}/customer-registration', [\App\Http\Controllers\RestaurantCustomerRegistrationController::class, 'store'])

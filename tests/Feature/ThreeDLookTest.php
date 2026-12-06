@@ -40,5 +40,11 @@ class ThreeDLookTest extends TestCase
         $this->assertSame(asset('storage/products/3d/1/shirt.glb'), Presenter::product($shirt->fresh())['model_url']);
         $this->assertNull(Presenter::product($burger->fresh())['model_url']);
         $this->assertSame('burger', Presenter::product($burger->fresh(), true)['meal_parts']['shape']);
+
+        // The page the app shows: the meal alone, in the app's language, starting without what was taken out.
+        $this->get(route('products.meal-3d', [$burger, 'lang' => 'he', 'removed' => 'بصل']))->assertOk()
+            ->assertSee('meal-builder.js')->assertSee('OzmanApp', false)->assertSee('"without":"\u05d1\u05dc\u05d9"', false)->assertSee('["\u0628\u0635\u0644"]', false);
+        $this->get(route('products.meal-3d', [$burger, 'mode' => 'thumb']))->assertOk()->assertSee('<body class="thumb">', false);
+        $this->get(route('products.meal-3d', $shirt))->assertNotFound();
     }
 }
