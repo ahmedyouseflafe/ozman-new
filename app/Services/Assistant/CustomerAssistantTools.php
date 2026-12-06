@@ -86,6 +86,9 @@ class CustomerAssistantTools
     /** Learning notes made during this reply (ids), linked to her answer once it is saved. */
     public array $signals = [];
 
+    /** An app version that understands meal changes ("بدون بصل", extras) in the basket she prepares. */
+    public bool $mealChanges = false;
+
     /** The last search word in this reply that found nothing, so a hit right after it teaches her a synonym. */
     public ?string $missed = null;
 
@@ -661,7 +664,7 @@ class CustomerAssistantTools
         if ($missing) {
             return ['error' => 'Not added: a choice is missing. Ask the customer which one, then call propose_basket again with it.', 'missing' => $missing];
         }
-        ['lines' => $lines, 'skipped' => $skipped] = \App\Services\Basket\BasketLines::from($items, null, false, $this->surface === 'web');
+        ['lines' => $lines, 'skipped' => $skipped] = \App\Services\Basket\BasketLines::from($items, null, false, $this->canChangeMeals());
         if (empty($lines)) {
             return ['error' => 'None of these can be put in the basket now.', 'skipped' => $skipped];
         }
@@ -673,7 +676,7 @@ class CustomerAssistantTools
                 ->unique(fn ($item) => $item['product_id'].'|'.($item['variant_id'] ?? '').'|'.($item['size'] ?? '').'|'.($item['color'] ?? '')
                     .'|'.implode(',', $item['excluded'] ?? []).'|'.implode(',', $item['addons'] ?? []))
                 ->take(20)->values()->all(),
-            'meal_changes' => $this->surface === 'web' || ! empty($cards['basket']['meal_changes']),
+            'meal_changes' => $this->canChangeMeals() || ! empty($cards['basket']['meal_changes']),
             'skipped' => array_values(array_unique([...($cards['basket']['skipped'] ?? []), ...$skipped])),
         ];
         $shops = collect($lines)->groupBy(fn ($line) => $line['product']['shop_id'] ?? 0);
@@ -690,6 +693,12 @@ class CustomerAssistantTools
                 .($shops->count() > 1 ? 'Each shop gets its own order and delivers it itself. ' : '')
                 .($this->robot ? 'Mention anything skipped with why.' : 'Write a short reply listing what is ready (qty × name, price), and anything skipped with why (they pick it again on the product). Don\'t say you ordered or added anything.'),
         ];
+    }
+
+    /** The website, and app versions that say so, take meals with parts left out or extras. */
+    private function canChangeMeals(): bool
+    {
+        return $this->mealChanges || $this->surface === 'web';
     }
 
     /** Matches "بصل" / "البصل" to the restaurant's own part and extra names. */
@@ -712,7 +721,7 @@ class CustomerAssistantTools
         };
         [$excluded, $cantRemove] = $match($without, $removable);
         [$addons, $cantAdd] = $match($extras, $offered);
-        if ($this->surface !== 'web' && ($excluded || $addons)) {
+        if (! $this->canChangeMeals() && ($excluded || $addons)) {
             return ['error' => 'The app can\'t take a meal with changes from you yet. Tell the customer to open the meal and pick "بدون …" / extras there (open it for them).'];
         }
         if ($cantRemove || $cantAdd) {

@@ -40,6 +40,8 @@ class CustomerAssistantController extends Controller
             'via' => ['nullable', 'string', 'in:chat,robot'],
             // Where the robot is: the app (default) or the website.
             'surface' => ['nullable', 'string', 'in:app,web'],
+            // The app says it can put meals with parts left out or extras in the basket (older versions can't).
+            'meal_changes' => ['nullable', 'boolean'],
             // With "robot": what is in the app's basket now, so she can send part of it.
             'basket' => ['nullable', 'array', 'max:30'],
             'basket.*.key' => ['required_with:basket', 'string', 'regex:/^L\d{1,2}$/'],
@@ -74,7 +76,8 @@ class CustomerAssistantController extends Controller
                 'name' => $line['name'], 'qty' => (int) $line['qty'], 'shop' => $line['shop'],
                 'price' => (float) ($line['price'] ?? 0), 'options' => (string) ($line['options'] ?? ''),
             ])->all();
-            $message = $this->assistant->reply($conversation, $user, $data['message'], $this->shop($request), ($data['via'] ?? null) === 'robot', $basket, (string) ($data['screen'] ?? ''), ($data['surface'] ?? 'app') === 'web', $data['page'] ?? []);
+            $message = $this->assistant->reply($conversation, $user, $data['message'], $this->shop($request), ($data['via'] ?? null) === 'robot', $basket, (string) ($data['screen'] ?? ''), ($data['surface'] ?? 'app') === 'web', $data['page'] ?? [],
+                (bool) ($data['meal_changes'] ?? false));
         } catch (\Throwable $e) {
             report($e);
 

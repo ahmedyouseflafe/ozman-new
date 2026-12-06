@@ -131,6 +131,15 @@ class MealPartsTest extends TestCase
         $tools->surface = 'app';
         $this->assertStringContainsString('app can\'t take a meal with changes', $tools->run('propose_basket', ['items' => [['product_id' => $burger->id, 'without' => ['بصل']]]], $customer, $cards)['error']);
         $this->assertSame([], \App\Services\Basket\BasketLines::from([['product_id' => $burger->id, 'excluded' => ['بصل']]])['lines']);
+
+        // An app version that says it understands meal changes gets them, through the real chat endpoint.
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push(['content' => [['type' => 'tool_use', 'id' => 'b1', 'name' => 'propose_basket', 'input' => ['items' => [['product_id' => $burger->id, 'without' => ['بصل']]]]]], 'stop_reason' => 'tool_use', 'usage' => ['input_tokens' => 5, 'output_tokens' => 5]])
+            ->push(['content' => [['type' => 'text', 'text' => 'حطيتلك البرغر بدون بصل']], 'stop_reason' => 'end_turn', 'usage' => ['input_tokens' => 5, 'output_tokens' => 5]])]);
+        [, $token] = ApiToken::issue($customer);
+        $line = $this->postJson('/api/v1/assistant', ['message' => 'بدي برغر بدون بصل', 'meal_changes' => true], ['Authorization' => 'Bearer '.$token])
+            ->assertOk()->json('message.basket.lines.0');
+        $this->assertSame(['بصل'], $line['excluded']);
     }
 
     public function test_demo_shops_can_be_confirmed_on_staging_only(): void
