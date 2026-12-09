@@ -53,6 +53,16 @@ class MarketListing extends Model
         return $this->status === self::ACTIVE && $this->quantity > 0 && $this->seller?->is_active;
     }
 
+    /**
+     * Its page can be opened: shown in the market, the owner, or an auction that ended (its result stays readable
+     * for the bidders, but it leaves the market's lists).
+     */
+    public function isViewableBy(?User $user): bool
+    {
+        return $this->isVisible() || $this->canBeManagedBy($user)
+            || ($this->isAuction() && $this->status !== self::REMOVED && $this->seller?->is_active && $this->auction()->exists());
+    }
+
     public function canBeManagedBy(?User $user): bool
     {
         return $user?->is_active && ((int) $user->id === (int) $this->user_id || $user->isSuperAdmin());

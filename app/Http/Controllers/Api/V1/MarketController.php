@@ -62,9 +62,9 @@ class MarketController extends Controller
         if ($listing->isAuction() && $listing->auction) {
             $this->auctions->close($listing->auction);
         }
-        $listing->load(['images', 'seller', 'auction']);
+        $listing->refresh()->load(['images', 'seller', 'auction']);
         $mine = $listing->canBeManagedBy($user);
-        abort_unless($listing->isVisible() || $mine, 404);
+        abort_unless($listing->isViewableBy($user), 404);
         // One view per person (or phone) per day; the seller's own visits don't count.
         if (! $mine && Cache::add('market_view:'.$listing->id.':'.($user?->id ?? $request->ip()).':'.today()->toDateString(), 1, now()->endOfDay())) {
             MarketListing::query()->whereKey($listing->id)->increment('views');

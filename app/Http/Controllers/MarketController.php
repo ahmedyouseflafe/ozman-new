@@ -42,9 +42,9 @@ class MarketController extends Controller
         if ($listing->isAuction() && $listing->auction) {
             $auctions->close($listing->auction); // its time is up: close it now rather than wait for the scheduler
         }
-        $listing->load(['images', 'seller', 'auction']);
+        $listing->refresh()->load(['images', 'seller', 'auction']);
         $canManage = $listing->canBeManagedBy($request->user());
-        abort_unless($listing->isVisible() || $canManage, 404);
+        abort_unless($listing->isViewableBy($request->user()), 404);
         // One view per visitor per day; the seller's own visits don't count.
         $key = 'market_viewed.'.$listing->id;
         if (! $canManage && $request->session()->get($key) !== now()->toDateString()) {
@@ -60,7 +60,7 @@ class MarketController extends Controller
     public function image(Request $request, MarketListingImage $image)
     {
         $listing = $image->listing;
-        abort_unless($listing && ($listing->isVisible() || $listing->canBeManagedBy($request->user())), 404);
+        abort_unless($listing && $listing->isViewableBy($request->user()), 404);
         $path = $image->path;
         abort_unless(str_starts_with($path, MarketImage::DIRECTORY.'/') && ! str_contains($path, '..') && Storage::disk('local')->exists($path), 404);
 

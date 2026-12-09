@@ -122,6 +122,20 @@ class AuctionTest extends TestCase
         $this->actingAs($outsider)->get(route('market.show', $listing))->assertOk()->assertSee('110 ₪')->assertDontSee($b->name);
     }
 
+    public function test_opening_an_auction_whose_time_is_up_closes_it_and_shows_fresh_data(): void
+    {
+        $listing = $this->auctionListing($this->member(), 100, 10);
+        $bidder = $this->member();
+        $this->fund($bidder, 50);
+        $this->actingAs($bidder)->post(route('market.auction.join', $listing));
+        $this->actingAs($bidder)->post(route('market.auction.bid', $listing), ['amount' => 100]);
+        $this->travel(4)->days();
+        auth()->logout();
+
+        $this->getJson('/api/v1/market/'.$listing->id)->assertOk()
+            ->assertJsonPath('listing.status', 'sold')->assertJsonPath('listing.auction.status', 'ended')->assertJsonPath('listing.auction.final_price', 100);
+    }
+
     public function test_a_bid_in_the_last_minutes_moves_the_end(): void
     {
         $listing = $this->auctionListing($this->member());
@@ -163,6 +177,12 @@ class AuctionTest extends TestCase
         Notification::assertSentTo($seller, \App\Notifications\AuctionUpdate::class, fn ($n) => $n->event === 'sold');
         // Closing again does nothing.
         $this->assertSame(0, app(AuctionService::class)->closeDue());
+        // The ended auction leaves the market's lists, but its page (and photo) still shows the result.
+        auth()->logout();
+        $this->get(route('market.index', ['type' => 'auction']))->assertDontSee('ساعة قديمة');
+        $this->get(route('market.show', $listing))->assertOk()->assertSee('130 ₪')->assertSee('انتهى المزاد وانباع');
+        $this->get(route('market.image', $listing->images()->first()))->assertOk();
+        $this->getJson('/api/v1/market/'.$listing->id)->assertOk()->assertJsonPath('listing.status', 'sold')->assertJsonPath('listing.auction.status', 'ended');
 
         // The seller marks the sale done: the winner's deposit comes back.
         $this->actingAs($seller)->patch(route('market.orders.update', $order), ['action' => 'complete'])->assertSessionHasNoErrors();
