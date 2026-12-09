@@ -32,8 +32,11 @@ class SeedDemoData extends Command
             'عناية بالبشرة' => [['سيروم فيتامين C', 120, 99], ['كريم ترطيب يومي', 75, null]],
         ]],
         ['clothing', 'ستايل للملابس (ديمو)', 'demo-clothing', 'الخليل', [
-            'رجالي' => [['قميص قطن أبيض', 99, null], ['جاكيت شتوي', 249, 199]],
+            'رجالي' => [['قميص قطن أبيض', 99, null], ['جاكيت شتوي', 249, 199], ['تيشيرت قطن أساسي', 59, null]],
             'نسائي' => [['فستان صيفي', 159, 129], ['بلوزة كتان', 89, null]],
+            // Trousers and shoes too, so the app's outfit builder has every piece to pick from.
+            'بناطيل' => [['بنطلون جينز أزرق', 139, 119], ['بنطلون قماش أسود', 149, null], ['بنطلون شينو بيج', 129, null], ['بنطلون كارجو زيتي', 159, null]],
+            'أحذية' => [['حذاء رياضي أبيض', 219, 189], ['بوط جلد بني', 289, null], ['حذاء كاجوال', 179, null]],
         ]],
         ['electronics', 'تك ستور (ديمو)', 'demo-electronics', 'جنين', [
             'سماعات' => [['سماعة بلوتوث لاسلكية', 189, 159], ['سماعة رأس للألعاب', 249, null]],
@@ -80,6 +83,7 @@ class SeedDemoData extends Command
                             'is_active' => true, 'is_featured' => $position === 0,
                             // Clothes come in sizes and colours, so the app's option picker can be tried.
                             'catalog_attributes' => match (true) {
+                                $type === 'clothing' && $categoryName === 'أحذية' => ['sizes' => ['40', '41', '42', '43', '44'], 'colors' => ['أسود', 'أبيض', 'بني']],
                                 $type === 'clothing' => ['sizes' => ['S', 'M', 'L', 'XL'], 'colors' => ['أسود', 'أبيض', 'كحلي']],
                                 // Burgers get every kind of meal choice, so the app's meal sheet can be tried.
                                 $type === 'restaurant' && $categoryName === 'برغر' => [
