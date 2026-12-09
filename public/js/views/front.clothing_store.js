@@ -160,5 +160,7 @@
         }
         window.OzmanSaveCatalogOrder(cart, name, phone, $("sendOrder"));
     };
+    // The outfit builder (partials/outfit_builder) puts whole outfits in this same basket.
+    window.OzClothingCart = { add };
     render();
 })();

@@ -137,8 +137,11 @@
     var btn = e.target.closest && e.target.closest('button, a');
     if (!btn || btn.closest('.cart') || !ADD.test((btn.textContent || '') + ' ' + (btn.getAttribute('aria-label') || '') + ' ' + (btn.className || ''))) return;
     var card = btn.closest('article, li, .card, [class*="card"], [class*="item"], [class*="product"]');
-    var img = card && card.querySelector('img, canvas');
-    var target = cartTarget();
+    fly(card && card.querySelector('img, canvas'), cartTarget());
+  }, true);
+
+  // Pages with their own add buttons (the outfit builder) call this: OzMotion.fly(picture, cartButton).
+  function fly(img, target) {
     if (!img || !target) return;
     var from = img.getBoundingClientRect(), to = target.getBoundingClientRect();
     if (!from.width) return;
@@ -154,7 +157,7 @@
       .to(ghost, { duration: lite ? 0.55 : 0.8, x: dx, ease: 'power1.inOut' }, 0)
       .to(ghost, { duration: lite ? 0.55 : 0.8, y: dy, ease: 'back.in(1.6)' }, 0)
       .to(ghost, { duration: lite ? 0.55 : 0.8, scale: 0.18, borderRadius: '50%', opacity: 0.85, ease: 'power2.in' }, 0);
-  }, true);
+  }
 
   // ---- A slight tilt on product pictures (desktop mouse) ----
   if (finePointer && !lite) {
@@ -193,5 +196,5 @@
     }).observe(doc.body, { childList: true, subtree: true });
   }
   if (doc.readyState === 'complete') start(); else window.addEventListener('load', start);
-  window.OzMotion = { lenis: lenis, scan: scan, lite: !!lite };
+  window.OzMotion = { lenis: lenis, scan: scan, fly: fly, lite: !!lite };
 })();

@@ -1976,5 +1976,18 @@
   "بعت طلب السحب": "Send withdrawal request",
   "طلباتك": "Your requests",
   "حركات الرصيد": "Balance history",
-  "لسا ما في حركات.": "No activity yet."
+  "لسا ما في حركات.": "No activity yet.",
+  "نسّق طقمك": "Build your outfit",
+  "اسحب كل صف لحد ما يعجبك الطقم، اختار المقاسات، وضيفه كامل للسلة بكبسة.": "Swipe each row until you like the outfit, pick the sizes, and add it all to the basket in one tap.",
+  "القطعة الفوقانية": "Top",
+  "البنطلون": "Trousers",
+  "الحذاء": "Shoes",
+  "بدونها": "Skip",
+  "رجّعها": "Bring back",
+  "مجموع الطقم": "Outfit total",
+  "فاجئني": "Surprise me",
+  "أضف الطقم للسلة": "Add the outfit to the basket",
+  "اختار مقاس «:name»": "Pick a size for «:name»",
+  "اختار لون «:name»": "Pick a colour for «:name»",
+  "الطقم صار بالسلة ✨": "The outfit is in your basket ✨"
 }
