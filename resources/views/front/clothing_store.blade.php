@@ -58,6 +58,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
     @viewStyle('front.clothing_store')
 @include('front.partials.catalog_checkout')
+@include('partials.motion')
 </head>
 <body>
 @include('front.partials.shop_bottom_screens', ['screenPlacement' => 'top'])

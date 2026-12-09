@@ -81,6 +81,7 @@
     @viewStyle('front.cosmetics_store-7')
     @viewStyle('front.cosmetics_store-8')
     @viewStyle('front.cosmetics_store-9')
+@include('partials.motion')
 </head>
 <body>
 <main class="cosmetics-shell">

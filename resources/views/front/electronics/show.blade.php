@@ -26,6 +26,7 @@
         ],
     ])
     @viewStyle('front.electronics.show')
+@include('partials.motion')
 </head>
 <body>
 @php

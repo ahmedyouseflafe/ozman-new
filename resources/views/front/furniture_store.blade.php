@@ -28,6 +28,7 @@
     @viewStyle('front.furniture_store')
     @viewStyle('front.furniture_store-2')
 @include('front.partials.catalog_checkout')
+@include('partials.motion')
 </head>
 <body>
 @include('front.partials.shop_bottom_screens', ['screenPlacement' => 'top'])

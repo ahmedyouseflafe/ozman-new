@@ -27,6 +27,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
     @viewStyle('front.electronics.index')
+@include('partials.motion')
 </head>
 <body>
 @include('front.partials.shop_bottom_screens', ['screenPlacement' => 'top'])

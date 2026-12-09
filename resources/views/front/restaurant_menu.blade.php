@@ -106,6 +106,7 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
     @viewStyle('front.restaurant_menu')
     @viewStyle('front.restaurant_menu-2')
+@include('partials.motion')
 </head>
 
 <body>

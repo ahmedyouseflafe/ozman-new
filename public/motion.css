@@ -1,0 +1,14 @@
+/* Ozman motion: page-to-page transitions in browsers that support them, and the "flying to the cart" picture. */
+@view-transition { navigation: auto; }
+::view-transition-old(root) { animation: oz-out .22s ease both; }
+::view-transition-new(root) { animation: oz-in .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes oz-out { to { opacity: 0; transform: scale(.985); } }
+@keyframes oz-in { from { opacity: 0; transform: translateY(10px); } }
+.oz-fly { position: fixed; z-index: 2147483000; pointer-events: none; border-radius: 18px; background: #08DEF4 center / cover no-repeat; box-shadow: 0 14px 40px rgba(0,0,0,.35); will-change: transform; }
+.oz-word { display: inline-block; will-change: transform; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}

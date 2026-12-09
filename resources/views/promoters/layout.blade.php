@@ -11,6 +11,7 @@
     <style>{!! file_get_contents(public_path('promoter-social.css')) !!}</style>
     <style>{!! file_get_contents(public_path('community.css')) !!}</style>
     <style>{!! file_get_contents(public_path('community-shell.css')) !!}</style>
+@include('partials.motion')
 </head>
 <body>
 @php

@@ -36,6 +36,7 @@
         .bakery-moments--daily .bakery-moment{background:linear-gradient(135deg,#56411d,#2a1b0e)}
     </style>
 @include('front.partials.catalog_checkout')
+@include('partials.motion')
 </head>
 <body>
 @unless($dailyJoyOnly)
