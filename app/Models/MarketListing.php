@@ -12,7 +12,7 @@ class MarketListing extends Model
     public const SOLD = 'sold';
     public const REMOVED = 'removed';
 
-    protected $fillable = ['user_id', 'title', 'description', 'price', 'category', 'condition', 'city', 'quantity', 'status'];
+    protected $fillable = ['user_id', 'title', 'description', 'price', 'sale_type', 'category', 'condition', 'city', 'quantity', 'status'];
 
     protected $casts = ['price' => 'decimal:2', 'quantity' => 'integer', 'views' => 'integer'];
 
@@ -29,6 +29,16 @@ class MarketListing extends Model
     public function orders()
     {
         return $this->hasMany(MarketOrder::class);
+    }
+
+    public function auction()
+    {
+        return $this->hasOne(Auction::class);
+    }
+
+    public function isAuction(): bool
+    {
+        return $this->sale_type === 'auction';
     }
 
     /** Shown in the market: active, in stock, and the seller's account still works. */
@@ -75,8 +85,13 @@ class MarketListing extends Model
         return [self::ACTIVE => __('معروض'), self::HIDDEN => __('مخفي'), self::SOLD => __('خلص'), self::REMOVED => __('أوقفته الإدارة')][$this->status] ?? $this->status;
     }
 
+    /** For an auction: the current bid (or the start price before any bid). */
     public function formattedPrice(): string
     {
+        if ($this->isAuction() && ($auction = $this->relationLoaded('auction') ? $this->auction : $this->auction()->first())) {
+            return Auction::money($auction->current_price ?? $auction->start_price);
+        }
+
         return rtrim(rtrim(number_format((float) $this->price, 2), '0'), '.').' ₪';
     }
 }

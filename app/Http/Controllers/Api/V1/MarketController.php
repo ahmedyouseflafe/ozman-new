@@ -4,14 +4,14 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\{MarketListing, MarketOrder, User};
-use App\Services\FreeMarket;
+use App\Services\{AuctionService, FreeMarket};
 use Illuminate\Http\{JsonResponse, Request};
 use Illuminate\Support\Facades\Cache;
 
 /** "المتجر الحر" in the app, on the same rules as the website (App\Services\FreeMarket). */
 class MarketController extends Controller
 {
-    public function __construct(private FreeMarket $market) {}
+    public function __construct(private FreeMarket $market, private AuctionService $auctions) {}
 
     public function meta(): JsonResponse
     {
@@ -22,6 +22,8 @@ class MarketController extends Controller
             'conditions' => $pairs(config('market.conditions')),
             'cities' => config('market.cities'),
             'max_images' => (int) config('market.max_images', 6),
+            'auction' => ['durations' => config('market.auction.durations'), 'deposit_percent' => config('market.auction.deposit_percent'),
+                'deposit_min' => config('market.auction.deposit_min'), 'deposit_max' => config('market.auction.deposit_max')],
         ]);
     }
 
@@ -31,9 +33,11 @@ class MarketController extends Controller
             'q' => ['nullable', 'string', 'max:100'], 'category' => ['nullable', 'string', 'max:40'],
             'condition' => ['nullable', 'string', 'max:20'], 'city' => ['nullable', 'string', 'max:60'],
             'sort' => ['nullable', 'in:latest,price_asc,price_desc'], 'page' => ['nullable', 'integer', 'min:1'],
+            'type' => ['nullable', 'in:fixed,auction'],
         ]);
         $like = fn (string $value) => '%'.addcslashes($value, '%_\\').'%';
-        $query = MarketListing::visible()->with(['images', 'seller:id,name,username'])
+        $query = MarketListing::visible()->with(['images', 'seller:id,name,username', 'auction'])
+            ->when(($data['type'] ?? null) !== null, fn ($q) => $q->where('sale_type', $data['type']))
             ->when(trim((string) ($data['q'] ?? '')) !== '', fn ($q) => $q->where(fn ($q) => $q->where('title', 'like', $like(trim($data['q'])))
                 ->orWhere('description', 'like', $like(trim($data['q'])))))
             ->when(array_key_exists((string) ($data['category'] ?? ''), config('market.categories')), fn ($q) => $q->where('category', $data['category']))
@@ -55,14 +59,17 @@ class MarketController extends Controller
     public function show(Request $request, MarketListing $listing): JsonResponse
     {
         $user = $request->user();
-        $listing->load(['images', 'seller']);
+        if ($listing->isAuction() && $listing->auction) {
+            $this->auctions->close($listing->auction);
+        }
+        $listing->load(['images', 'seller', 'auction']);
         $mine = $listing->canBeManagedBy($user);
         abort_unless($listing->isVisible() || $mine, 404);
         // One view per person (or phone) per day; the seller's own visits don't count.
         if (! $mine && Cache::add('market_view:'.$listing->id.':'.($user?->id ?? $request->ip()).':'.today()->toDateString(), 1, now()->endOfDay())) {
             MarketListing::query()->whereKey($listing->id)->increment('views');
         }
-        $more = MarketListing::visible()->with('images')->where('user_id', $listing->user_id)->whereKeyNot($listing->id)->latest('id')->limit(6)->get();
+        $more = MarketListing::visible()->with(['images', 'auction'])->where('user_id', $listing->user_id)->whereKeyNot($listing->id)->latest('id')->limit(6)->get();
 
         return response()->json(['listing' => $this->summary($listing) + [
             'description' => $listing->description,
@@ -70,7 +77,8 @@ class MarketController extends Controller
             'views' => (int) $listing->views,
             'status' => $listing->status, 'status_label' => $listing->statusLabel(),
             'mine' => $mine,
-            'can_order' => ! $mine && $this->market->isMember($user) && $listing->isVisible(),
+            'can_order' => ! $mine && $this->market->isMember($user) && $listing->isVisible() && ! $listing->isAuction(),
+            'auction' => $listing->auction ? $this->auctions->present($listing->auction, $user) : null,
             'seller_since' => $listing->seller?->created_at?->toIso8601String(),
         ], 'more' => $more->map(fn (MarketListing $other) => $this->summary($other))]);
     }
@@ -86,7 +94,7 @@ class MarketController extends Controller
     public function mine(Request $request): JsonResponse
     {
         $this->member($request->user());
-        $listings = MarketListing::where('user_id', $request->user()->id)->with('images')
+        $listings = MarketListing::where('user_id', $request->user()->id)->with(['images', 'auction'])
             ->withCount(['orders as open_orders_count' => fn ($q) => $q->where('status', 'pending')])->latest('id')->limit(100)->get();
 
         return response()->json(['data' => $listings->map(fn (MarketListing $listing) => $this->summary($listing) + [
@@ -163,7 +171,11 @@ class MarketController extends Controller
         return [
             'id' => $listing->id,
             'title' => $listing->title,
-            'price' => Presenter::price($listing->price),
+            'price' => Presenter::price($listing->isAuction() && $listing->auction ? ($listing->auction->current_price ?? $listing->auction->start_price) : $listing->price),
+            'sale_type' => $listing->sale_type ?? 'fixed',
+            'auction_ends_at' => $listing->isAuction() ? $listing->auction?->ends_at?->toIso8601String() : null,
+            'auction_open' => $listing->isAuction() ? (bool) $listing->auction?->isOpen() : null,
+            'bids_count' => $listing->isAuction() ? (int) $listing->auction?->bids_count : null,
             'category' => $listing->category, 'category_label' => $listing->categoryLabel(),
             'condition' => $listing->condition, 'condition_label' => $listing->conditionLabel(),
             'city' => $listing->city,

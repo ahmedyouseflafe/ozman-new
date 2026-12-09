@@ -43,6 +43,10 @@
             <i class="ti ti-building-store" aria-hidden="true"></i>
             المتجر الحر
         </a>
+        <a href="{{ route('market.admin.wallets') }}" class="admin-sidebar-item nav-item">
+            <i class="ti ti-wallet" aria-hidden="true"></i>
+            المحافظ والمزادات
+        </a>
         @endif
 
         @if($canSee(['dashboard']))

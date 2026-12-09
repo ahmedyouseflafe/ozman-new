@@ -217,6 +217,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('/me/market/listings/{listing}', [MarketController::class, 'update'])->middleware('throttle:30,1,market.update')->name('market.update');
         Route::patch('/me/market/listings/{listing}/toggle', [MarketController::class, 'toggle'])->name('market.toggle');
         Route::delete('/me/market/listings/{listing}', [MarketController::class, 'destroy'])->name('market.destroy');
+        // Free-market auctions (a deposit goes on hold from the wallet to bid) and the member's wallet.
+        Route::get('/market/{listing}/auction', [\App\Http\Controllers\Api\V1\AuctionController::class, 'show'])->name('market.auction');
+        Route::post('/market/{listing}/auction/join', [\App\Http\Controllers\Api\V1\AuctionController::class, 'join'])->middleware('throttle:20,1,market.auction.join')->name('market.auction.join');
+        Route::post('/market/{listing}/auction/bids', [\App\Http\Controllers\Api\V1\AuctionController::class, 'bid'])->middleware('throttle:30,1,market.auction.bid')->name('market.auction.bid');
+        Route::post('/market/{listing}/auction/leave', [\App\Http\Controllers\Api\V1\AuctionController::class, 'leave'])->name('market.auction.leave');
+        Route::post('/market/{listing}/auction/cancel', [\App\Http\Controllers\Api\V1\AuctionController::class, 'cancel'])->name('market.auction.cancel');
+        Route::get('/me/wallet', [\App\Http\Controllers\Api\V1\WalletController::class, 'show'])->name('wallet');
+        Route::post('/me/wallet/topups', [\App\Http\Controllers\Api\V1\WalletController::class, 'topup'])->middleware('throttle:10,1,wallet.topup')->name('wallet.topup');
+        Route::post('/me/wallet/test-topup', [\App\Http\Controllers\Api\V1\WalletController::class, 'testTopup'])->middleware('throttle:10,1,wallet.test')->name('wallet.test-topup');
+        Route::post('/me/wallet/withdrawals', [\App\Http\Controllers\Api\V1\WalletController::class, 'withdraw'])->middleware('throttle:10,1,wallet.withdraw')->name('wallet.withdraw');
+        Route::patch('/me/wallet/requests/{walletRequest}/cancel', [\App\Http\Controllers\Api\V1\WalletController::class, 'cancel'])->name('wallet.cancel');
         Route::get('/me/market/purchases', [MarketController::class, 'purchases'])->name('market.purchases');
         Route::get('/me/market/sales', [MarketController::class, 'sales'])->name('market.sales');
         Route::patch('/me/market/orders/{order}', [MarketController::class, 'updateOrder'])->middleware('throttle:30,1,market.orders')->name('market.orders.update');

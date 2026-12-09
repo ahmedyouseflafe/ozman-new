@@ -14,18 +14,19 @@
     <section class="market-info">
         <div class="market-tags"><span>{{ $listing->conditionLabel() }}</span><span>{{ $listing->categoryLabel() }}</span><span>📍 {{ $listing->city }}</span></div>
         <h1>{{ $listing->title }}</h1>
-        <strong class="market-price is-large">{{ $listing->formattedPrice() }}</strong>
-        <p class="market-meta">{{ __('المتوفر: :count', ['count' => $listing->quantity]) }} · {{ __('نُشر :time', ['time' => $listing->created_at->diffForHumans()]) }} · 👁 {{ number_format($listing->views) }}</p>
+        @unless($auction)<strong class="market-price is-large">{{ $listing->formattedPrice() }}</strong>@endunless
+        <p class="market-meta">@unless($auction){{ __('المتوفر: :count', ['count' => $listing->quantity]) }} · @endunless{{ __('نُشر :time', ['time' => $listing->created_at->diffForHumans()]) }} · 👁 {{ number_format($listing->views) }}</p>
         @if($listing->description)<div class="market-description">{{ $listing->description }}</div>@endif
         <div class="market-seller">@include('promoters.customer-avatar', ['user' => $seller])<div><strong>{{ \Illuminate\Support\Str::before(trim($seller->name).' ', ' ') }}</strong>@if($seller->username)<span class="handle" dir="ltr">{{ '@'.$seller->username }}</span>@endif<small>{{ __('عضو من :date', ['date' => $seller->created_at?->translatedFormat('F Y')]) }}</small></div></div>
 
+        @if($auction)@include('market.auction')@endif
         @if($canManage)
             <div class="market-owner-actions">
                 <a class="button" href="{{ route('market.edit', $listing) }}">{{ __('تعديل المنتج') }}</a>
                 @if($listing->status !== 'removed' && auth()->id() === $listing->user_id)<form method="post" action="{{ route('market.toggle', $listing) }}">@csrf @method('PATCH')<button class="button outline" type="submit">{{ $listing->status === 'active' ? __('إخفاء') : __('إظهار') }}</button></form>@endif
                 <form method="post" action="{{ route('market.destroy', $listing) }}" onsubmit="return confirm('{{ __('حذف المنتج نهائياً؟') }}')">@csrf @method('DELETE')<button class="text-link danger" type="submit">{{ __('حذف') }}</button></form>
             </div>
-        @elseif($listing->isVisible())
+        @elseif($listing->isVisible() && ! $auction)
             @auth
                 @if(auth()->user()->earnsPoints())
                 <form class="panel market-order stack" method="post" action="{{ route('market.order', $listing) }}">@csrf
@@ -53,6 +54,8 @@
 @endsection
 @section('scripts')
 <script>
+document.querySelectorAll('[data-bid]').forEach(b=>b.addEventListener('click',()=>{b.closest('form').querySelector('[name=amount]').value=b.dataset.bid;}));
+document.querySelectorAll('.market-auction[data-ends] [data-countdown]').forEach(el=>{const end=new Date(el.closest('[data-ends]').dataset.ends).getTime();const tick=()=>{let s=Math.max(0,Math.floor((end-Date.now())/1000));if(!s){el.textContent='{{ __('المزاد عم يسكّر…') }}';setTimeout(()=>location.reload(),4000);return;}const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;el.textContent='⏳ '+(d?d+'{{ __('ي') }} ':'')+String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');setTimeout(tick,1000);};tick();});
 document.querySelectorAll('.market-thumbs button').forEach(b=>b.addEventListener('click',()=>{const main=document.getElementById('marketMainImage');if(main)main.src=b.dataset.src;document.querySelectorAll('.market-thumbs button').forEach(x=>x.classList.toggle('is-current',x===b));}));
 document.querySelectorAll('[data-qty]').forEach(input=>{const out=input.form.querySelector('[data-total]');const price=Number(input.dataset.price);const fmt=v=>(Math.round(v*100)/100).toString()+' ₪';input.addEventListener('input',()=>{const q=Math.max(1,parseInt(input.value||'1',10));out.textContent=fmt(price*q);});});
 </script>

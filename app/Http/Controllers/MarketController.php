@@ -20,8 +20,10 @@ class MarketController extends Controller
             'condition' => array_key_exists((string) $request->query('condition'), config('market.conditions')) ? (string) $request->query('condition') : null,
             'city' => trim((string) $request->query('city', '')),
             'sort' => in_array($request->query('sort'), ['price_asc', 'price_desc'], true) ? $request->query('sort') : 'latest',
+            'type' => $request->query('type') === 'auction' ? 'auction' : null,
         ];
-        $query = MarketListing::visible()->with(['images', 'seller:id,name,username'])
+        $query = MarketListing::visible()->with(['images', 'seller:id,name,username', 'auction'])
+            ->when($filters['type'], fn ($q) => $q->where('sale_type', 'auction'))
             ->when($filters['q'] !== '', fn ($q) => $q->where(fn ($q) => $q->where('title', 'like', '%'.$filters['q'].'%')->orWhere('description', 'like', '%'.$filters['q'].'%')))
             ->when($filters['category'], fn ($q, $c) => $q->where('category', $c))
             ->when($filters['condition'], fn ($q, $c) => $q->where('condition', $c))
@@ -35,9 +37,12 @@ class MarketController extends Controller
         return response()->view('market.index', ['listings' => $query->paginate(24)->withQueryString(), 'filters' => $filters]);
     }
 
-    public function show(Request $request, MarketListing $listing)
+    public function show(Request $request, MarketListing $listing, \App\Services\AuctionService $auctions)
     {
-        $listing->load(['images', 'seller']);
+        if ($listing->isAuction() && $listing->auction) {
+            $auctions->close($listing->auction); // its time is up: close it now rather than wait for the scheduler
+        }
+        $listing->load(['images', 'seller', 'auction']);
         $canManage = $listing->canBeManagedBy($request->user());
         abort_unless($listing->isVisible() || $canManage, 404);
         // One view per visitor per day; the seller's own visits don't count.
@@ -46,9 +51,10 @@ class MarketController extends Controller
             $request->session()->put($key, now()->toDateString());
             MarketListing::query()->whereKey($listing->id)->increment('views');
         }
-        $more = MarketListing::visible()->with('images')->where('user_id', $listing->user_id)->whereKeyNot($listing->id)->latest('id')->limit(4)->get();
+        $more = MarketListing::visible()->with(['images', 'auction'])->where('user_id', $listing->user_id)->whereKeyNot($listing->id)->latest('id')->limit(4)->get();
+        $auction = $listing->auction ? $auctions->present($listing->auction, $request->user()) : null;
 
-        return response()->view('market.show', compact('listing', 'canManage', 'more'))->header('Cache-Control', 'private, no-store');
+        return response()->view('market.show', compact('listing', 'canManage', 'more', 'auction'))->header('Cache-Control', 'private, no-store');
     }
 
     public function image(Request $request, MarketListingImage $image)
@@ -66,7 +72,7 @@ class MarketController extends Controller
         $this->member($request);
 
         return response()->view('market.mine', [
-            'listings' => $request->user()->hasMany(MarketListing::class)->with('images')->withCount(['orders as open_orders_count' => fn ($q) => $q->where('status', 'pending')])->latest('id')->paginate(20),
+            'listings' => $request->user()->hasMany(MarketListing::class)->with(['images', 'auction'])->withCount(['orders as open_orders_count' => fn ($q) => $q->where('status', 'pending')])->latest('id')->paginate(20),
         ])->header('Cache-Control', 'private, no-store');
     }
 

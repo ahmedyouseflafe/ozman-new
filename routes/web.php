@@ -135,16 +135,30 @@ Route::get('/free-market/image/{image}', [\App\Http\Controllers\MarketController
 Route::middleware(['auth', 'throttle:60,1'])->prefix('free-market')->name('market.')->group(function () {
     Route::get('/my', [\App\Http\Controllers\MarketController::class, 'mine'])->name('mine');
     Route::get('/new', [\App\Http\Controllers\MarketController::class, 'create'])->name('create');
-    Route::post('/listings', [\App\Http\Controllers\MarketController::class, 'store'])->middleware('throttle:10,1')->name('store');
+    Route::post('/listings', [\App\Http\Controllers\MarketController::class, 'store'])->middleware('throttle:10,1,market.store')->name('store');
     Route::get('/item/{listing}/edit', [\App\Http\Controllers\MarketController::class, 'edit'])->name('edit');
     Route::put('/item/{listing}', [\App\Http\Controllers\MarketController::class, 'update'])->name('update');
     Route::patch('/item/{listing}/visibility', [\App\Http\Controllers\MarketController::class, 'toggle'])->name('toggle');
     Route::delete('/item/{listing}', [\App\Http\Controllers\MarketController::class, 'destroy'])->name('destroy');
-    Route::post('/item/{listing}/order', [\App\Http\Controllers\MarketOrderController::class, 'store'])->middleware('throttle:10,1')->name('order');
+    Route::post('/item/{listing}/order', [\App\Http\Controllers\MarketOrderController::class, 'store'])->middleware('throttle:10,1,market.order')->name('order');
     Route::get('/sales', [\App\Http\Controllers\MarketOrderController::class, 'sales'])->name('sales');
     Route::get('/purchases', [\App\Http\Controllers\MarketOrderController::class, 'purchases'])->name('purchases');
     Route::patch('/orders/{order}', [\App\Http\Controllers\MarketOrderController::class, 'update'])->name('orders.update');
     Route::patch('/orders/{order}/cancel', [\App\Http\Controllers\MarketOrderController::class, 'cancel'])->name('orders.cancel');
+    // Auctions: joining puts a deposit on hold from the wallet; bidding; leaving; the seller cancels before any bid.
+    Route::post('/item/{listing}/auction/join', [\App\Http\Controllers\AuctionController::class, 'join'])->middleware('throttle:20,1,market.auction.join')->name('auction.join');
+    Route::post('/item/{listing}/auction/bid', [\App\Http\Controllers\AuctionController::class, 'bid'])->middleware('throttle:30,1,market.auction.bid')->name('auction.bid');
+    Route::post('/item/{listing}/auction/leave', [\App\Http\Controllers\AuctionController::class, 'leave'])->name('auction.leave');
+    Route::post('/item/{listing}/auction/cancel', [\App\Http\Controllers\AuctionController::class, 'cancel'])->name('auction.cancel');
+    // The member's wallet (money for auction deposits), and the admin's side of it.
+    Route::get('/wallet', [\App\Http\Controllers\WalletController::class, 'index'])->name('wallet');
+    Route::post('/wallet/topup', [\App\Http\Controllers\WalletController::class, 'topup'])->middleware('throttle:10,1,market.wallet.topup')->name('wallet.topup');
+    Route::post('/wallet/test-topup', [\App\Http\Controllers\WalletController::class, 'testTopup'])->middleware('throttle:10,1,market.wallet.test-topup')->name('wallet.test-topup');
+    Route::post('/wallet/withdraw', [\App\Http\Controllers\WalletController::class, 'withdraw'])->middleware('throttle:10,1,market.wallet.withdraw')->name('wallet.withdraw');
+    Route::patch('/wallet/requests/{walletRequest}/cancel', [\App\Http\Controllers\WalletController::class, 'cancel'])->name('wallet.cancel');
+    Route::get('/admin/wallets', [\App\Http\Controllers\WalletAdminController::class, 'index'])->name('admin.wallets');
+    Route::patch('/admin/wallets/requests/{walletRequest}', [\App\Http\Controllers\WalletAdminController::class, 'decide'])->name('admin.wallets.decide');
+    Route::patch('/admin/wallets/deposits/{participant}', [\App\Http\Controllers\WalletAdminController::class, 'resolve'])->name('admin.wallets.resolve');
     Route::get('/admin', [\App\Http\Controllers\MarketAdminController::class, 'index'])->name('admin');
     Route::patch('/admin/{listing}', [\App\Http\Controllers\MarketAdminController::class, 'moderate'])->name('admin.moderate');
     Route::delete('/admin/{listing}', [\App\Http\Controllers\MarketAdminController::class, 'destroy'])->name('admin.destroy');

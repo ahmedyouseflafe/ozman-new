@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\{MarketListing, MarketListingImage, MarketOrder, PushDevice, User};
+use App\Models\{Auction, AuctionParticipant, MarketListing, MarketListingImage, MarketOrder, PushDevice, User};
 use App\Notifications\MarketOrderUpdate;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\{DB, Validator};
@@ -16,7 +16,7 @@ use Illuminate\Validation\{Rule, ValidationException};
  */
 class FreeMarket
 {
-    public function __construct(private MarketImage $images) {}
+    public function __construct(private MarketImage $images, private AuctionService $auctions) {}
 
     /** Customers and promoters buy and sell; admins and staff only browse. */
     public function isMember(?User $user): bool
@@ -34,6 +34,8 @@ class FreeMarket
             'condition' => ['required', Rule::in(array_keys(config('market.conditions')))],
             'city' => ['required', 'string', 'min:2', 'max:60'],
             'quantity' => ['required', 'integer', 'min:'.($creating ? 1 : 0), 'max:999'],
+            // fixed: buyers order at the price; auction: the price is where bidding starts.
+            'sale_type' => ['nullable', Rule::in(['fixed', 'auction'])],
             ...MarketImage::rules(),
             'images' => [$creating ? 'required' : 'nullable', 'array', 'max:'.config('market.max_images', 6)],
             'remove_images' => ['nullable', 'array'],
@@ -41,6 +43,16 @@ class FreeMarket
         ], [...MarketImage::messages(), 'images.required' => __('أضف صورة وحدة على الأقل للمنتج.'),
             'price.min' => __('السعر لازم يكون نص شيكل أو أكثر.'), 'quantity.min' => __('الكمية لازم تكون 1 أو أكثر.')])->validate();
         unset($data['images'], $data['remove_images']);
+        // The kind of sale is chosen once, when the product is listed.
+        $auction = $creating && ($data['sale_type'] ?? 'fixed') === 'auction';
+        unset($data['sale_type']);
+        if ($creating) {
+            $data['sale_type'] = $auction ? 'auction' : 'fixed';
+        }
+        if ($auction) {
+            $data['_auction'] = $this->auctions->validate($input);
+            $data['quantity'] = 1; // one piece per auction
+        }
         $data['title'] = trim($data['title']);
         $data['city'] = trim($data['city']);
 
@@ -57,7 +69,12 @@ class FreeMarket
         $paths = $this->storeImages($files);
         try {
             return DB::transaction(function () use ($seller, $data, $paths) {
+                $auction = $data['_auction'] ?? null;
+                unset($data['_auction']);
                 $listing = MarketListing::create([...$data, 'user_id' => $seller->id, 'status' => MarketListing::ACTIVE]);
+                if ($auction) {
+                    $this->auctions->start($listing, $auction);
+                }
                 foreach ($paths as $i => $path) {
                     $listing->images()->create(['path' => $path, 'sort_order' => $i]);
                 }
@@ -83,9 +100,20 @@ class FreeMarket
         if ($keep + count($files) < 1) {
             throw ValidationException::withMessages(['images' => __('خلّي صورة وحدة على الأقل للمنتج.')]);
         }
+        if ($listing->isAuction()) {
+            $auction = $listing->auction;
+            $data['quantity'] = $listing->quantity;
+            // The start price (and so the deposit) can change only while nobody has joined.
+            if (! $auction || $auction->status !== Auction::LIVE || $auction->participants()->exists()) {
+                $data['price'] = $listing->price;
+            }
+        }
         $paths = $this->storeImages($files);
         try {
             DB::transaction(function () use ($listing, $data, $paths, $remove) {
+                if ($listing->isAuction() && $listing->auction && (float) $data['price'] !== (float) $listing->price) {
+                    $listing->auction->update(['start_price' => $data['price'], 'deposit' => AuctionService::depositFor((float) $data['price'])]);
+                }
                 // A sold-out listing comes back when the seller adds stock; the admin's removal stays.
                 $status = match (true) {
                     $listing->status === MarketListing::SOLD && (int) $data['quantity'] > 0 => MarketListing::ACTIVE,
@@ -111,6 +139,12 @@ class FreeMarket
     public function toggleListing(MarketListing $listing): MarketListing
     {
         abort_if($listing->status === MarketListing::REMOVED, 403, __('الإدارة أوقفت هذا المنتج.'));
+        if ($listing->isAuction()) {
+            $auction = $listing->auction;
+            abort_if($listing->status !== MarketListing::ACTIVE && $auction?->status !== Auction::LIVE, 422, __('المزاد انتهى. اعرض المنتج من جديد كمنتج جديد.'));
+            abort_if($listing->status === MarketListing::ACTIVE && $auction?->status === Auction::LIVE
+                && $auction->participants()->where('status', AuctionParticipant::HELD)->exists(), 422, __('في ناس داخلين المزاد. ألغِ المزاد بدل ما تخفيه.'));
+        }
         $listing->update(['status' => $listing->status === MarketListing::ACTIVE ? MarketListing::HIDDEN : MarketListing::ACTIVE]);
 
         return $listing;
@@ -119,6 +153,8 @@ class FreeMarket
     public function deleteListing(MarketListing $listing): void
     {
         abort_if($listing->orders()->where('status', 'accepted')->exists(), 422, __('في طلب مقبول على هالمنتج. سلّمه أو ألغيه أول.'));
+        $blocked = $this->auctions->blocksDeletion($listing);
+        abort_if($blocked !== null, 422, (string) $blocked);
         $paths = $listing->images()->pluck('path')->all();
         DB::transaction(function () use ($listing) {
             // Pending orders can't be fulfilled any more.
@@ -133,6 +169,7 @@ class FreeMarket
         abort_unless($this->isMember($buyer), 403, __('الطلب من المتجر الحر لحسابات العملاء والمروّجين.'));
         abort_unless($listing->isVisible(), 404);
         abort_if((int) $listing->user_id === (int) $buyer->id, 403, __('ما بتقدر تطلب منتجك.'));
+        abort_if($listing->isAuction(), 422, __('هالمنتج بالمزاد: زايد عليه بدل ما تطلبه.'));
         $data = Validator::make($input, [
             'quantity' => ['required', 'integer', 'min:1', 'max:999'],
             'buyer_name' => ['required', 'string', 'max:100'],
@@ -183,7 +220,10 @@ class FreeMarket
                 $listing->update(['quantity' => $left, 'status' => $left === 0 && $listing->status === MarketListing::ACTIVE ? MarketListing::SOLD : $listing->status]);
                 $order->update(['status' => MarketOrder::ACCEPTED, 'stock_taken' => true]);
             } elseif ($action === 'cancel') {
-                if ($order->stock_taken && $listing) {
+                if ($listing?->isAuction()) {
+                    // An auction's piece doesn't go back on sale by itself: the seller lists it again if they want.
+                    $listing->update(['status' => $listing->status === MarketListing::SOLD ? MarketListing::HIDDEN : $listing->status]);
+                } elseif ($order->stock_taken && $listing) {
                     $listing->update(['quantity' => min(999, $listing->quantity + $order->quantity),
                         'status' => $listing->status === MarketListing::SOLD ? MarketListing::ACTIVE : $listing->status]);
                 }
@@ -198,6 +238,12 @@ class FreeMarket
             throw ValidationException::withMessages(['order' => $error]);
         }
         $order->refresh();
+        // An auction's order: done gives the winner's deposit back; cancelled sends it to the admin to decide.
+        if ($order->status === MarketOrder::COMPLETED) {
+            $this->auctions->orderCompleted($order);
+        } elseif ($order->status === MarketOrder::CANCELLED) {
+            $this->auctions->orderCancelled($order);
+        }
         $this->notify($order->buyer, $order, $order->status);
 
         return $order;
