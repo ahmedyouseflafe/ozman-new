@@ -32,7 +32,7 @@ class MarketController extends Controller
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'], 'category' => ['nullable', 'string', 'max:40'],
             'condition' => ['nullable', 'string', 'max:20'], 'city' => ['nullable', 'string', 'max:60'],
-            'sort' => ['nullable', 'in:latest,price_asc,price_desc'], 'page' => ['nullable', 'integer', 'min:1'],
+            'sort' => ['nullable', 'in:latest,price_asc,price_desc,ending'], 'page' => ['nullable', 'integer', 'min:1'],
             'type' => ['nullable', 'in:fixed,auction'],
         ]);
         $like = fn (string $value) => '%'.addcslashes($value, '%_\\').'%';
@@ -46,6 +46,10 @@ class MarketController extends Controller
         $query = match ($data['sort'] ?? 'latest') {
             'price_asc' => $query->orderBy('price')->latest('id'),
             'price_desc' => $query->orderByDesc('price')->latest('id'),
+            // Auctions still open, the one closing first on top (the app's "closing soon" row).
+            'ending' => $query->where('sale_type', 'auction')
+                ->whereHas('auction', fn ($q) => $q->where('status', 'live')->where('ends_at', '>', now()))
+                ->orderBy(\App\Models\Auction::select('ends_at')->whereColumn('auctions.market_listing_id', 'market_listings.id'))->latest('id'),
             default => $query->latest('id'),
         };
         $page = $query->paginate(24);

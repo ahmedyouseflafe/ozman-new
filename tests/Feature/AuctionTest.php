@@ -320,6 +320,20 @@ class AuctionTest extends TestCase
         $this->getJson('/api/v1/me/wallet', $headers)->assertOk()->assertJsonPath('held', 20)->assertJsonPath('deposits.0.amount', 20);
     }
 
+    public function test_the_closing_soon_list_puts_the_auction_ending_first_on_top(): void
+    {
+        $seller = $this->member();
+        $later = $this->auctionListing($seller);
+        $sooner = $this->auctionListing($seller);
+        $done = $this->auctionListing($seller);
+        $sooner->auction->update(['ends_at' => now()->addHour()]);
+        $later->auction->update(['ends_at' => now()->addDays(2)]);
+        $done->auction->update(['ends_at' => now()->subMinute()]);
+
+        $ids = collect($this->getJson('/api/v1/market?sort=ending')->assertOk()->json('data'))->pluck('id')->all();
+        $this->assertSame([$sooner->id, $later->id], $ids);
+    }
+
     public function test_wallet_requests_reject_bad_amounts_and_other_peoples_requests(): void
     {
         $member = $this->member();
