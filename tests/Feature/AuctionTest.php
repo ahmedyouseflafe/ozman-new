@@ -326,4 +326,20 @@ class AuctionTest extends TestCase
         // Admins and staff don't have wallets.
         $this->actingAs($this->admin())->get(route('market.wallet'))->assertForbidden();
     }
+
+    public function test_demo_auctions_are_made_off_production_only(): void
+    {
+        User::factory()->create(['email' => 'demo-creator-1@staging.ozman.test', 'role' => 'promoter', 'is_active' => true]);
+        $bidder = User::factory()->create(['email' => 'demo-creator-2@staging.ozman.test', 'role' => 'promoter', 'is_active' => true]);
+
+        $this->artisan('ozman:demo-auctions')->assertSuccessful();
+        $this->assertSame(3, Auction::where('status', Auction::LIVE)->count());
+        $this->assertSame(2, Auction::where('bids_count', 1)->where('leader_id', $bidder->id)->count());
+        $this->assertTrue(Auction::where('ends_at', '<', now()->addHour())->exists());
+        $this->artisan('ozman:demo-auctions')->assertSuccessful(); // again: nothing new
+        $this->assertSame(3, Auction::count());
+
+        $this->app['env'] = 'production';
+        $this->artisan('ozman:demo-auctions')->assertFailed();
+    }
 }
