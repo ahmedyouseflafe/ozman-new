@@ -77,7 +77,8 @@
 <style>
 .outfit{padding:70px 5vw 40px}
 .outfit-stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start}
-.outfit-rows{display:grid;gap:18px;padding:22px;border:1px solid var(--line);border-radius:30px;background:radial-gradient(ellipse at 50% 40%,#d6ff3814,transparent 60%),#17171a}
+.outfit-stage>*,.outfit-row,.outfit-track-wrap{min-width:0}
+.outfit-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:22px;border:1px solid var(--line);border-radius:30px;background:radial-gradient(ellipse at 50% 40%,#d6ff3814,transparent 60%),#17171a}
 .outfit-row-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .outfit-row-head strong{font-size:15px}.outfit-count{color:var(--muted);font-size:12px}
 .outfit-skip{margin-inline-start:auto;border:1px solid var(--line);background:none;color:var(--muted);border-radius:99px;padding:4px 12px;font-size:12px}
@@ -110,7 +111,7 @@
 .outfit-add::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff88 50%,transparent 70%);translate:-120% 0;animation:outfitSweep 3.6s 1.5s infinite}
 @keyframes outfitSweep{30%,100%{translate:120% 0}}
 .outfit-msg{margin:0;min-height:18px;font-size:12px;color:var(--muted)}
-@media (max-width:860px){.outfit-stage{grid-template-columns:1fr}.outfit-summary{position:static}.outfit-arrow{display:none}.outfit-piece{flex-basis:130px;height:130px}.outfit-track{padding-inline:calc(50% - 65px)}}
+@media (max-width:860px){.outfit-stage{grid-template-columns:minmax(0,1fr)}.outfit-rows{padding:16px 12px}.outfit-summary{position:static}.outfit-arrow{display:none}.outfit-piece{flex-basis:130px;height:130px}.outfit-track{padding-inline:calc(50% - 65px)}}
 @media (prefers-reduced-motion:reduce){.outfit-piece,.outfit-add::after{transition:none;animation:none}}
 </style>
 <script>
@@ -204,6 +205,8 @@
             options(row); paint();
         };
         options(row);
+        // Start with the first piece in the middle, whatever the page's direction and width.
+        requestAnimationFrame(() => goTo(row, 0, false));
     });
     root.querySelector('.outfit-shuffle').onclick = () => rows.forEach((row) => {
         if (row.skipped || row.pieces.length < 2) return;
