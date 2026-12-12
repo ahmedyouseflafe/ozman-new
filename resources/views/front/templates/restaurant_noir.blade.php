@@ -77,7 +77,7 @@
                     <div class="nx-disc"></div>
                     <div class="nx-3d" id="nx3d"></div>
                     <img class="nx-photo" id="nxPhoto" alt="" hidden>
-                    <div class="nx-layers-box" id="nxLayers" hidden><div class="nx-layers"></div></div>
+                    <div class="nx-layers-box oz-no-motion" id="nxLayers" hidden><div class="nx-layers"></div></div>
                     <ol class="nx-parts" id="nxParts" data-label="{{ $nxCopy['inside'] }}"></ol>
                 </div>
             @endif
