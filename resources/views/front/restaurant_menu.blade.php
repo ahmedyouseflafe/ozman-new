@@ -796,6 +796,8 @@
                 const meal = products.get(Number(card.dataset.productId))?.meal;
                 const img = card.querySelector('.meal-image');
                 if (!meal?.parts?.length || !img || card.dataset.three) return;
+                // The noir look shows a meal's own photo as it is; only a meal without one is drawn in 3D.
+                if (document.body.dataset.template === 'noir' && img.tagName === 'IMG') return;
                 card.dataset.three = '1';
                 let box = img;
                 if (img.tagName === 'IMG') { box = document.createElement('div'); box.className = 'meal-image meal-visual'; img.replaceWith(box); img.className = 'meal-photo'; box.append(img); }

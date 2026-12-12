@@ -61,7 +61,9 @@
         const image = chapter.dataset.image || '';
         visual?.style.setProperty('--nx-tint', tintOf(meal));
         mode = 'none';
-        if (meal?.parts?.length && window.OzmanMeal && stage3d) {
+        // The meal's own photo comes first: it is the real thing. Without one, the meal is put together in 3D from its parts.
+        if (image && photo) { photo.src = image; mode = 'photo'; }
+        if (mode === 'none' && meal?.parts?.length && window.OzmanMeal && stage3d) {
             view = window.OzmanMeal.mount(stage3d, { shape: meal.shape, parts: meal.parts, locked: true, assemble: true, height: stage3d.clientHeight || 420 });
             if (stage3d.querySelector('canvas')) {
                 mode = '3d';
@@ -69,7 +71,6 @@
                 items = view.order().map((name) => { const li = document.createElement('li'); li.textContent = name; partsList.append(li); return li; });
             } else { view.destroy(); view = null; }
         }
-        if (mode === 'none' && image && photo) { photo.src = image; mode = 'photo'; }
         if (photo) photo.hidden = mode !== 'photo';
         if (stage3d) stage3d.hidden = mode !== '3d';
         if (partsList) partsList.hidden = mode !== '3d';

@@ -46,13 +46,13 @@ class ShopTemplatesTest extends TestCase
         $html = $this->get(route('restaurant.menu', [$shop, 'template' => 'noir']))->assertOk()
             ->assertSee('data-template="noir"', false)->assertSee('id="nxShow"', false)
             ->assertSee('templates/noir/noir.css', false)->assertSee('templates/noir/noir.js', false)
-            // The meal that is put together on screen leads, with its parts and a headline of its own.
+            // A meal with a real photo leads; then the one that is put together on screen, with its parts and a headline.
             ->assertSee('data-nx-add="'.$burger->id.'"', false)->assertSee('مقرمش')->assertSee('data-meal=\'{"shape":"burger"', false)
             ->assertSee('data-nx-add="'.$salad->id.'"', false)
             // A meal with neither parts nor a photo has nothing to show there; it is still on the menu below.
             ->assertDontSee('data-nx-add="'.$cola->id.'"', false)->assertSee('كولا')
             ->getContent();
-        $this->assertLessThan(strpos($html, 'data-nx-add="'.$salad->id.'"'), strpos($html, 'data-nx-add="'.$burger->id.'"'));
+        $this->assertLessThan(strpos($html, 'data-nx-add="'.$burger->id.'"'), strpos($html, 'data-nx-add="'.$salad->id.'"'));
 
         $this->assertNull($shop->fresh()->template);
         // A look that doesn't exist is ignored, not an error.

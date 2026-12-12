@@ -54,9 +54,9 @@ class ShopTemplates
         }
 
         $showable = $products->filter(fn (Product $p) => self::hasParts($p) || filled($p->main_image));
-        // A stacked meal (burger, sandwich) is the one that is put together best on screen, so those lead; then photos.
+        // A meal's own photo is the real thing, so those lead; then stacked meals (burger, sandwich), which are put together best in 3D.
         $stacked = fn (Product $p) => self::hasParts($p) && in_array(($p->catalog_attributes ?? [])['meal_shape'] ?? '', ['burger', 'sandwich'], true);
-        $ranked = $showable->sortByDesc(fn (Product $p) => ($stacked($p) ? 8 : 0) + (filled($p->main_image) ? 4 : 0) + (self::hasParts($p) ? 2 : 0) + ($p->discount_price ? 1 : 0))->values();
+        $ranked = $showable->sortByDesc(fn (Product $p) => (filled($p->main_image) ? 8 : 0) + ($stacked($p) ? 4 : 0) + (self::hasParts($p) ? 2 : 0) + ($p->discount_price ? 1 : 0))->values();
 
         // One per section first, so the showcase isn't four burgers; then whatever is left.
         $first = $ranked->unique('category_id');
