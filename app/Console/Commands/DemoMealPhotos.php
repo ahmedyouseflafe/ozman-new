@@ -29,7 +29,7 @@ class DemoMealPhotos extends Command
 
     /** Demo meal name => a cut-out photo kept in resources/demo/meals (white background), used instead of the stock photo. */
     private const CUTOUTS = [
-        'برغر دجاج كرسبي' => 'chicken-burger.jpg',
+        'برغر دجاج كرسبي' => 'chicken-burger-cut.jpg',
     ];
 
     public function handle(): int

@@ -47,8 +47,8 @@ class DemoMealPhotosTest extends TestCase
         $chicken->update(['main_image' => 'storage/products/demo-meals/31190336.jpg']);
 
         $this->artisan('ozman:demo-meal-photos')->assertSuccessful();
-        $this->assertSame('storage/products/demo-meals/chicken-burger.jpg', $chicken->fresh()->main_image);
-        Storage::disk('public')->assertExists('products/demo-meals/chicken-burger.jpg');
+        $this->assertSame('storage/products/demo-meals/chicken-burger-cut.jpg', $chicken->fresh()->main_image);
+        Storage::disk('public')->assertExists('products/demo-meals/chicken-burger-cut.jpg');
 
         $chicken->update(['main_image' => 'storage/products/mine.jpg']);
         $this->artisan('ozman:demo-meal-photos')->assertSuccessful();
