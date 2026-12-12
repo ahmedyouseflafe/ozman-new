@@ -27,6 +27,11 @@ class DemoMealPhotos extends Command
         'عصير برتقال طازة' => 6412586,
     ];
 
+    /** Demo meal name => a cut-out photo kept in resources/demo/meals (white background), used instead of the stock photo. */
+    private const CUTOUTS = [
+        'برغر دجاج كرسبي' => 'chicken-burger.jpg',
+    ];
+
     public function handle(): int
     {
         if (app()->environment('production')) {
@@ -37,6 +42,19 @@ class DemoMealPhotos extends Command
         $done = 0;
         Product::whereHas('shop', fn ($q) => $q->where('slug', 'demo-restaurant'))->whereIn('name', array_keys(self::PHOTOS))->get()
             ->each(function (Product $product) use (&$done) {
+                if ($file = self::CUTOUTS[$product->name] ?? null) {
+                    $path = 'products/demo-meals/'.$file;
+                    // A cut-out replaces the stock photo this command gave before, never a photo someone else put there.
+                    if (blank($product->main_image) || str_starts_with((string) $product->main_image, 'storage/products/demo-meals/') || $this->option('force')) {
+                        if ($product->main_image !== 'storage/'.$path) {
+                            Storage::disk('public')->put($path, file_get_contents(resource_path('demo/meals/'.$file)));
+                            $product->update(['main_image' => 'storage/'.$path]);
+                            $done++;
+                        }
+                    }
+
+                    return;
+                }
                 if (filled($product->main_image) && ! $this->option('force')) {
                     return;
                 }

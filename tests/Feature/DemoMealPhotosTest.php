@@ -39,6 +39,23 @@ class DemoMealPhotosTest extends TestCase
         $this->assertNull($other->fresh()->main_image);
     }
 
+    public function test_a_cut_out_replaces_the_stock_photo_but_not_someone_elses_photo(): void
+    {
+        Storage::fake('public');
+        Http::fake();
+        $chicken = $this->demoMeal('برغر دجاج كرسبي');
+        $chicken->update(['main_image' => 'storage/products/demo-meals/31190336.jpg']);
+
+        $this->artisan('ozman:demo-meal-photos')->assertSuccessful();
+        $this->assertSame('storage/products/demo-meals/chicken-burger.jpg', $chicken->fresh()->main_image);
+        Storage::disk('public')->assertExists('products/demo-meals/chicken-burger.jpg');
+
+        $chicken->update(['main_image' => 'storage/products/mine.jpg']);
+        $this->artisan('ozman:demo-meal-photos')->assertSuccessful();
+        $this->assertSame('storage/products/mine.jpg', $chicken->fresh()->main_image);
+        Http::assertNothingSent();
+    }
+
     public function test_anything_that_is_not_a_photo_is_not_kept_and_production_is_refused(): void
     {
         Storage::fake('public');
