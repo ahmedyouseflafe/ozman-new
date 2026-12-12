@@ -44,7 +44,8 @@
                         $nxMeal = \App\Services\Products\MealParts::forCustomers($product);
                         // The meal's photo cut into its parts: the real meal is put together on screen.
                         $nxLayers = is_array($product->photo_layers) && ! empty($product->photo_layers['layers'])
-                            ? ['ratio' => (float) ($product->photo_layers['ratio'] ?? 1), 'lift' => (float) ($product->photo_layers['lift'] ?? 0), 'base' => (int) ($product->photo_layers['base'] ?? 1),
+                            ? ['ratio' => (float) ($product->photo_layers['ratio'] ?? 1), 'lift' => (float) ($product->photo_layers['lift'] ?? 0), 'base' => (int) ($product->photo_layers['base'] ?? 1), 'press' => (float) ($product->photo_layers['press'] ?? 1),
+                                'whole' => ! empty($product->photo_layers['whole']['src']) ? ['src' => asset($product->photo_layers['whole']['src'])] + \Illuminate\Support\Arr::only($product->photo_layers['whole'], ['x', 'y', 'w', 'h']) : null,
                                 'layers' => collect($product->photo_layers['layers'])->map(fn ($l) => ['src' => asset($l['src']), 'x' => $l['x'], 'y' => $l['y'], 'w' => $l['w'], 'h' => $l['h'], 'dy' => $l['dy'], 'order' => $l['order'] ?? null])->all()]
                             : null;
                     @endphp
@@ -77,7 +78,7 @@
                     <div class="nx-disc"></div>
                     <div class="nx-3d" id="nx3d"></div>
                     <img class="nx-photo" id="nxPhoto" alt="" hidden>
-                    <div class="nx-layers-box oz-no-motion" id="nxLayers" hidden><div class="nx-layers"></div></div>
+                    <div class="nx-layers-box oz-no-motion" id="nxLayers" hidden><div class="nx-layers"><div class="nx-pieces"></div><img class="nx-whole" alt="" hidden></div></div>
                     <ol class="nx-parts" id="nxParts" data-label="{{ $nxCopy['inside'] }}"></ol>
                 </div>
             @endif

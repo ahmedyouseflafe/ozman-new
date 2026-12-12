@@ -246,8 +246,16 @@ body[data-template="noir"]:has(.cart[aria-hidden="false"]) :is(.oz-page-share, .
    onto each other one by one as the page moves. */
 .nx-layers-box { position: absolute; inset: 0; inset-inline-end: var(--nx-gut); display: grid; place-items: center; }
 .nx-layers-box[hidden] { display: none; }
-.nx-layers { position: relative; height: 88%; aspect-ratio: var(--r, 1); transform: translateY(calc(1.4 * var(--lift, 0%))) scale(1.4); }
-.nx-layers img { position: absolute; max-width: none; transform: translate3d(0, var(--d, 0%), 0); transform-origin: 50% 100%; will-change: transform, opacity; }
+.nx-layers { position: relative; height: 88%; aspect-ratio: var(--r, 1); transform: translateY(calc(1.4 * var(--lift, 0%))) scale(1.4); transition: transform .45s cubic-bezier(.3, 1.2, .5, 1); }
+/* Whole, the meal is shorter than the stack of its parts: it comes to the middle and a little closer. */
+.nx-layers.done { transform: translateY(-47%) scale(1.65); transition: transform .5s cubic-bezier(.3, 1.2, .5, 1) .12s; }
+.nx-pieces img { position: absolute; max-width: none; transform: translate3d(0, var(--d, 0%), 0); transform-origin: 50% 100%; will-change: transform, opacity; }
 
 /* A meal that is put together part by part needs a longer way to scroll, so the parts are not rushed. */
 .nx.nx-live.nx-long { height: calc(var(--nx-n) * 190vh + 100vh); }
+
+/* Once every part has landed the stack is pressed down and the meal's real photo takes its place. */
+.nx-pieces { position: absolute; inset: 0; transform-origin: 50% 99%; transition: transform .3s cubic-bezier(.3, 1.3, .5, 1), opacity .2s; }
+.nx-layers.done .nx-pieces { transform: scaleY(var(--press, 1)); opacity: 0; transition: transform .26s cubic-bezier(.6, 0, .9, .5), opacity .16s .12s; }
+.nx-whole { position: absolute; max-width: none; opacity: 0; transform: scaleY(calc(1 / var(--press, 1))); transform-origin: 50% 97%; transition: transform .2s, opacity .14s; }
+.nx-layers.done .nx-whole { opacity: 1; transform: none; transition: transform .26s cubic-bezier(.6, 0, .9, .5), opacity .14s .1s; }

@@ -92,6 +92,11 @@ class DemoMealPhotos extends Command
                 $layer = ['src' => 'storage/'.$path.'?v='.substr(md5_file(resource_path("demo/meals/{$folder}/{$layer['file']}")), 0, 8)] + \Illuminate\Support\Arr::except($layer, 'file');
             }
             unset($layer);
+            if ($file = $cut['whole']['file'] ?? null) {
+                $path = "products/demo-meals/{$folder}/{$file}";
+                Storage::disk('public')->put($path, file_get_contents(resource_path("demo/meals/{$folder}/{$file}")));
+                $cut['whole'] = ['src' => 'storage/'.$path.'?v='.substr(md5_file(resource_path("demo/meals/{$folder}/{$file}")), 0, 8)] + \Illuminate\Support\Arr::except($cut['whole'], 'file');
+            }
             $given = Product::whereHas('shop', fn ($q) => $q->where('slug', 'demo-restaurant'))->where('name', $name)->get()->each->update(['photo_layers' => $cut])->count();
             $this->info("Meals cut into parts: {$given}");
         }

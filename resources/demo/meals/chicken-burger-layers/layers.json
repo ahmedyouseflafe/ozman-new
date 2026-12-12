@@ -2,6 +2,13 @@
  "ratio": 0.5948,
  "lift": 0.1925,
  "base": 1,
+ "whole": {
+  "file": "whole.webp",
+  "x": -0.048,
+  "y": 0.6019,
+  "w": 1.0563,
+  "h": 0.3856
+ },
  "layers": [
   {
    "file": "bun-bottom.webp",
@@ -75,5 +82,6 @@
    "dy": 0.385,
    "order": 7
   }
- ]
+ ],
+ "press": 0.65
 }

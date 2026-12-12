@@ -69,11 +69,19 @@
         // drop onto it one after the other as the page moves (see draw).
         let cut = null;
         try { cut = JSON.parse(chapter.dataset.layers || 'null'); } catch (_) {}
-        const stack = layersBox?.firstElementChild;
+        const frame = layersBox?.firstElementChild, stack = frame?.querySelector('.nx-pieces'), whole = frame?.querySelector('.nx-whole');
         if (stack) stack.innerHTML = '';
+        frame?.classList.remove('done');
+        if (whole) whole.hidden = true;
         if (cut?.layers?.length && stack) {
-            stack.style.setProperty('--r', String(cut.ratio || 1));
-            stack.style.setProperty('--lift', ((cut.lift || 0) * -100).toFixed(2) + '%');
+            frame.style.setProperty('--r', String(cut.ratio || 1));
+            frame.style.setProperty('--press', String(cut.press || 1));
+            // The meal's real photo takes over once the last part has landed: the parts are pressed down into it.
+            if (whole && cut.whole?.src) {
+                whole.src = cut.whole.src; whole.hidden = false;
+                whole.style.cssText = `left:${cut.whole.x * 100}%;top:${cut.whole.y * 100}%;width:${cut.whole.w * 100}%;height:${cut.whole.h * 100}%`;
+            }
+            frame.style.setProperty('--lift', ((cut.lift || 0) * -100).toFixed(2) + '%');
             cut.layers.forEach((layer, index) => {
                 const img = new Image();
                 img.alt = ''; img.decoding = 'async'; img.src = layer.src;
@@ -180,6 +188,7 @@
             pieces.clock = now;
             const base = Math.max(1, Math.min(pieces.length - 1, pieces.base || 1)), n = pieces.length - base;
             const due = clamp((t - 0.05) / 0.75) * (n + 0.2), fall = (pieces[0].parentElement?.clientHeight || 400) * 0.5;
+            let landed = true;
             const byOrder = pieces.slice().sort((x, y) => x.nxOrder - y.nxOrder);
             byOrder.forEach((img, at) => {
                 const i = img.nxOrder;
@@ -193,12 +202,15 @@
                 if (img.nxQ >= 1 && before < 1) img.nxLand = now;
                 if (img.nxQ < 1 && due - (i - base) > 0) falling = true;
                 if (img.nxQ !== want) falling = true;
+                if (img.nxQ < 1 || now - (img.nxLand || 0) < 120) landed = false;
                 const q = img.nxQ, since = (now - (img.nxLand || -1e9)) / 280;
                 const give = q >= 1 && since < 1 ? Math.sin(since * Math.PI) * 0.07 : 0;
                 if (give) falling = true;
                 img.style.opacity = String(clamp(q * 3.5));
                 img.style.transform = `translate3d(0, calc(var(--d) - ${((1 - q * q) * fall).toFixed(1)}px), 0) scale(${(1 + give * 0.6).toFixed(3)}, ${(1 - give).toFixed(3)})`;
             });
+            if (!landed && byOrder[byOrder.length - 1].nxQ >= 1) falling = true;
+            pieces[0].parentElement?.parentElement?.classList.toggle('done', landed);
         }
         if (mode === '3d' && view) {
             view.assemble(built);
