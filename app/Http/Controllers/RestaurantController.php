@@ -253,7 +253,13 @@ class RestaurantController extends Controller
                     ->orWhereHas('category', fn($categoryQuery) => $categoryQuery->where('is_active', true));
             })
             ->get();
-        return view('front.restaurant_menu', compact('shop', 'table', 'products', 'categories', 'hasActiveStories', 'displayItems', 'ozmanLogo'));
+        // The look the restaurant picked for its page (or the one being previewed); a showcase look gets its chosen meals.
+        $template = \App\Support\ShopTemplates::active($shop, request());
+        $showcase = $template === 'noir'
+            ? \App\Support\ShopTemplates::showcase($shop, $products, (int) config('shop_templates.restaurant.noir.showcase', 4))
+            : collect();
+
+        return view('front.restaurant_menu', compact('shop', 'table', 'products', 'categories', 'hasActiveStories', 'displayItems', 'ozmanLogo', 'template', 'showcase'));
     }
 
     public function storeOrder(Request $request, Shop $shop, FirebaseMessagingService $firebase): JsonResponse

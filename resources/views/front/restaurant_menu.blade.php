@@ -106,10 +106,11 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/tabler-icons.min.css">
     @viewStyle('front.restaurant_menu')
     @viewStyle('front.restaurant_menu-2')
+    @if($template === 'noir')<link rel="stylesheet" href="{{ asset('templates/noir/noir.css').'?v='.filemtime(public_path('templates/noir/noir.css')) }}">@endif
 @include('partials.motion')
 </head>
 
-<body>
+<body data-template="{{ $template }}">
     @php
         $restaurantProducts = $products
             ->map(function ($product) use ($products) {
@@ -304,8 +305,9 @@
             return $url;
         };
     @endphp
+    @includeWhen($template === 'noir', 'front.templates.restaurant_noir')
     <div class="shell">
-        <div class="restaurant-hero-layout">
+        <div class="restaurant-hero-layout" id="nxAbout" data-screen="{{ $displayItems->isNotEmpty() || $defaultCategoryBackground || $shop->banner ? 'on' : 'off' }}">
             <section class="restaurant-display-screen" aria-label="{{ $displayScreenLabel }}">
                 <div class="restaurant-display-slider" data-restaurant-display>
                     @if ($restaurantDisplayItems->isNotEmpty())
@@ -403,8 +405,11 @@
             </div>
         @endunless
 
-        <div class="layout">
+        <div class="layout" id="nxMenu">
             <section class="menu-panel">
+                @if($template === 'noir')
+                    <header class="nx-menu-head"><h2>{{ $copy['food_menu'] }}</h2><p>{{ $copy['food_hint'] }}</p></header>
+                @endif
                 @if($restaurantCategories->isNotEmpty())
                     <div class="menu-browser" id="menuBrowser">
                         <nav class="category-rail" id="categoryRail" aria-label="{{ $copy['menu_sections'] }}">
@@ -782,6 +787,9 @@
                 showMeal(current);
                 modal.showModal();
             };
+
+            // For a template's own buttons (the showcase's "add to order"): the same options sheet a menu card opens.
+            window.OzRestaurant = { open: openMeal };
 
             // The menu's main look: each meal with confirmed parts turns in 3D on its card; its photo stays as a small inset.
             const upgradeCards = () => document.querySelectorAll('.meal[data-product-id]').forEach(card => {
@@ -1165,6 +1173,7 @@
 @include('front.partials.shop_bottom_screens')
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
     <script type="module" src="{{ asset('meal-builder.js').'?v='.filemtime(public_path('meal-builder.js')) }}"></script>
+    @if($template === 'noir')<script src="{{ asset('templates/noir/noir.js').'?v='.filemtime(public_path('templates/noir/noir.js')) }}" defer></script>@endif
 </body>
 
 </html>

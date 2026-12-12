@@ -1989,5 +1989,19 @@
   "أضف الطقم للسلة": "Add the outfit to the basket",
   "اختار مقاس «:name»": "Pick a size for «:name»",
   "اختار لون «:name»": "Pick a colour for «:name»",
-  "الطقم صار بالسلة ✨": "The outfit is in your basket ✨"
+  "الطقم صار بالسلة ✨": "The outfit is in your basket ✨",
+  "شكل المحل": "Shop look",
+  "اختار شكل صفحتك قدام الزباين": "Choose how your page looks to customers",
+  "كل الأشكال بتعرض نفس منتجاتك وأسعارك، والطلبات بتوصلك زي ما هي. الفرق بس بطريقة العرض، وبتقدر تبدّل بأي وقت.": "Every look shows the same products and prices, and orders reach you as usual. Only the presentation changes, and you can switch at any time.",
+  "لسا ما في أشكال إضافية لنوع محلك. بنضيفها قريباً.": "There are no extra looks for your kind of shop yet. They are coming soon.",
+  "عاين :name على محلك": "Preview :name on your shop",
+  "المستخدم حالياً": "In use now",
+  "عاينه على محلك": "Preview on your shop",
+  "استخدم هاد الشكل": "Use this look",
+  "المعاينة بتفتح صفحتك بالشكل الجديد بدون ما تغيّر إشي: الزباين بيضلوا يشوفوا الشكل الحالي لحد ما تكبس «استخدم هاد الشكل».": "The preview opens your page in the new look without changing anything: customers keep seeing the current look until you press \"Use this look\".",
+  "صار شكل صفحتك: :name": "Your page now uses: :name",
+  "الكلاسيكي": "Classic",
+  "المنيو الغامق المعروف: الأقسام على الجنب، والوجبات بكروت.": "The familiar dark menu: sections on the side, meals on cards.",
+  "نوار": "Noir",
+  "الوجبة هي البطل: عنوان ضخم، والوجبة بتنبني قدام الزبون طبقة طبقة وهو نازل بالصفحة، وبعدها المنيو كامل.": "The meal is the star: a huge headline, the meal put together layer by layer as the customer scrolls, then the full menu."
 }

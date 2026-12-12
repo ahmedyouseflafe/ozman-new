@@ -17,7 +17,7 @@ return [
                 'shops.view' => ['label' => 'عرض المتاجر وتفاصيلها', 'description' => 'مشاهدة قائمة المتاجر وملف كل متجر.', 'routes' => ['shops', 'shops.show', 'shops.ozman']],
                 'shops.create' => ['label' => 'إضافة متجر جديد', 'description' => 'إنشاء متجر وربطه بصاحب متجر أو بالجهة التي أضافته.', 'routes' => ['shops.create', 'shops.store']],
                 'shops.marketer_create' => ['label' => 'إضافة محل تابع للمسوّق', 'description' => 'للمسوّق: إنشاء محل يُنسب له وتصل طلباته إلى موزعه.', 'routes' => ['shops', 'shops.create', 'shops.store']],
-                'shops.edit' => ['label' => 'تعديل بيانات متجر', 'description' => 'تعديل متجر يقع ضمن نطاق هذا الحساب.', 'routes' => ['shops.edit', 'shops.update']],
+                'shops.edit' => ['label' => 'تعديل بيانات متجر', 'description' => 'تعديل متجر يقع ضمن نطاق هذا الحساب.', 'routes' => ['shops.edit', 'shops.update', 'shop-templates.index', 'shop-templates.update']],
                 'shops.delete' => ['label' => 'حذف متجر', 'description' => 'حذف متجر وبياناته المرتبطة؛ صلاحية حساسة.', 'routes' => ['shops.destroy']],
             ],
         ],

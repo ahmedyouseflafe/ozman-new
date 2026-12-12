@@ -63,6 +63,8 @@
     // 5) The shop itself.
     $myShop = [
         $item(route('shops.show', $shop), 'ti-building-store', 'بيانات '.$place, request()->routeIs('shops.show', 'shops.edit', 'dashboard.main'), ['shops.show']),
+        // The look of the public page, for the kinds of shop that have looks to pick from.
+        \App\Support\ShopTemplates::for($shop) === [] ? null : $item(route('shop-templates.index', $shop), 'ti-brush', 'شكل '.$place, request()->routeIs('shop-templates.*'), ['shop-templates.index']),
         $item($previewUrl, 'ti-eye', 'معاينة '.$place.' كزبون', false, ['products.preview']),
         $item(route('merchant-app.index'), 'ti-device-mobile-down', 'تطبيق '.$place, request()->routeIs('merchant-app.*')),
     ];

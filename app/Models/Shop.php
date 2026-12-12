@@ -44,6 +44,8 @@ class Shop extends Model
         'is_accepting_orders',
         'show_ozman_products',
         'loyalty_enabled',
+        'template',
+        'template_options',
     ];
 
     protected $casts = [
@@ -51,6 +53,7 @@ class Shop extends Model
         'is_accepting_orders' => 'boolean',
         'show_ozman_products' => 'boolean',
         'loyalty_enabled' => 'boolean',
+        'template_options' => 'array',
     ];
 
     protected $attributes = [

@@ -1142,6 +1142,10 @@ textarea.field {
     font-weight: 800;
 }
 
+/* Hidden when the meal has no preparation time (display:flex would show it anyway). */
+.modal-prep[hidden] {
+    display: none;
+}
 .modal-prep {
     display: flex;
     align-items: center;

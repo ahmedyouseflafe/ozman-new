@@ -244,8 +244,12 @@ function mount(el, options) {
     const chips = document.createElement('div'); chips.className = 'ozm-chips'; chips.setAttribute('role', 'group');
     if (options.chipsLabel) chips.setAttribute('aria-label', options.chipsLabel);
     const can3d = options.noCanvas !== true && webgl();
+    // A showcase (options.locked) only shows the meal: nothing can be taken out there, so no chips and no hint.
+    const locked = options.locked === true;
+    // options.assemble: the meal starts apart and is put together as assemble(0..1) is fed (a page ties it to its scroll).
+    let assembled = options.assemble === true ? 0 : null;
     if (can3d) { stage.append(tip); el.append(stage); }
-    el.append(chips);
+    if (!locked) el.append(chips);
     let tipTimer;
     const say = (text) => { tip.textContent = text; tip.classList.add('on'); clearTimeout(tipTimer); tipTimer = setTimeout(() => tip.classList.remove('on'), 1800); };
 
@@ -319,7 +323,7 @@ function mount(el, options) {
             spin = dragging.spin + dx * 0.012; lastInteract = performance.now();
         });
         const up = (e) => {
-            if (dragging && !dragging.moved) { const p = pick(e); if (p && !p.fixed) toggle(p.part); else if (p?.fixed) say(labels.core); }
+            if (dragging && !dragging.moved && !locked) { const p = pick(e); if (p && !p.fixed) toggle(p.part); else if (p?.fixed) say(labels.core); }
             dragging = null; lastInteract = performance.now();
         };
         stage.addEventListener('pointerup', up);
@@ -332,14 +336,22 @@ function mount(el, options) {
             if (!visible) return;
             if (!dragging && !still && now - lastInteract > 1600) spin += dt * 0.45;
             built.root.rotation.y = spin;
-            built.pieces.forEach((p) => {
+            const count = built.pieces.length;
+            built.pieces.forEach((p, i) => {
                 const goal = p.target?.out ? 1 : 0;
                 p.k += (goal - p.k) * Math.min(1, dt * 7);
-                if (built.stack) p.group.position.y += (p.target.y - p.group.position.y) * Math.min(1, dt * 8);
+                // Being put together: each part has its own stretch of the way, drops in from above and settles.
+                const q = assembled == null ? 1 : Math.max(0, Math.min(1, assembled * (count + 0.5) - i));
+                const drop = (1 - (1 - Math.pow(1 - q, 3))) * 2.4;
+                if (built.stack) {
+                    if (assembled == null) p.group.position.y += (p.target.y - p.group.position.y) * Math.min(1, dt * 8);
+                    else p.group.position.y = p.target.y + drop;
+                }
                 const side = p.k * 2.6;
                 p.group.position.x = p.home.x + side; p.group.position.z = p.home.z;
-                if (!built.stack) p.group.position.y = p.home.y + p.k * 0.8;
-                const fade = 1 - p.k;
+                if (!built.stack) p.group.position.y = p.home.y + p.k * 0.8 + drop;
+                if (assembled != null) p.group.rotation.z = (i % 2 ? 1 : -1) * 0.22 * (drop / 2.4);
+                const fade = (1 - p.k) * Math.min(1, q * 3);
                 p.group.traverse((o) => { if (o.material) o.material.opacity = Math.max(0, fade); });
                 p.group.visible = !p.hidden && fade > 0.02;
                 const st = shakeT.get(p);
@@ -347,18 +359,27 @@ function mount(el, options) {
             });
             const h = built.stack ? Math.max(0.6, built.height) : 0.6;
             const flat = !built.stack;
-            if (meal.shape === 'wrap') { camera.position.set(0, 2.1, 5.4); camera.lookAt(0, 0.55, 0); }
-            else { camera.position.set(0, flat ? 3.4 : h * 0.55 + 1.6, flat ? 3.9 : 4.6 + h * 0.6); camera.lookAt(0, flat ? 0.1 : h * 0.45, 0); }
+            const look = meal.shape === 'wrap' ? 0.55 : (flat ? 0.1 : h * 0.45);
+            if (meal.shape === 'wrap') camera.position.set(0, 2.1, 5.4);
+            else camera.position.set(0, flat ? 3.4 : h * 0.55 + 1.6, flat ? 3.9 : 4.6 + h * 0.6);
+            // A tall, narrow stage (a showcase on a phone) sees less to the sides: step back so the whole meal stays in view.
+            const back = Math.max(1, (flat ? 1.5 : 1.05) / camera.aspect);
+            if (back > 1) { camera.position.y = look + (camera.position.y - look) * back; camera.position.z *= back; }
+            camera.lookAt(0, look, 0);
             renderer.render(scene, camera);
         };
         frame = requestAnimationFrame(tick);
-        setTimeout(() => say(labels.hint), 600);
+        if (!locked) setTimeout(() => say(labels.hint), 600);
         cleanup = () => { cancelAnimationFrame(frame); ro.disconnect(); io.disconnect(); renderer.dispose(); renderer.domElement.remove(); };
     }
     drawChips();
     const api = {
         removed: () => [...removed],
         setRemoved(names) { removed.clear(); (names || []).forEach((n) => removed.add(n)); drawChips(); layout(); },
+        /** How far the meal is put together, 0 (apart) to 1 (whole); null goes back to the usual, whole meal. */
+        assemble(value) { assembled = value == null ? null : Math.max(0, Math.min(1, Number(value) || 0)); },
+        /** The parts in the order they land, for a page that names each one as it arrives. */
+        order: () => (built ? built.pieces.filter((p) => !p.hidden).map((p) => p.part.name) : meal.parts.map((p) => p.name)),
         destroy() { cleanup?.(); el.innerHTML = ''; },
     };
     return api;
