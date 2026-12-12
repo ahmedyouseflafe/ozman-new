@@ -55,17 +55,18 @@
         ['falafel', '#b98a4a'], ['fruit', '#e86a84'], ['cream', '#f3dfc0'], ['patty', '#c98a5a'], ['pepper', '#8fb46a'], ['lettuce', '#9fbf6a'], ['salad', '#9fbf6a'], ['pickle', '#a9b860']];
     const tintOf = (meal) => { const layers = (meal?.parts || []).map((part) => part.layer); return (TINT.find(([layer]) => layers.includes(layer)) || [0, '#e2c48f'])[1]; };
 
-    let current = -1, view = null, items = [], mode = 'none';
+    let current = -1, view = null, items = [], mode = 'none', pieces = [];
     const clear = () => { view?.destroy(); view = null; items = []; if (partsList) partsList.innerHTML = ''; if (stage3d) stage3d.innerHTML = ''; };
     const mount = (chapter) => {
         clear();
+        pieces = [];
         let meal = null;
         try { meal = JSON.parse(chapter.dataset.meal || 'null'); } catch (_) {}
         const image = chapter.dataset.image || '';
         visual?.style.setProperty('--nx-tint', tintOf(meal));
         mode = 'none';
-        // Best of all: the meal's photo cut into its parts. They start apart and come together as the page moves
-        // (each part's move is in the stylesheet, driven by --nx-p, so nothing is computed per frame here).
+        // Best of all: the meal's photo cut into its parts. The bottom one is there from the start, and the rest
+        // drop onto it one after the other as the page moves (see draw).
         let cut = null;
         try { cut = JSON.parse(chapter.dataset.layers || 'null'); } catch (_) {}
         const stack = layersBox?.firstElementChild;
@@ -78,7 +79,9 @@
                 img.alt = ''; img.decoding = 'async'; img.src = layer.src;
                 img.style.cssText = `left:${layer.x * 100}%;top:${layer.y * 100}%;width:${layer.w * 100}%;height:${layer.h * 100}%;--d:${(layer.dy / layer.h * 100).toFixed(2)}%`;
                 stack.append(img);
+                pieces.push(img);
             });
+            pieces.base = cut.base || 1;
             mode = 'layers';
         }
         // Then the meal's own photo: it is the real thing. Without one, the meal is put together in 3D from its parts.
@@ -163,6 +166,17 @@
             visual.style.opacity = String(Math.min(enter, 1 - leave));
             visual.style.transform = `translate3d(0, ${((1 - enter) * 40 - leave * 40).toFixed(1)}px, 0) scale(${(0.93 + 0.07 * enter - 0.06 * leave).toFixed(3)})`;
             visual.style.setProperty('--nx-p', built.toFixed(3));
+        }
+        if (mode === 'layers' && pieces.length) {
+            // One part at a time falls from above and lands on the ones before it: it speeds up on the way down
+            // and gives a little when it lands. The first parts (the meal's base) are in place from the start.
+            const base = Math.max(1, Math.min(pieces.length - 1, pieces.base || 1)), n = pieces.length - base + 1, fall = (pieces[0].parentElement?.clientHeight || 400) * 0.5;
+            pieces.forEach((img, i) => {
+                const raw = i < base ? 2 : (built * (n - 1 + 0.9) - (i - base)) / 1.5;
+                const q = clamp(raw), give = raw > 1 && raw < 1.35 ? Math.sin((raw - 1) / 0.35 * Math.PI) * 0.07 : 0;
+                img.style.opacity = String(clamp(q * 3.5));
+                img.style.transform = `translate3d(0, calc(var(--d) - ${((1 - q * q) * fall).toFixed(1)}px), 0) scale(${(1 + give * 0.6).toFixed(3)}, ${(1 - give).toFixed(3)})`;
+            });
         }
         if (mode === '3d' && view) {
             view.assemble(built);
