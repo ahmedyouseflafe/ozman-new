@@ -122,7 +122,7 @@
         const goal = target();
         if (shown == null) shown = goal;
         const before = shown;
-        shown += (goal - shown) * 0.14;
+        shown += (goal - shown) * 0.085;
         if (Math.abs(goal - shown) < 0.0004) shown = goal;
         const at = Math.min(chapters.length - 1, Math.floor(shown * chapters.length));
         const t = clamp(shown * chapters.length - at);
@@ -134,13 +134,13 @@
         const leave = last ? 0 : smooth((t - 0.9) / 0.1);
         if (visual) {
             visual.style.opacity = String(Math.min(enter, 1 - leave));
-            visual.style.transform = `translate3d(0, ${((1 - enter) * 64 - leave * 64).toFixed(1)}px, 0) scale(${(0.88 + 0.12 * enter - 0.1 * leave).toFixed(3)})`;
+            visual.style.transform = `translate3d(0, ${((1 - enter) * 40 - leave * 40).toFixed(1)}px, 0) scale(${(0.93 + 0.07 * enter - 0.06 * leave).toFixed(3)})`;
             visual.style.setProperty('--nx-p', built.toFixed(3));
         }
         if (mode === '3d' && view) {
             view.assemble(built);
             // The meal turns as the page moves, on top of its own slow turn.
-            view.turn((shown - before) * chapters.length * 3.4);
+            view.turn((shown - before) * chapters.length * 1.5);
             const n = items.length;
             items.forEach((li, i) => li.classList.toggle('in', built * (n + 0.5) - i > 0.6));
         }
@@ -161,7 +161,7 @@
         pin?.addEventListener('pointermove', (event) => {
             const box = pin.getBoundingClientRect();
             const x = (event.clientX - box.left) / box.width - 0.5, y = (event.clientY - box.top) / box.height - 0.5;
-            view?.tilt(y * 0.22, -x * 0.16);
+            view?.tilt(y * 0.12, -x * 0.09);
             pin.style.setProperty('--nx-mx', x.toFixed(3)); pin.style.setProperty('--nx-my', y.toFixed(3));
         });
         pin?.addEventListener('pointerleave', () => { view?.tilt(0, 0); pin.style.setProperty('--nx-mx', '0'); pin.style.setProperty('--nx-my', '0'); });

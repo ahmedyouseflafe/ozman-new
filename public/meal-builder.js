@@ -276,7 +276,7 @@ function mount(el, options) {
     let cleanup = null, renderer, scene, camera, built, frame, visible = true, spin = 0, dragging = null, lastInteract = 0, shakeT = new Map();
     // A showcase keeps the meal alive: it bobs, leans towards the pointer (tilt) and turns with the page's scroll (turn).
     let lean = [0, 0];
-    const back = (v) => 1 + 2.1 * Math.pow(v - 1, 3) + 1.1 * Math.pow(v - 1, 2);
+    const back = (v) => 1 + 1.5 * Math.pow(v - 1, 3) + 0.5 * Math.pow(v - 1, 2);
     const shake = (part) => { const p = built?.pieces.find((x) => x.part === part); if (p) shakeT.set(p, performance.now()); };
     const layout = () => {
         if (!built) return;
@@ -337,10 +337,10 @@ function mount(el, options) {
             frame = requestAnimationFrame(tick);
             const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
             if (!visible) return;
-            if (!dragging && !still && now - lastInteract > 1600) spin += dt * 0.45;
+            if (!dragging && !still && now - lastInteract > 1600) spin += dt * (locked ? 0.22 : 0.45);
             built.root.rotation.y = spin;
             if (locked) {
-                built.root.position.y = still ? 0 : Math.sin(now / 760) * 0.045;
+                built.root.position.y = still ? 0 : Math.sin(now / 1100) * 0.03;
                 built.root.rotation.x += (lean[0] - built.root.rotation.x) * Math.min(1, dt * 5);
                 built.root.rotation.z += (lean[1] - built.root.rotation.z) * Math.min(1, dt * 5);
             }
@@ -353,7 +353,7 @@ function mount(el, options) {
                 // It lands a touch too deep and springs back (and is stretched on the way down, pressed as it lands).
                 const landed = back(q);
                 const drop = (1 - landed) * 2.4;
-                if (assembled != null) p.group.scale.y = 1 + (1 - landed) * 0.3;
+                if (assembled != null) p.group.scale.y = 1 + (1 - landed) * 0.15;
                 if (built.stack) {
                     if (assembled == null) p.group.position.y += (p.target.y - p.group.position.y) * Math.min(1, dt * 8);
                     else p.group.position.y = p.target.y + drop;
@@ -361,7 +361,7 @@ function mount(el, options) {
                 const side = p.k * 2.6;
                 p.group.position.x = p.home.x + side; p.group.position.z = p.home.z;
                 if (!built.stack) p.group.position.y = p.home.y + p.k * 0.8 + drop;
-                if (assembled != null) p.group.rotation.z = (i % 2 ? 1 : -1) * 0.22 * (drop / 2.4);
+                if (assembled != null) p.group.rotation.z = (i % 2 ? 1 : -1) * 0.1 * (drop / 2.4);
                 const fade = (1 - p.k) * Math.min(1, q * 3);
                 p.group.traverse((o) => { if (o.material) o.material.opacity = Math.max(0, fade); });
                 p.group.visible = !p.hidden && fade > 0.02;
