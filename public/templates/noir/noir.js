@@ -170,14 +170,32 @@
             visual.style.transform = `translate3d(0, ${((1 - enter) * 40 - leave * 40).toFixed(1)}px, 0) scale(${(0.93 + 0.07 * enter - 0.06 * leave).toFixed(3)})`;
             visual.style.setProperty('--nx-p', built.toFixed(3));
         }
+        let falling = false;
         if (mode === 'layers' && pieces.length) {
             // One part at a time falls from above and lands on the ones before it: it speeds up on the way down
             // and gives a little when it lands. The first parts (the meal's base) are in place from the start.
-            const base = Math.max(1, Math.min(pieces.length - 1, pieces.base || 1)), n = pieces.length - base + 1, fall = (pieces[0].parentElement?.clientHeight || 400) * 0.5;
-            pieces.forEach((img) => {
+            // The scroll only says which parts are due; each fall takes its own time (about a second), however
+            // fast the page is moved, so a part is never snapped into place.
+            const now = performance.now(), dt = Math.min(0.05, (now - (pieces.clock || now)) / 1000);
+            pieces.clock = now;
+            const base = Math.max(1, Math.min(pieces.length - 1, pieces.base || 1)), n = pieces.length - base;
+            const due = clamp((t - 0.05) / 0.75) * (n + 0.2), fall = (pieces[0].parentElement?.clientHeight || 400) * 0.5;
+            const byOrder = pieces.slice().sort((x, y) => x.nxOrder - y.nxOrder);
+            byOrder.forEach((img, at) => {
                 const i = img.nxOrder;
-                const raw = i < base ? 2 : (built * (n - 1 + 0.9) - (i - base)) / 1.5;
-                const q = clamp(raw), give = raw > 1 && raw < 1.35 ? Math.sin((raw - 1) / 0.35 * Math.PI) * 0.07 : 0;
+                if (img.nxQ == null) img.nxQ = i < base ? 1 : 0;
+                let want = i < base ? 1 : clamp((due - (i - base)) / 0.8);
+                // A part waits its turn: it does not start down before the one under it is most of the way.
+                if (at > 0 && want > img.nxQ && byOrder[at - 1].nxQ < 0.62) want = img.nxQ;
+                const before = img.nxQ, step = dt / 1.05;
+                // Going down it follows the scroll but never faster than its own fall; going back up it lifts a bit quicker.
+                img.nxQ = want > before ? Math.min(want, before + step) : Math.max(want, before - step * 1.6);
+                if (img.nxQ >= 1 && before < 1) img.nxLand = now;
+                if (img.nxQ < 1 && due - (i - base) > 0) falling = true;
+                if (img.nxQ !== want) falling = true;
+                const q = img.nxQ, since = (now - (img.nxLand || -1e9)) / 280;
+                const give = q >= 1 && since < 1 ? Math.sin(since * Math.PI) * 0.07 : 0;
+                if (give) falling = true;
                 img.style.opacity = String(clamp(q * 3.5));
                 img.style.transform = `translate3d(0, calc(var(--d) - ${((1 - q * q) * fall).toFixed(1)}px), 0) scale(${(1 + give * 0.6).toFixed(3)}, ${(1 - give).toFixed(3)})`;
             });
@@ -191,7 +209,7 @@
         }
         pin?.classList.toggle('nx-end', last && t > 0.8);
         if (hint) hint.classList.toggle('off', shown > 0.012);
-        return shown !== goal;
+        return shown !== goal || falling;
     };
     const loop = () => {
         const moving = draw();

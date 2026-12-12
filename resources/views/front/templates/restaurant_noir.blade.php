@@ -14,7 +14,7 @@
     };
     $nxMoney = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
 @endphp
-<section class="nx" id="nxShow" style="--nx-n: {{ max(1, $showcase->count()) }}" aria-label="{{ $shop->name }}">
+<section @class(['nx', 'nx-long' => $showcase->contains(fn ($p) => ! empty($p->photo_layers['layers']))]) id="nxShow" style="--nx-n: {{ max(1, $showcase->count()) }}" aria-label="{{ $shop->name }}">
     <div class="nx-pin">
         <header class="nx-bar">
             <a class="nx-brand" href="{{ $shop->publicUrl() }}">

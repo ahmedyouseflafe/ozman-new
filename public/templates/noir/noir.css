@@ -248,3 +248,6 @@ body[data-template="noir"]:has(.cart[aria-hidden="false"]) :is(.oz-page-share, .
 .nx-layers-box[hidden] { display: none; }
 .nx-layers { position: relative; height: 88%; aspect-ratio: var(--r, 1); transform: translateY(calc(1.4 * var(--lift, 0%))) scale(1.4); }
 .nx-layers img { position: absolute; max-width: none; transform: translate3d(0, var(--d, 0%), 0); transform-origin: 50% 100%; will-change: transform, opacity; }
+
+/* A meal that is put together part by part needs a longer way to scroll, so the parts are not rushed. */
+.nx.nx-live.nx-long { height: calc(var(--nx-n) * 190vh + 100vh); }
