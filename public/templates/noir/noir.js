@@ -78,7 +78,9 @@
                 const img = new Image();
                 img.alt = ''; img.decoding = 'async'; img.src = layer.src;
                 img.style.cssText = `left:${layer.x * 100}%;top:${layer.y * 100}%;width:${layer.w * 100}%;height:${layer.h * 100}%;--d:${(layer.dy / layer.h * 100).toFixed(2)}%`;
-                if (index >= (cut.base || 1)) img.style.opacity = '0';
+                // The order parts land in is not always the order they are painted in (lettuce lands before the chicken that sits behind its leaves).
+                img.nxOrder = layer.order ?? index;
+                if (img.nxOrder >= (cut.base || 1)) img.style.opacity = '0';
                 stack.append(img);
                 pieces.push(img);
             });
@@ -172,7 +174,8 @@
             // One part at a time falls from above and lands on the ones before it: it speeds up on the way down
             // and gives a little when it lands. The first parts (the meal's base) are in place from the start.
             const base = Math.max(1, Math.min(pieces.length - 1, pieces.base || 1)), n = pieces.length - base + 1, fall = (pieces[0].parentElement?.clientHeight || 400) * 0.5;
-            pieces.forEach((img, i) => {
+            pieces.forEach((img) => {
+                const i = img.nxOrder;
                 const raw = i < base ? 2 : (built * (n - 1 + 0.9) - (i - base)) / 1.5;
                 const q = clamp(raw), give = raw > 1 && raw < 1.35 ? Math.sin((raw - 1) / 0.35 * Math.PI) * 0.07 : 0;
                 img.style.opacity = String(clamp(q * 3.5));

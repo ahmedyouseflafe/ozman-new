@@ -45,7 +45,7 @@
                         // The meal's photo cut into its parts: the real meal is put together on screen.
                         $nxLayers = is_array($product->photo_layers) && ! empty($product->photo_layers['layers'])
                             ? ['ratio' => (float) ($product->photo_layers['ratio'] ?? 1), 'lift' => (float) ($product->photo_layers['lift'] ?? 0), 'base' => (int) ($product->photo_layers['base'] ?? 1),
-                                'layers' => collect($product->photo_layers['layers'])->map(fn ($l) => ['src' => asset($l['src']), 'x' => $l['x'], 'y' => $l['y'], 'w' => $l['w'], 'h' => $l['h'], 'dy' => $l['dy']])->all()]
+                                'layers' => collect($product->photo_layers['layers'])->map(fn ($l) => ['src' => asset($l['src']), 'x' => $l['x'], 'y' => $l['y'], 'w' => $l['w'], 'h' => $l['h'], 'dy' => $l['dy'], 'order' => $l['order'] ?? null])->all()]
                             : null;
                     @endphp
                     <article @class(['nx-ch', 'on' => $loop->first]) data-nx-ch="{{ $product->id }}"
