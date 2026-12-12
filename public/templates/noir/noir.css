@@ -237,3 +237,7 @@ body[data-template="noir"] .restaurant-hero-layout[data-screen="off"] .hero { ma
 
 /* While the basket is open the side buttons step aside. */
 body[data-template="noir"]:has(.cart[aria-hidden="false"]) :is(.oz-page-share, .oz-shop-follow, .oz-shop-rating, .oz-shop-room) { visibility: hidden; }
+
+/* A meal's photo that is still on its way is not shown (the last meal's picture would be under the new name). */
+#nxPhoto { transition: opacity .35s ease; }
+#nxPhoto.wait { opacity: 0; transition: none; }

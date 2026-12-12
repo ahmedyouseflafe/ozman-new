@@ -43,6 +43,7 @@
 
     const stage3d = document.getElementById('nx3d');
     const photo = document.getElementById('nxPhoto');
+    document.querySelectorAll('[data-nx-ch][data-image]').forEach(ch => { if (ch.dataset.image) new Image().src = ch.dataset.image; });
     const partsList = document.getElementById('nxParts');
     const visual = root.querySelector('.nx-visual');
     const hint = root.querySelector('.nx-hint');
@@ -62,7 +63,11 @@
         visual?.style.setProperty('--nx-tint', tintOf(meal));
         mode = 'none';
         // The meal's own photo comes first: it is the real thing. Without one, the meal is put together in 3D from its parts.
-        if (image && photo) { photo.src = image; mode = 'photo'; }
+        if (image && photo) {
+            // The old meal's picture never stays under the new meal's name: it is hidden until the new one has arrived.
+            if (photo.getAttribute('src') !== image) { photo.classList.add('wait'); photo.src = image; }
+            mode = 'photo';
+        }
         if (mode === 'none' && meal?.parts?.length && window.OzmanMeal && stage3d) {
             view = window.OzmanMeal.mount(stage3d, { shape: meal.shape, parts: meal.parts, locked: true, assemble: true, height: stage3d.clientHeight || 420 });
             if (stage3d.querySelector('canvas')) {
@@ -78,6 +83,7 @@
     };
     // A photo on a white studio background sits on the page like a cut-out; any other photo keeps its frame.
     photo?.addEventListener('load', () => {
+        photo.classList.remove('wait');
         try {
             const c = document.createElement('canvas'); c.width = c.height = 24;
             const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(photo, 0, 0, 24, 24);
