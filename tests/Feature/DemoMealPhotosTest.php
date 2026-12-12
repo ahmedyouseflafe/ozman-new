@@ -51,7 +51,7 @@ class DemoMealPhotosTest extends TestCase
         // The same meal also gets its photo cut into parts, and the noir look puts them on the page.
         $cut = $chicken->fresh()->photo_layers;
         $this->assertCount(8, $cut['layers']);
-        $this->assertSame('storage/products/demo-meals/chicken-burger-layers/bun-bottom.webp', $cut['layers'][0]['src']);
+        $this->assertStringStartsWith('storage/products/demo-meals/chicken-burger-layers/bun-bottom.webp?v=', $cut['layers'][0]['src']);
         Storage::disk('public')->assertExists('products/demo-meals/chicken-burger-layers/bun-top.webp');
         $this->get('/restaurants/demo-restaurant?template=noir')->assertOk()->assertSee('data-layers=', false)->assertSee('chicken-burger-layers\/cheese.webp', false);
         Storage::disk('public')->assertExists('products/demo-meals/chicken-burger-cut.jpg');

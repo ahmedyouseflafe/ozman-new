@@ -88,7 +88,8 @@ class DemoMealPhotos extends Command
             foreach ($cut['layers'] as &$layer) {
                 $path = "products/demo-meals/{$folder}/{$layer['file']}";
                 Storage::disk('public')->put($path, file_get_contents(resource_path("demo/meals/{$folder}/{$layer['file']}")));
-                $layer = ['src' => 'storage/'.$path] + \Illuminate\Support\Arr::except($layer, 'file');
+                // The address changes with the picture, so a browser never keeps an older cut of the same part.
+                $layer = ['src' => 'storage/'.$path.'?v='.substr(md5_file(resource_path("demo/meals/{$folder}/{$layer['file']}")), 0, 8)] + \Illuminate\Support\Arr::except($layer, 'file');
             }
             unset($layer);
             $given = Product::whereHas('shop', fn ($q) => $q->where('slug', 'demo-restaurant'))->where('name', $name)->get()->each->update(['photo_layers' => $cut])->count();

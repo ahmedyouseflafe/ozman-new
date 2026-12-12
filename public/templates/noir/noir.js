@@ -74,10 +74,11 @@
         if (cut?.layers?.length && stack) {
             stack.style.setProperty('--r', String(cut.ratio || 1));
             stack.style.setProperty('--lift', ((cut.lift || 0) * -100).toFixed(2) + '%');
-            cut.layers.forEach((layer) => {
+            cut.layers.forEach((layer, index) => {
                 const img = new Image();
                 img.alt = ''; img.decoding = 'async'; img.src = layer.src;
                 img.style.cssText = `left:${layer.x * 100}%;top:${layer.y * 100}%;width:${layer.w * 100}%;height:${layer.h * 100}%;--d:${(layer.dy / layer.h * 100).toFixed(2)}%`;
+                if (index >= (cut.base || 1)) img.style.opacity = '0';
                 stack.append(img);
                 pieces.push(img);
             });
