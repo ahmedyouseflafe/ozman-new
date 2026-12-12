@@ -110,7 +110,7 @@
 @include('partials.motion')
 </head>
 
-<body data-template="{{ $template }}">
+<body data-template="{{ $template }}" @if($template === 'noir') data-fly-home="far" @endif>
     @php
         $restaurantProducts = $products
             ->map(function ($product) use ($products) {

@@ -452,7 +452,14 @@
         else { fly.style.right = 'auto'; fly.style.left = `${x}px`; }
     };
     // Her corner: the start side on wide screens; on phones the left, away from the share button and the type bubbles.
-    const flyHome = () => { flyRing.hidden = true; flyAt(window.innerWidth <= 600 || !rtl ? 8 : window.innerWidth - 84, window.innerHeight - 262); };
+    const flyHome = () => {
+        flyRing.hidden = true;
+        const wide = window.innerWidth > 600;
+        let right = wide && rtl;
+        // A page whose own buttons sit in her corner (a template's showcase: price and "add") sends her to the other side on wide screens.
+        if (wide && document.body.dataset.flyHome === 'far') right = !right;
+        flyAt(right ? window.innerWidth - 84 : 8, window.innerHeight - 262);
+    };
     const showFly = (on) => { fly.hidden = !on; if (on) { flyHome(); flyCount.hidden = basketCount.hidden; flyCount.textContent = basketCount.textContent; } else flyRing.hidden = true; };
     window.addEventListener('resize', () => { if (!fly.hidden && flyRing.hidden) flyHome(); });
     const visible = (el) => { if (!el || el.closest('#ozFly')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
