@@ -44,6 +44,8 @@
     const stage3d = document.getElementById('nx3d');
     const photo = document.getElementById('nxPhoto');
     document.querySelectorAll('[data-nx-ch][data-image]').forEach(ch => { if (ch.dataset.image) new Image().src = ch.dataset.image; });
+    document.querySelectorAll('[data-nx-ch][data-layers]').forEach(ch => { try { JSON.parse(ch.dataset.layers).layers.forEach(l => { new Image().src = l.src; }); } catch (_) {} });
+    const layersBox = document.getElementById('nxLayers');
     const partsList = document.getElementById('nxParts');
     const visual = root.querySelector('.nx-visual');
     const hint = root.querySelector('.nx-hint');
@@ -62,8 +64,25 @@
         const image = chapter.dataset.image || '';
         visual?.style.setProperty('--nx-tint', tintOf(meal));
         mode = 'none';
-        // The meal's own photo comes first: it is the real thing. Without one, the meal is put together in 3D from its parts.
-        if (image && photo) {
+        // Best of all: the meal's photo cut into its parts. They start apart and come together as the page moves
+        // (each part's move is in the stylesheet, driven by --nx-p, so nothing is computed per frame here).
+        let cut = null;
+        try { cut = JSON.parse(chapter.dataset.layers || 'null'); } catch (_) {}
+        const stack = layersBox?.firstElementChild;
+        if (stack) stack.innerHTML = '';
+        if (cut?.layers?.length && stack) {
+            stack.style.setProperty('--r', String(cut.ratio || 1));
+            stack.style.setProperty('--lift', ((cut.lift || 0) * -100).toFixed(2) + '%');
+            cut.layers.forEach((layer) => {
+                const img = new Image();
+                img.alt = ''; img.decoding = 'async'; img.src = layer.src;
+                img.style.cssText = `left:${layer.x * 100}%;top:${layer.y * 100}%;width:${layer.w * 100}%;height:${layer.h * 100}%;--d:${(layer.dy / layer.h * 100).toFixed(2)}%`;
+                stack.append(img);
+            });
+            mode = 'layers';
+        }
+        // Then the meal's own photo: it is the real thing. Without one, the meal is put together in 3D from its parts.
+        if (mode === 'none' && image && photo) {
             // The old meal's picture never stays under the new meal's name: it is hidden until the new one has arrived.
             if (photo.getAttribute('src') !== image) { photo.classList.add('wait'); photo.src = image; }
             mode = 'photo';
@@ -77,6 +96,7 @@
             } else { view.destroy(); view = null; }
         }
         if (photo) photo.hidden = mode !== 'photo';
+        if (layersBox) layersBox.hidden = mode !== 'layers';
         if (stage3d) stage3d.hidden = mode !== '3d';
         if (partsList) partsList.hidden = mode !== '3d';
         visual?.classList.toggle('is-empty', mode === 'none');

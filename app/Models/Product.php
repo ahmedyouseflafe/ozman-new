@@ -64,6 +64,7 @@ class Product extends Model
         'sku',
         'barcode',
         'main_image',
+        'photo_layers',
         'video',
         'model_3d',
         'model_3d_size',
@@ -74,6 +75,7 @@ class Product extends Model
     ];
 
     protected $casts = [
+        'photo_layers' => 'array',
         'model_3d_size' => 'array',
         'price' => 'decimal:2',
         'discount_price' => 'decimal:2',

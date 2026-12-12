@@ -32,6 +32,11 @@ class DemoMealPhotos extends Command
         'برغر دجاج كرسبي' => 'chicken-burger-cut.jpg',
     ];
 
+    /** Demo meal name => a folder in resources/demo/meals with the meal's photo cut into its parts (layers.json + one picture each). */
+    private const LAYERS = [
+        'برغر دجاج كرسبي' => 'chicken-burger-layers',
+    ];
+
     public function handle(): int
     {
         if (app()->environment('production')) {
@@ -59,7 +64,13 @@ class DemoMealPhotos extends Command
                     return;
                 }
                 $id = self::PHOTOS[$product->name];
-                $response = Http::timeout(40)->get("https://images.pexels.com/photos/{$id}/pexels-photo-{$id}.jpeg", ['auto' => 'compress', 'cs' => 'tinysrgb', 'w' => 1200]);
+                try {
+                    $response = Http::timeout(40)->get("https://images.pexels.com/photos/{$id}/pexels-photo-{$id}.jpeg", ['auto' => 'compress', 'cs' => 'tinysrgb', 'w' => 1200]);
+                } catch (\Throwable $e) {
+                    $this->warn("No photo for {$product->name}: the photo site could not be reached.");
+
+                    return;
+                }
                 $bytes = $response->body();
                 // Only a real JPEG is kept: an error page or anything else leaves the meal as it was.
                 if ($response->failed() || ! str_starts_with($bytes, "\xFF\xD8\xFF") || strlen($bytes) > 3_000_000) {
@@ -72,6 +83,17 @@ class DemoMealPhotos extends Command
                 $product->update(['main_image' => 'storage/'.$path]);
                 $done++;
             });
+        foreach (self::LAYERS as $name => $folder) {
+            $cut = json_decode(file_get_contents(resource_path("demo/meals/{$folder}/layers.json")), true);
+            foreach ($cut['layers'] as &$layer) {
+                $path = "products/demo-meals/{$folder}/{$layer['file']}";
+                Storage::disk('public')->put($path, file_get_contents(resource_path("demo/meals/{$folder}/{$layer['file']}")));
+                $layer = ['src' => 'storage/'.$path] + \Illuminate\Support\Arr::except($layer, 'file');
+            }
+            unset($layer);
+            $given = Product::whereHas('shop', fn ($q) => $q->where('slug', 'demo-restaurant'))->where('name', $name)->get()->each->update(['photo_layers' => $cut])->count();
+            $this->info("Meals cut into parts: {$given}");
+        }
         $this->info("Meal photos given: {$done}");
 
         return self::SUCCESS;

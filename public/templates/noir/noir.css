@@ -241,3 +241,10 @@ body[data-template="noir"]:has(.cart[aria-hidden="false"]) :is(.oz-page-share, .
 /* A meal's photo that is still on its way is not shown (the last meal's picture would be under the new name). */
 #nxPhoto { transition: opacity .35s ease; }
 #nxPhoto.wait { opacity: 0; transition: none; }
+
+/* A meal's photo cut into its parts: apart at first, and --nx-p (0 to 1) brings each part down by its own distance
+   while the whole meal comes closer. */
+.nx-layers-box { position: absolute; inset: 0; inset-inline-end: var(--nx-gut); display: grid; place-items: center; }
+.nx-layers-box[hidden] { display: none; }
+.nx-layers { position: relative; height: 88%; aspect-ratio: var(--r, 1); transform: translateY(calc(var(--nx-p, 1) * 1.4 * var(--lift, 0%))) scale(calc(1 + 0.4 * var(--nx-p, 1))); will-change: transform; }
+.nx-layers img { position: absolute; max-width: none; transform: translate3d(0, calc(var(--nx-p, 1) * var(--d, 0%)), 0); will-change: transform; filter: drop-shadow(0 calc((1 - var(--nx-p, 1)) * 10px) calc((1 - var(--nx-p, 1)) * 10px) rgba(29, 23, 18, 0.22)); }

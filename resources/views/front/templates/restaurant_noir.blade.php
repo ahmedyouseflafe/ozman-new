@@ -42,9 +42,15 @@
                     @php
                         $nxPrice = (float) ($product->discount_price ?: $product->price);
                         $nxMeal = \App\Services\Products\MealParts::forCustomers($product);
+                        // The meal's photo cut into its parts: the real meal is put together on screen.
+                        $nxLayers = is_array($product->photo_layers) && ! empty($product->photo_layers['layers'])
+                            ? ['ratio' => (float) ($product->photo_layers['ratio'] ?? 1), 'lift' => (float) ($product->photo_layers['lift'] ?? 0),
+                                'layers' => collect($product->photo_layers['layers'])->map(fn ($l) => ['src' => asset($l['src']), 'x' => $l['x'], 'y' => $l['y'], 'w' => $l['w'], 'h' => $l['h'], 'dy' => $l['dy']])->all()]
+                            : null;
                     @endphp
                     <article @class(['nx-ch', 'on' => $loop->first]) data-nx-ch="{{ $product->id }}"
                         @if($nxMeal) data-meal='@json($nxMeal)' @endif
+                        @if($nxLayers) data-layers='@json($nxLayers)' @endif
                         @if($product->main_image) data-image="{{ asset($product->main_image) }}" @endif>
                         <p class="nx-kicker"><b>{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}</b><span>{{ $product->category?->localized('name') }}</span>@if($product->discount_price)<em>{{ $nxCopy['offer'] }}</em>@endif</p>
                         <h2 class="nx-title"><span>{{ $nxHeadlines[$product->id][0] ?? '' }}</span>@if(filled($nxHeadlines[$product->id][1] ?? ''))<span>{{ $nxHeadlines[$product->id][1] }}</span>@endif</h2>
@@ -71,6 +77,7 @@
                     <div class="nx-disc"></div>
                     <div class="nx-3d" id="nx3d"></div>
                     <img class="nx-photo" id="nxPhoto" alt="" hidden>
+                    <div class="nx-layers-box" id="nxLayers" hidden><div class="nx-layers"></div></div>
                     <ol class="nx-parts" id="nxParts" data-label="{{ $nxCopy['inside'] }}"></ol>
                 </div>
             @endif
