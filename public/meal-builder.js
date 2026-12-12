@@ -274,6 +274,9 @@ function mount(el, options) {
     };
 
     let cleanup = null, renderer, scene, camera, built, frame, visible = true, spin = 0, dragging = null, lastInteract = 0, shakeT = new Map();
+    // A showcase keeps the meal alive: it bobs, leans towards the pointer (tilt) and turns with the page's scroll (turn).
+    let lean = [0, 0];
+    const back = (v) => 1 + 2.1 * Math.pow(v - 1, 3) + 1.1 * Math.pow(v - 1, 2);
     const shake = (part) => { const p = built?.pieces.find((x) => x.part === part); if (p) shakeT.set(p, performance.now()); };
     const layout = () => {
         if (!built) return;
@@ -336,13 +339,21 @@ function mount(el, options) {
             if (!visible) return;
             if (!dragging && !still && now - lastInteract > 1600) spin += dt * 0.45;
             built.root.rotation.y = spin;
+            if (locked) {
+                built.root.position.y = still ? 0 : Math.sin(now / 760) * 0.045;
+                built.root.rotation.x += (lean[0] - built.root.rotation.x) * Math.min(1, dt * 5);
+                built.root.rotation.z += (lean[1] - built.root.rotation.z) * Math.min(1, dt * 5);
+            }
             const count = built.pieces.length;
             built.pieces.forEach((p, i) => {
                 const goal = p.target?.out ? 1 : 0;
                 p.k += (goal - p.k) * Math.min(1, dt * 7);
                 // Being put together: each part has its own stretch of the way, drops in from above and settles.
                 const q = assembled == null ? 1 : Math.max(0, Math.min(1, assembled * (count + 0.5) - i));
-                const drop = (1 - (1 - Math.pow(1 - q, 3))) * 2.4;
+                // It lands a touch too deep and springs back (and is stretched on the way down, pressed as it lands).
+                const landed = back(q);
+                const drop = (1 - landed) * 2.4;
+                if (assembled != null) p.group.scale.y = 1 + (1 - landed) * 0.3;
                 if (built.stack) {
                     if (assembled == null) p.group.position.y += (p.target.y - p.group.position.y) * Math.min(1, dt * 8);
                     else p.group.position.y = p.target.y + drop;
@@ -363,8 +374,8 @@ function mount(el, options) {
             if (meal.shape === 'wrap') camera.position.set(0, 2.1, 5.4);
             else camera.position.set(0, flat ? 3.4 : h * 0.55 + 1.6, flat ? 3.9 : 4.6 + h * 0.6);
             // A tall, narrow stage (a showcase on a phone) sees less to the sides: step back so the whole meal stays in view.
-            const back = Math.max(1, (flat ? 1.5 : 1.05) / camera.aspect);
-            if (back > 1) { camera.position.y = look + (camera.position.y - look) * back; camera.position.z *= back; }
+            const pull = Math.max(1, (flat ? 1.5 : 1.05) / camera.aspect);
+            if (pull > 1) { camera.position.y = look + (camera.position.y - look) * pull; camera.position.z *= pull; }
             camera.lookAt(0, look, 0);
             renderer.render(scene, camera);
         };
@@ -378,6 +389,10 @@ function mount(el, options) {
         setRemoved(names) { removed.clear(); (names || []).forEach((n) => removed.add(n)); drawChips(); layout(); },
         /** How far the meal is put together, 0 (apart) to 1 (whole); null goes back to the usual, whole meal. */
         assemble(value) { assembled = value == null ? null : Math.max(0, Math.min(1, Number(value) || 0)); },
+        /** Turns the meal by this much more (radians): a page feeds it its scroll, so the meal turns as the page moves. */
+        turn(by) { spin += Number(by) || 0; },
+        /** Leans the meal a little (radians, forwards and sideways): a page feeds it where the pointer is. */
+        tilt(forwards, sideways) { lean = [Number(forwards) || 0, Number(sideways) || 0]; },
         /** The parts in the order they land, for a page that names each one as it arrives. */
         order: () => (built ? built.pieces.filter((p) => !p.hidden).map((p) => p.part.name) : meal.parts.map((p) => p.name)),
         destroy() { cleanup?.(); el.innerHTML = ''; },

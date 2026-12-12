@@ -47,9 +47,10 @@
     const visual = root.querySelector('.nx-visual');
     const hint = root.querySelector('.nx-hint');
     // The disc behind the meal takes a colour from what is in it.
-    const TINT = { cheese: '#f0b93a', tomato: '#e4573d', lettuce: '#86b454', salad: '#86b454', fish: '#f0a07c', chicken: '#e2a55a', falafel: '#b98a4a',
-        fruit: '#e86a84', cream: '#f3dfc0', pepper: '#6aa84f', corn: '#f0cf4a', fries: '#f0c04b', egg: '#f5d76e', pickle: '#9bb04a' };
-    const tintOf = (meal) => { for (const part of meal?.parts || []) if (TINT[part.layer]) return TINT[part.layer]; return '#e2c48f'; };
+    // Warm colours first: a meal's cheese or tomato suits the paper better than its lettuce.
+    const TINT = [['cheese', '#f0b93a'], ['tomato', '#e4573d'], ['chicken', '#e2a55a'], ['fish', '#f0a07c'], ['fries', '#f0c04b'], ['egg', '#f5d76e'], ['corn', '#f0cf4a'],
+        ['falafel', '#b98a4a'], ['fruit', '#e86a84'], ['cream', '#f3dfc0'], ['patty', '#c98a5a'], ['pepper', '#8fb46a'], ['lettuce', '#9fbf6a'], ['salad', '#9fbf6a'], ['pickle', '#a9b860']];
+    const tintOf = (meal) => { const layers = (meal?.parts || []).map((part) => part.layer); return (TINT.find(([layer]) => layers.includes(layer)) || [0, '#e2c48f'])[1]; };
 
     let current = -1, view = null, items = [], mode = 'none';
     const clear = () => { view?.destroy(); view = null; items = []; if (partsList) partsList.innerHTML = ''; if (stage3d) stage3d.innerHTML = ''; };
@@ -88,7 +89,7 @@
                 const i = (y * 24 + x) * 4, max = Math.max(d[i], d[i + 1], d[i + 2]), min = Math.min(d[i], d[i + 1], d[i + 2]);
                 if (max - min > 40) { r += d[i]; gr += d[i + 1]; b += d[i + 2]; n++; }
             }
-            if (n > 8) visual?.style.setProperty('--nx-tint', `rgb(${Math.round(r / n)}, ${Math.round(gr / n)}, ${Math.round(b / n)})`);
+            if (n > 8) { const tint = `rgb(${Math.round(r / n)}, ${Math.round(gr / n)}, ${Math.round(b / n)})`; visual?.style.setProperty('--nx-tint', tint); pin?.style.setProperty('--nx-tint', tint); }
         } catch (_) { photo.classList.remove('cut'); }
     });
 
@@ -101,38 +102,71 @@
         let size = parseFloat(getComputedStyle(title).fontSize), guard = 0;
         while (title.scrollWidth > room + 1 && size > 34 && guard++ < 30) { size *= 0.95; title.style.fontSize = size + 'px'; }
     };
+    const pin = root.querySelector('.nx-pin');
     const show = (index) => {
         current = index;
-        chapters.forEach((chapter, i) => chapter.classList.toggle('on', i === index));
+        // Meals already passed leave upwards, the ones to come wait below: the words move the way the page does.
+        chapters.forEach((chapter, i) => { chapter.classList.toggle('on', i === index); chapter.classList.toggle('past', i < index); });
         fit(chapters[index]);
         dots.forEach((dot, i) => { dot.classList.toggle('on', i === index); dot.setAttribute('aria-selected', String(i === index)); });
         mount(chapters[index]);
+        // The paper takes a breath of the meal's colour.
+        pin?.style.setProperty('--nx-tint', visual ? getComputedStyle(visual).getPropertyValue('--nx-tint').trim() || '#e2c48f' : '#e2c48f');
     };
 
-    let queued = false;
-    const frame = () => {
-        queued = false;
-        const way = travel();
-        const progress = way > 0 ? clamp((window.scrollY - top()) / way) : 0;
-        const at = Math.min(chapters.length - 1, Math.floor(progress * chapters.length));
-        const t = clamp(progress * chapters.length - at);
+    // The page's scroll is followed softly (a wheel moves in steps, a finger lets go): what is drawn eases after it,
+    // so the meal is put together in one flowing move. The loop only runs while the showcase is on screen.
+    let shown = null, running = false, onScreen = true;
+    const target = () => { const way = travel(); return way > 0 ? clamp((window.scrollY - top()) / way) : 0; };
+    const draw = () => {
+        const goal = target();
+        if (shown == null) shown = goal;
+        const before = shown;
+        shown += (goal - shown) * 0.14;
+        if (Math.abs(goal - shown) < 0.0004) shown = goal;
+        const at = Math.min(chapters.length - 1, Math.floor(shown * chapters.length));
+        const t = clamp(shown * chapters.length - at);
         if (at !== current) show(at);
-        // Each meal: comes in, is put together, stays whole for a moment, and leaves (the last one stays).
-        const built = smooth((t - 0.06) / 0.62);
+        // Each meal: rises in, is put together, stays whole for a moment, and lifts away (the last one stays).
+        const built = smooth((t - 0.1) / 0.6);
         const last = at === chapters.length - 1;
-        const fade = Math.min(smooth(t / 0.07 + (at === 0 ? 1 : 0)), last ? 1 : 1 - smooth((t - 0.93) / 0.07));
-        if (visual) { visual.style.opacity = String(fade); visual.style.setProperty('--nx-p', built.toFixed(3)); }
+        const enter = at === 0 ? 1 : smooth(t / 0.12);
+        const leave = last ? 0 : smooth((t - 0.9) / 0.1);
+        if (visual) {
+            visual.style.opacity = String(Math.min(enter, 1 - leave));
+            visual.style.transform = `translate3d(0, ${((1 - enter) * 64 - leave * 64).toFixed(1)}px, 0) scale(${(0.88 + 0.12 * enter - 0.1 * leave).toFixed(3)})`;
+            visual.style.setProperty('--nx-p', built.toFixed(3));
+        }
         if (mode === '3d' && view) {
             view.assemble(built);
+            // The meal turns as the page moves, on top of its own slow turn.
+            view.turn((shown - before) * chapters.length * 3.4);
             const n = items.length;
-            items.forEach((li, i) => li.classList.toggle('in', built * (n + 0.5) - i > 0.55));
+            items.forEach((li, i) => li.classList.toggle('in', built * (n + 0.5) - i > 0.6));
         }
-        if (hint) hint.classList.toggle('off', progress > 0.015);
+        pin?.classList.toggle('nx-end', last && t > 0.8);
+        if (hint) hint.classList.toggle('off', shown > 0.012);
+        return shown !== goal;
     };
-    const queue = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+    const loop = () => {
+        const moving = draw();
+        if (onScreen && (moving || mode === '3d')) requestAnimationFrame(loop); else running = false;
+    };
+    const queue = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', () => { if (current >= 0) fit(chapters[current]); queue(); });
+    new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; if (onScreen) queue(); }).observe(root);
+    // With a mouse the meal leans a little towards the pointer.
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        pin?.addEventListener('pointermove', (event) => {
+            const box = pin.getBoundingClientRect();
+            const x = (event.clientX - box.left) / box.width - 0.5, y = (event.clientY - box.top) / box.height - 0.5;
+            view?.tilt(y * 0.22, -x * 0.16);
+            pin.style.setProperty('--nx-mx', x.toFixed(3)); pin.style.setProperty('--nx-my', y.toFixed(3));
+        });
+        pin?.addEventListener('pointerleave', () => { view?.tilt(0, 0); pin.style.setProperty('--nx-mx', '0'); pin.style.setProperty('--nx-my', '0'); });
+    }
     // The 3D drawing loads as a module after this file: once it is there, the current meal is drawn again in 3D.
     if (!window.OzmanMeal) window.addEventListener('ozmeal:ready', () => { current = -1; queue(); }, { once: true });
-    frame();
+    queue();
 })();
