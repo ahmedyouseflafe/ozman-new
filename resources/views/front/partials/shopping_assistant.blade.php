@@ -73,7 +73,7 @@
         close: @json(__('سكّر')), addIt: @json(__('أضف للسلة')), openIt: @json(__('افتح الصفحة')), added: @json(__('انضاف ✓')),
         reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
-        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), sending: @json(__('عم ببعت…')),
+        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), phone: @json(__('رقم جوالك، عشان المحل يتواصل معك')), needPhone: @json(__('اكتب رقم جوالك عشان نبعت الطلب.')), sending: @json(__('عم ببعت…')),
         sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
         flyHello: @json(__('أهلين! أنا :name 🌸 اكبسني واحكيلي شو بدك', ['name' => $saName])),
         notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
@@ -112,6 +112,8 @@
     const BK = 'ozFullaBasket';
     const basketBox = document.getElementById('ozSaBasket'), basketBtn = document.getElementById('ozSaBasketBtn'), basketCount = document.getElementById('ozSaBasketCount');
     let basket = [];
+    // An account made without a phone number: the basket asks for it once (the shop needs it to reach the customer).
+    let knownPhone = @json(filled(auth()->user()?->phone));
     try { const kept = JSON.parse(localStorage.getItem(BK) || '[]'); if (Array.isArray(kept)) basket = kept.filter((l) => l && l.product_id && l.shop?.id); } catch (e) {}
     const list = (v) => (Array.isArray(v) ? v : []).map(String).sort().join(',');
     const sameLine = (a, b) => a.product_id === b.product_id && (a.variant_id || null) === (b.variant_id || null) && (a.size || '') === (b.size || '') && (a.color || '') === (b.color || '')
@@ -195,6 +197,7 @@
                 + `<div class="oz-sa-bk-send"><label><input type="radio" name="t${g.shop.id}" value="pickup" checked> ${esc(T.pickup)}</label>`
                 + `<label><input type="radio" name="t${g.shop.id}" value="delivery"> ${esc(T.delivery)}</label>`
                 + `<input type="text" class="oz-sa-bk-address" maxlength="500" placeholder="${esc(T.address)}" aria-label="${esc(T.address)}" hidden>`
+                + (knownPhone ? '' : `<input type="tel" class="oz-sa-bk-address oz-sa-bk-phone" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="30" placeholder="${esc(T.phone)}" aria-label="${esc(T.phone)}">`)
                 + `<button type="button" class="oz-sa-bk-go">${esc(T.sendShop)} · ${esc(money(total))}</button><small>${esc(T.payOnPickup)}</small></div></section>`;
         }).join('');
         drawBasketPics();
@@ -218,26 +221,35 @@
         }
         if (go) {
             const box = go.closest('[data-shop]'), type = box.querySelector('input[type=radio]:checked')?.value || 'pickup';
-            const address = box.querySelector('.oz-sa-bk-address').value.trim();
-            if (type === 'delivery' && !address) { box.querySelector('.oz-sa-bk-address').focus(); note(T.needAddress, 'oz-sa-error'); return; }
-            sendShop(Number(box.dataset.shop), basket.filter((l) => l.shop.id === Number(box.dataset.shop)).map((l) => l.key), type, address, go);
+            const address = box.querySelector('.oz-sa-bk-address:not(.oz-sa-bk-phone)').value.trim();
+            if (type === 'delivery' && !address) { box.querySelector('.oz-sa-bk-address:not(.oz-sa-bk-phone)').focus(); note(T.needAddress, 'oz-sa-error'); return; }
+            const phoneBox = box.querySelector('.oz-sa-bk-phone'), phone = phoneBox?.value.trim() || '';
+            if (phoneBox && !phone) { phoneBox.focus(); note(T.needPhone, 'oz-sa-error'); return; }
+            sendShop(Number(box.dataset.shop), basket.filter((l) => l.shop.id === Number(box.dataset.shop)).map((l) => l.key), type, address, go, phone);
         }
     });
     basketBox.addEventListener('change', (e) => {
-        if (e.target.type === 'radio') e.target.closest('[data-shop]').querySelector('.oz-sa-bk-address').hidden = e.target.value !== 'delivery';
+        if (e.target.type === 'radio') e.target.closest('[data-shop]').querySelector('.oz-sa-bk-address:not(.oz-sa-bk-phone)').hidden = e.target.value !== 'delivery';
     });
     basketBtn.addEventListener('click', () => {
         basketBox.hidden = !basketBox.hidden; basketBtn.setAttribute('aria-expanded', String(!basketBox.hidden)); drawBasket();
     });
     // Sends the chosen lines of one shop as one order (pickup unless an address is given); the rest stays.
-    async function sendShop(shopId, keys, type = 'pickup', address = '', button = null) {
+    async function sendShop(shopId, keys, type = 'pickup', address = '', button = null, phone = '') {
         const lines = basket.filter((l) => l.shop.id === shopId && keys.includes(l.key));
         if (!lines.length) return null;
+        // Asked to send by voice, and the shop has no number to reach the customer: the basket opens on the field for it.
+        if (!knownPhone && !phone) {
+            if (basketBox.hidden) basketBtn.click();
+            basketBox.querySelector('.oz-sa-bk-phone')?.focus(); note(T.needPhone, 'oz-sa-error');
+            return null;
+        }
         if (button) { button.disabled = true; button.textContent = T.sending; }
         try {
-            const data = await post(urls.order(shopId, lines[0].shop.type === 'restaurant'), {order_type: type, customer_address: address || undefined,
+            const data = await post(urls.order(shopId, lines[0].shop.type === 'restaurant'), {order_type: type, customer_address: address || undefined, customer_phone: phone || undefined,
                 items: lines.map((l) => ({product_id: l.product_id, qty: l.qty, variant_id: l.variant_id || undefined, size: l.size || undefined, color: l.color || undefined,
                     excluded: l.excluded?.length ? l.excluded : undefined, addons: l.addons?.length ? l.addons : undefined, choices: l.choices?.length ? l.choices : undefined}))});
+            if (phone) knownPhone = true;
             basket = basket.filter((l) => !lines.includes(l)); saveBasket();
             note(T.sent.replace('__SHOP__', lines[0].shop.name).replace('__NUMBER__', data.order_number || ''), 'oz-sa-note ok');
             return data;

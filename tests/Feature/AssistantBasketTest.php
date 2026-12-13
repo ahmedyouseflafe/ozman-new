@@ -158,6 +158,14 @@ class AssistantBasketTest extends TestCase
         $this->assertSame(['بصل'], $order->items[0]['excluded']);
         $this->assertSame('عصير برتقال', $order->items[0]['choices'][0]['options'][0]['name']);
 
+        // An account made without a phone gives it with its first order, and it is kept.
+        $new = User::factory()->create(['role' => 'customer', 'is_active' => true, 'phone' => null]);
+        $line = ['product_id' => $burger->id, 'qty' => 1, 'size' => 'عادي', 'choices' => $shown['choices']];
+        $this->actingAs($new)->postJson(route('customer-assistant.orders.restaurant', $grill), ['order_type' => 'pickup', 'items' => [$line]])->assertStatus(422);
+        $this->assertNull($new->fresh()->phone);
+        $this->actingAs($new)->postJson(route('customer-assistant.orders.restaurant', $grill), ['order_type' => 'pickup', 'customer_phone' => '0599123456', 'items' => [$line]])->assertOk();
+        $this->assertSame('0599123456', $new->fresh()->phone);
+
         // An app that doesn't take choices yet keeps the old way: such a meal is picked on its page.
         $tools->mealChoices = false;
         $cards = [];

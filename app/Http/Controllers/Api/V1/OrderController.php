@@ -48,6 +48,7 @@ class OrderController extends Controller
         $payload = $response->getData(true);
         $orderId = $payload['order_id'] ?? null;
         if ($orderId) {
+            $this->keepPhone($request);
             FrontOrder::whereKey($orderId)->whereNull('user_id')->update(['user_id' => $user->id]);
             $payload['total'] = Presenter::price(FrontOrder::find($orderId)->total);
             if (empty($payload['coupon_error'])) {
@@ -57,6 +58,15 @@ class OrderController extends Controller
         }
 
         return $response;
+    }
+
+    /** An account without a phone number keeps the one its first order was sent with, so it is asked for once. */
+    private function keepPhone(Request $request): void
+    {
+        $user = $request->user();
+        if ($user && blank($user->phone) && filled($request->input('customer_phone'))) {
+            $user->forceFill(['phone' => mb_substr(trim((string) $request->input('customer_phone')), 0, 30)])->save();
+        }
     }
 
     /** Every shop type except restaurants (they have their own kitchen flow above). */
@@ -93,6 +103,7 @@ class OrderController extends Controller
         $token = $token && PushDevice::where('token', $token)->exists() ? $token : null;
 
         $order = $orders->place($shop, $user, $data, $token, $coupon);
+        $this->keepPhone($request);
 
         return response()->json([
             'ok' => true,

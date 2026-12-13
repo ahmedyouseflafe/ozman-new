@@ -2035,5 +2035,7 @@
   "الزبون اللي بيفتح صفحتك بلغة ثانية بيشوف كلامك بلغته. إذا تركتها فاضية بيشوف نفس الكلام اللي فوق.": "A customer who opens your page in another language sees your words in it. Left empty, they see the words above.",
   "صورة لمحلك أو لأطيب صحن عندك، أو فيديو قصير بدون صوت. الطولي أحلى من العرضي. لحد :max ميغا.": "A picture of your place or your best dish, or a short silent video. Tall works better than wide. Up to :max MB.",
   "الصورة أو الفيديو أكبر من :max ميغا.": "The picture or video is over :max MB.",
-  "الملف أكبر من :max ميغا. اختار ملف أصغر.": "The file is over :max MB. Pick a smaller one."
+  "الملف أكبر من :max ميغا. اختار ملف أصغر.": "The file is over :max MB. Pick a smaller one.",
+  "رقم جوالك، عشان المحل يتواصل معك": "Your phone number, so the shop can reach you",
+  "اكتب رقم جوالك عشان نبعت الطلب.": "Enter your phone number to send the order."
 }
