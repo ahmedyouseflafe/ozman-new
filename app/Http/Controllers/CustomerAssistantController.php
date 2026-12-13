@@ -65,6 +65,13 @@ class CustomerAssistantController extends Controller
             'page.trail.*' => ['string', 'max:140'],
             'page.coaching' => ['nullable', 'string', 'max:200'],
             // A meal's options window open on the page, and what is ticked in it.
+            // What can be pressed or filled on their screen now, so she can do it for them.
+            'page.controls' => ['nullable', 'array', 'max:70'],
+            'page.controls.*.id' => ['required', 'string', 'regex:/^c\d{1,3}$/'],
+            'page.controls.*.kind' => ['required', 'string', 'in:button,link,text,radio,checkbox,select'],
+            'page.controls.*.label' => ['nullable', 'string', 'max:90'],
+            'page.controls.*.state' => ['nullable', 'string', 'max:90'],
+            'page.controls.*.ask' => ['nullable', 'boolean'],
             'page.sheet' => ['nullable', 'array'],
             'page.sheet.product_id' => ['nullable', 'integer'],
             'page.sheet.name' => ['nullable', 'string', 'max:120'],

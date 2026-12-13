@@ -82,7 +82,7 @@
         micDenied: @json(__('الميكروفون مسكّر لهالموقع. اكبس على القفل جنب عنوان الموقع واسمح بالميكروفون، وبعدين اكبسني.')),
         micMissing: @json(__('ما لقيت ميكروفون على هالجهاز.')),
         micSilent: @json(__('ما عم يوصلني صوت 🎙️ تأكد إن الميكروفون شغال، أو اكتبلي 💬')),
-        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')),
+        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
         without: @json(__('بدون')), mealBack: @json(__('رجّعت')), mealCore: @json(__('هاد أساسي بالوجبة')), mealHint: @json(__('اكبس على أي مكوّن لتشيله')),
@@ -406,8 +406,10 @@
                 show();
                 const mealPage = fillMeal(m.meal);
                 if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+                const acting = m.acts?.length ? runActs(m.acts) : null;
                 if (data.audio?.data && window.OzmanVoice?.playAudio) await window.OzmanVoice.playAudio(data.audio.data, data.audio.type);
                 else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
+                if (acting) await acting;
                 if (mealPage) next = mealPage;
                 if (m.send?.length) await sendKeys(m.send);
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
@@ -425,6 +427,7 @@
                 if (m.coach?.length) { panel.hidden = true; showFly(true); runCoach(m.coach); }
                 const mealPage = fillMeal(m.meal);
                 if (mealPage) next = mealPage; else if (m.meal && phone()) minimize();
+                if (m.acts?.length) { showFly(true); await runActs(m.acts); }
             }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
@@ -592,6 +595,77 @@
         if (open) { showFly(true); if (!window.OzmanVoice?.busy?.() && !busy) flyText(T.sheetHint); }
         else if (flyBubble.textContent === T.sheetHint) flyText('');
     });
+    // Everything that can be pressed or filled on the screen now, so she can do it for the customer: each gets an
+    // id she can name. With a window open over the page only what is in it counts (and her own basket). Passwords,
+    // card fields and files are never listed. "ask": pressing it sends, pays, deletes or signs out.
+    const RISKY = /اطلب|ابعت|أرسل|ارسل|تأكيد الطلب|أكّد الطلب|ادفع|دفع|احذف|حذف|تسجيل الخروج|خروج|إلغاء الطلب|שלח|הזמ|תשלום|מחק|התנתק|send|order now|place order|pay|checkout|delete|remove account|log ?out|sign ?out/i;
+    const controlsNow = () => {
+        document.querySelectorAll('[data-oz-ctl]').forEach((el) => el.removeAttribute('data-oz-ctl'));
+        const top = [...document.querySelectorAll('dialog[open]')].pop();
+        const scopes = top ? [top] : [document.body];
+        if (!panel.hidden && !basketBox.hidden && !top?.contains(basketBox)) scopes.push(basketBox);
+        const out = [];
+        const text = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+        for (const scope of scopes) {
+            for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, [role=button], summary')) {
+                if (out.length >= 60) break;
+                if (el.closest('#ozFly, #ozFlyRing') || (el.closest('#ozSaPanel') && !el.closest('#ozSaBasket')) || el.disabled || el.closest('[hidden], [aria-hidden=true], [inert]')) continue;
+                const type = (el.getAttribute('type') || '').toLowerCase();
+                if (['hidden', 'password', 'file'].includes(type) || /^cc-|one-time-code|password/.test(el.autocomplete || '')) continue;
+                const box = el.getBoundingClientRect();
+                const seen = box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden';
+                // A radio or checkbox drawn by its label still counts when the label is seen.
+                const byLabel = el.closest('label') || (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+                if (!seen && !(byLabel && byLabel.getBoundingClientRect().width > 0)) continue;
+                const tag = el.tagName;
+                const kind = tag === 'SELECT' ? 'select' : tag === 'TEXTAREA' ? 'text' : tag === 'INPUT' ? (type === 'radio' ? 'radio' : type === 'checkbox' ? 'checkbox' : ['button', 'submit', 'reset', 'image'].includes(type) ? 'button' : 'text') : tag === 'A' ? 'link' : 'button';
+                let label = text(el.getAttribute('aria-label') || (kind === 'text' || kind === 'select' ? (byLabel?.textContent || el.placeholder || el.name) : (el.textContent || el.value || el.title || byLabel?.textContent)));
+                if (kind === 'radio' || kind === 'checkbox') label = text(el.getAttribute('aria-label') || byLabel?.textContent || el.value);
+                if (!label) continue;
+                const state = kind === 'text' ? text(el.value).slice(0, 80) : kind === 'select' ? text(el.selectedOptions[0]?.textContent) + ' of: ' + [...el.options].slice(0, 8).map((o) => text(o.textContent)).join(' / ')
+                    : (kind === 'radio' || kind === 'checkbox') ? (el.checked ? 'on' : 'off') : '';
+                const id = `c${out.length + 1}`;
+                el.setAttribute('data-oz-ctl', id);
+                out.push({id, kind, label: label.slice(0, 88), state: state.slice(0, 88) || undefined,
+                    ask: (kind === 'button' || kind === 'link') && (RISKY.test(label) || type === 'submit' && !!el.closest('form[method=post], form[action*=order], form[action*=checkout]')) || undefined});
+            }
+        }
+        return out.length ? out : undefined;
+    };
+    // She does it in front of the customer: flies to each control, rings it, says a word, then presses or fills it.
+    async function runActs(steps) {
+        for (const step of steps || []) {
+            const el = document.querySelector(`[data-oz-ctl="${step.id}"]`);
+            if (!el) { flyText(T.notHere); await wait(1200); continue; }
+            const shown = el.getBoundingClientRect().width > 0 ? el : (el.closest('label') || el);
+            if (el.closest('#ozSaBasket')) { panel.hidden = false; basketBox.hidden = false; }
+            shown.scrollIntoView({block: 'center', behavior: 'smooth'});
+            await wait(450);
+            const r = shown.getBoundingClientRect();
+            flyAt(Math.max(8, Math.min(window.innerWidth - 84, r.left + r.width / 2 - 36)), r.top > 120 ? r.top - 100 : r.bottom + 12);
+            ringFor = shown; placeRing(); flyRing.hidden = false;
+            if (step.say) flyText(step.say);
+            await wait(650);
+            const fire = (name) => el.dispatchEvent(new Event(name, {bubbles: true}));
+            if (step.do === 'type') {
+                el.focus({preventScroll: true});
+                const setter = Object.getOwnPropertyDescriptor(el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value')?.set;
+                const words = String(step.value || '');
+                // Written a few letters at a time, so it reads as typing.
+                for (let n = 1; n <= words.length; n += Math.max(1, Math.ceil(words.length / 14))) { setter ? setter.call(el, words.slice(0, n)) : (el.value = words.slice(0, n)); fire('input'); await wait(45); }
+                setter ? setter.call(el, words) : (el.value = words); fire('input'); fire('change');
+            } else if (step.do === 'choose') {
+                const want = String(step.value || '').replace(/\s+/g, ' ').trim();
+                const option = [...el.options].find((o) => o.textContent.replace(/\s+/g, ' ').trim() === want || o.value === want) || [...el.options].find((o) => o.textContent.includes(want));
+                if (option) { el.value = option.value; fire('input'); fire('change'); }
+            } else if (step.do === 'tick' || step.do === 'untick') {
+                if (el.checked !== (step.do === 'tick')) el.click();
+            } else el.click();
+            await wait(550);
+            ringFor = null; flyRing.hidden = true;
+        }
+        flyHome();
+    }
     const pageNow = () => {
         const shown = location.pathname.match(/^\/p\/(\d+)/);
         const ago = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`);
@@ -602,6 +676,7 @@
             trail: trail.slice(-12).map((e) => `${e.k}: ${e.t}${e.pid ? ` (product ${e.pid})` : ''} (${ago(Date.now() - e.at)} ago)`.slice(0, 138)),
             coaching: coachNow(),
             sheet: window.OzRestaurant?.sheet?.() || undefined,
+            controls: controlsNow(),
         };
     };
     document.addEventListener('click', (ev) => {
@@ -783,8 +858,8 @@
             if (!text.trim()) {
                 // The browser never got sound from the mic: say so instead of listening on and on.
                 if (!gotAudio && !heardAudio) { stopWith(T.micSilent); break; }
-                if (++quiet >= 2) { setTalk(false); flyText(T.sleepy); break; }
-                flyText(T.notHeard); await new Promise((r) => setTimeout(r, 1200));
+                // Quiet is fine: she keeps listening until the customer closes her (a word once, then silently).
+                if (++quiet === 1) { flyText(T.stillHere); await new Promise((r) => setTimeout(r, 900)); }
                 continue;
             }
             quiet = 0;

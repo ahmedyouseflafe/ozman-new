@@ -193,4 +193,34 @@ class AssistantBasketTest extends TestCase
         $old = $tools->run('propose_basket', ['order_number' => $order->order_number], $lina, $cards);
         $this->assertArrayHasKey('error', $old);
     }
+
+    public function test_she_presses_and_fills_what_is_on_the_customers_screen_and_asks_before_sending(): void
+    {
+        $lina = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $tools = app(CustomerAssistantTools::class);
+        // Without a screen to act on, the tool is not offered.
+        $this->assertNotContains('do_on_page', array_column($tools->definitions(null), 'name'));
+        $tools->controls = [
+            'c1' => ['kind' => 'radio', 'label' => 'توصيل', 'state' => 'off', 'ask' => false],
+            'c2' => ['kind' => 'text', 'label' => 'عنوان التوصيل', 'state' => '', 'ask' => false],
+            'c3' => ['kind' => 'button', 'label' => 'اطلب من هالمحل · 64 ₪', 'state' => '', 'ask' => true],
+            'c4' => ['kind' => 'checkbox', 'label' => 'بدون بصل', 'state' => 'off', 'ask' => false],
+        ];
+        $this->assertContains('do_on_page', array_column($tools->definitions(null), 'name'));
+
+        $cards = [];
+        $done = $tools->run('do_on_page', ['steps' => [['id' => 'c1', 'do' => 'press', 'say' => 'توصيل'], ['id' => 'c2', 'do' => 'type', 'value' => 'رام الله، شارع الإرسال']]], $lina, $cards);
+        $this->assertArrayNotHasKey('error', $done);
+        $this->assertSame([['id' => 'c1', 'do' => 'press', 'value' => '', 'say' => 'توصيل'], ['id' => 'c2', 'do' => 'type', 'value' => 'رام الله، شارع الإرسال', 'say' => '']], CustomerAssistantTools::cardsFor($cards)['acts']);
+
+        // Not what is on the screen, the wrong way to use a control, and sending without a yes: none of them happen.
+        $cards = [];
+        $this->assertArrayHasKey('error', $tools->run('do_on_page', ['steps' => [['id' => 'c9', 'do' => 'press']]], $lina, $cards));
+        $this->assertArrayHasKey('error', $tools->run('do_on_page', ['steps' => [['id' => 'c2', 'do' => 'press']]], $lina, $cards));
+        $this->assertArrayHasKey('error', $tools->run('do_on_page', ['steps' => [['id' => 'c4', 'do' => 'type', 'value' => 'x']]], $lina, $cards));
+        $this->assertArrayHasKey('error', $tools->run('do_on_page', ['steps' => [['id' => 'c1', 'do' => 'press'], ['id' => 'c3', 'do' => 'press']]], $lina, $cards));
+        $this->assertArrayNotHasKey('acts', $cards);
+        $this->assertArrayNotHasKey('error', $tools->run('do_on_page', ['steps' => [['id' => 'c3', 'do' => 'press']], 'customer_said_yes' => true], $lina, $cards));
+        $this->assertSame('c3', $cards['acts'][0]['id']);
+    }
 }

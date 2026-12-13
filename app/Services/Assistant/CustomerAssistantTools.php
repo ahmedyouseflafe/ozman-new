@@ -92,6 +92,13 @@ class CustomerAssistantTools
     /** An app version that understands meal changes ("بدون بصل", extras) in the basket she prepares. */
     public bool $mealChanges = false;
 
+    /**
+     * What can be pressed or filled on the customer's screen now (the website sends it with each message):
+     * id => ['kind' => button|link|text|radio|checkbox|select, 'label' => …, 'state' => …, 'ask' => bool].
+     * "ask": pressing it sends, pays, deletes or signs out, so she asks the customer first.
+     */
+    public array $controls = [];
+
     /** The basket also takes a meal's size and the choices its groups need (the website; apps that say so). */
     public bool $mealChoices = false;
 
@@ -162,7 +169,19 @@ class CustomerAssistantTools
                 'add' => ['type' => 'boolean', 'description' => 'true: press "add to order" now (they said to add it)'],
             ]]]] : [];
 
-        return [...$guide, ...$coach, ...$robotTools, ...$sheet,
+        // The website: anything on the customer's screen can be pressed or filled for them, in front of them.
+        $hands = $this->controls ? [['name' => 'do_on_page', 'description' => 'Press buttons and fill fields on the customer\'s screen for them, one after the other while they watch (she flies to each, then does it). Use it for anything they ask that is on their screen and has no tool of its own: choosing delivery or pickup, typing their address or phone, opening a section, changing a quantity, a language, a filter, closing a window… Ids come from "Controls on their screen now". After it the screen changes: say in a few words what you did and what is next. A control marked (ask first) sends, pays, deletes or signs out: do it only after they clearly said yes to exactly that, with customer_said_yes: true. Never type a password or a card number.',
+            'input_schema' => ['type' => 'object', 'required' => ['steps'], 'properties' => [
+                'steps' => ['type' => 'array', 'minItems' => 1, 'maxItems' => 6, 'items' => ['type' => 'object', 'required' => ['id', 'do'], 'properties' => [
+                    'id' => ['type' => 'string', 'description' => 'the control\'s id, e.g. c7'],
+                    'do' => ['type' => 'string', 'enum' => ['press', 'type', 'choose', 'tick', 'untick'], 'description' => 'press: buttons, links, radios; type: write value in a text field (replaces what is there); choose: pick the option named value in a list; tick / untick: checkboxes'],
+                    'value' => ['type' => 'string', 'maxLength' => 300],
+                    'say' => ['type' => 'string', 'maxLength' => 70, 'description' => 'a few words shown beside it as she does it'],
+                ]]],
+                'customer_said_yes' => ['type' => 'boolean', 'description' => 'true only if their latest message says yes to pressing the (ask first) control in these steps'],
+            ]]]] : [];
+
+        return [...$guide, ...$coach, ...$robotTools, ...$sheet, ...$hands,
             ['name' => 'search_products', 'description' => 'Find products in shops on Ozman by keywords (Arabic, Hebrew or English names). Short keywords work best, e.g. "برغر" or "فستان". Filter by shop, kind of shop, price, or only discounted items. Returns id, name, price, discount price, shop, whether the shop is open now.',
                 'input_schema' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string'],
@@ -417,6 +436,7 @@ class CustomerAssistantTools
                 'my_usuals' => $this->myUsuals($user, $input),
                 'propose_basket' => $this->proposeBasket($input, $user, $cards),
                 'fill_meal' => $this->fillMeal($input, $cards),
+                'do_on_page' => $this->doOnPage($input, $cards),
                 'my_points' => $this->myPoints($user),
                 'my_appointments' => $this->myAppointments($user),
                 'check_coupon' => $this->checkCoupon($input, $user),
@@ -755,6 +775,40 @@ class CustomerAssistantTools
                 .($shops->count() > 1 ? 'Each shop gets its own order and delivers it itself. ' : '')
                 .($this->robot ? 'Mention anything skipped with why.' : 'Write a short reply listing what is ready (qty × name, price), and anything skipped with why (they pick it again on the product). Don\'t say you ordered or added anything.'),
         ];
+    }
+
+    /** Presses and fills on the customer's screen: only controls that are there now, and never a sending one unasked. */
+    private function doOnPage(array $input, array &$cards): array
+    {
+        $steps = [];
+        foreach (array_slice((array) ($input['steps'] ?? []), 0, 6) as $step) {
+            $id = (string) ($step['id'] ?? '');
+            $control = $this->controls[$id] ?? null;
+            if (! $control) {
+                return ['error' => 'No control '.$id.' on their screen now. Use an id from "Controls on their screen now".'];
+            }
+            $do = (string) ($step['do'] ?? '');
+            $fits = match ($control['kind']) {
+                'text' => ['type'], 'select' => ['choose'], 'checkbox' => ['tick', 'untick'], default => ['press'],
+            };
+            if (! in_array($do, $fits, true)) {
+                return ['error' => $id.' ('.$control['label'].') is a '.$control['kind'].': use "'.implode('" or "', $fits).'".'];
+            }
+            if (in_array($do, ['type', 'choose'], true) && trim((string) ($step['value'] ?? '')) === '') {
+                return ['error' => 'Give the value for '.$id.'.'];
+            }
+            if (! empty($control['ask']) && ($input['customer_said_yes'] ?? false) !== true) {
+                return ['error' => 'Not done: "'.$control['label'].'" sends, pays, deletes or signs out. Say exactly what will happen and ask; do it only after they say yes.'];
+            }
+            $steps[] = ['id' => $id, 'do' => $do, 'value' => mb_substr(trim((string) ($step['value'] ?? '')), 0, 300), 'say' => mb_substr(trim((string) ($step['say'] ?? '')), 0, 70)];
+        }
+        if (! $steps) {
+            return ['error' => 'Give at least one step.'];
+        }
+        $cards['acts'] = array_slice([...($cards['acts'] ?? []), ...$steps], 0, 8);
+
+        return ['doing' => collect($steps)->map(fn ($s) => $s['do'].' '.$this->controls[$s['id']]['label'].($s['value'] !== '' ? ' = '.$s['value'] : ''))->all(),
+            'note' => 'It happens on their screen as your reply is read, one step after the other. Say in a few words what you did, and what is next if something is still needed.'];
     }
 
     /** What she ticks in a meal's options window on the customer's screen: checked against what the meal offers. */
@@ -1313,7 +1367,10 @@ class CustomerAssistantTools
                 + ['name' => $item->name, 'url' => route('restaurant.menu', $item->shop).'?product='.$item->id];
         }
 
-        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach, 'meal' => $meal];
+        $acts = collect($cards['acts'] ?? [])->filter(fn ($s) => is_array($s) && preg_match('/^c\d{1,3}$/', (string) ($s['id'] ?? '')) && in_array($s['do'] ?? '', ['press', 'type', 'choose', 'tick', 'untick'], true))
+            ->map(fn ($s) => ['id' => $s['id'], 'do' => $s['do'], 'value' => (string) ($s['value'] ?? ''), 'say' => (string) ($s['say'] ?? '')])->values()->all();
+
+        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach, 'meal' => $meal, 'acts' => $acts];
     }
 
     public static function presentAction(AssistantAction $action): array
