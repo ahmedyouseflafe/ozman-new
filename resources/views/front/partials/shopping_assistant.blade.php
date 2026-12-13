@@ -82,7 +82,7 @@
         micDenied: @json(__('الميكروفون مسكّر لهالموقع. اكبس على القفل جنب عنوان الموقع واسمح بالميكروفون، وبعدين اكبسني.')),
         micMissing: @json(__('ما لقيت ميكروفون على هالجهاز.')),
         micSilent: @json(__('ما عم يوصلني صوت 🎙️ تأكد إن الميكروفون شغال، أو اكتبلي 💬')),
-        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')), carryOn: @json('(الشاشة تغيّرت بعد اللي كبستيه. كمّلي كل الباقي من اللي طلبته بمرة وحدة، وبعدها قوليلي باختصار شو عملتي وشو ضل.)'),
+        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')), aList: @json(__('قائمة اختيار')), carryOn: @json('(الشاشة تغيّرت بعد اللي كبستيه. كمّلي كل الباقي من اللي طلبته بمرة وحدة، وبعدها قوليلي باختصار شو عملتي وشو ضل.)'),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
         without: @json(__('بدون')), mealBack: @json(__('رجّعت')), mealCore: @json(__('هاد أساسي بالوجبة')), mealHint: @json(__('اكبس على أي مكوّن لتشيله')),
@@ -614,7 +614,7 @@
         const text = (s) => String(s || '').replace(/\s+/g, ' ').trim();
         for (const scope of scopes) {
             for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, [role=button], summary')) {
-                if (out.length >= 60) break;
+                if (out.length >= 220) break;
                 if (el.closest('#ozFly, #ozFlyRing') || (el.closest('#ozSaPanel') && !el.closest('#ozSaBasket')) || el.disabled || el.closest('[hidden], [aria-hidden=true], [inert]')) continue;
                 const type = (el.getAttribute('type') || '').toLowerCase();
                 if (['hidden', 'password', 'file'].includes(type) || /^cc-|one-time-code|password/.test(el.autocomplete || '')) continue;
@@ -625,18 +625,22 @@
                 if (!seen && !(byLabel && byLabel.getBoundingClientRect().width > 0)) continue;
                 const tag = el.tagName;
                 const kind = tag === 'SELECT' ? 'select' : tag === 'TEXTAREA' ? 'text' : tag === 'INPUT' ? (type === 'radio' ? 'radio' : type === 'checkbox' ? 'checkbox' : ['button', 'submit', 'reset', 'image'].includes(type) ? 'button' : 'text') : tag === 'A' ? 'link' : 'button';
-                let label = text(el.getAttribute('aria-label') || (kind === 'text' || kind === 'select' ? (byLabel?.textContent || el.placeholder || el.name) : (el.textContent || el.value || el.title || byLabel?.textContent)));
+                let label = text(el.getAttribute('aria-label') || (kind === 'select' ? (byLabel?.textContent || el.title || T.aList) : kind === 'text' ? (byLabel?.textContent || el.placeholder || el.name) : (el.textContent || el.value || el.title || byLabel?.textContent)));
                 if (kind === 'radio' || kind === 'checkbox') label = text(el.getAttribute('aria-label') || byLabel?.textContent || el.value);
                 if (!label) continue;
                 const state = kind === 'text' ? text(el.value).slice(0, 80) : kind === 'select' ? 'chosen: ' + text(el.selectedOptions[0]?.textContent) + '; options: ' + [...el.options].slice(0, 8).map((o) => text(o.textContent)).join(' / ')
                     : (kind === 'radio' || kind === 'checkbox') ? (el.checked ? 'on' : 'off') : '';
-                const id = `c${out.length + 1}`;
-                el.setAttribute('data-oz-ctl', id);
-                out.push({id, kind, label: label.slice(0, 88), state: state.slice(0, 88) || undefined,
+                // What is really on top where it stands comes first (a panel open over the page before the page
+                // under it), then the rest of the screen, then what needs scrolling to.
+                const spot = seen ? box : byLabel.getBoundingClientRect();
+                const onScreen = spot.bottom > 0 && spot.top < window.innerHeight && spot.right > 0 && spot.left < window.innerWidth;
+                const at = onScreen ? document.elementFromPoint(Math.min(window.innerWidth - 1, Math.max(0, spot.left + spot.width / 2)), Math.min(window.innerHeight - 1, Math.max(0, spot.top + spot.height / 2))) : null;
+                const onTop = !!at && (at === el || el.contains(at) || at.contains(el) || byLabel?.contains(at) || !!at.closest('#ozFly'));
+                out.push({el, rank: onTop ? 0 : onScreen ? 2 : 1, kind, label: label.slice(0, 88), state: state.slice(0, 88) || undefined,
                     ask: (kind === 'button' || kind === 'link') && (RISKY.test(label) || type === 'submit' && !!el.closest('form[method=post], form[action*=order], form[action*=checkout]')) || undefined});
             }
         }
-        return out.length ? out : undefined;
+        return out.length ? out.sort((a, b) => a.rank - b.rank).slice(0, 60).map(({el, rank, ...control}, i) => { el.setAttribute('data-oz-ctl', `c${i + 1}`); return {id: `c${i + 1}`, ...control}; }) : undefined;
     };
     // She does it in front of the customer: flies to each control, rings it, says a word, then presses or fills it.
     async function runActs(steps) {
