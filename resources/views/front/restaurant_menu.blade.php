@@ -558,6 +558,7 @@
             <h3 id="modalName"></h3><button class="close" id="modalClose"><i class="ti ti-x"></i></button>
         </div>
         <div class="modal-body">
+            <img class="modal-photo" id="modalPhoto" alt="" hidden>
             <p class="modal-prep" id="modalPrep" hidden><i class="ti ti-clock"></i><span></span></p>
             <section class="option-section meal-3d" id="mealSection" hidden>
                 <h4>{{ $copy['remove_ingredients'] }}</h4>
@@ -889,7 +890,12 @@
             let mealView = null;
             const showMeal = (meal) => {
                 mealView?.destroy(); mealView = null;
-                const parts = meal.meal?.parts || [];
+                // A look that shows a meal's own photo (noir) heads the window with it; the meal is drawn in 3D, with
+                // parts to tap out, only when it has no photo. With the photo, what can be left out is a list to tick.
+                const withPhoto = document.body.dataset.template === 'noir' && !!meal.image;
+                $('modalPhoto').hidden = !withPhoto;
+                if (withPhoto) $('modalPhoto').src = meal.image;
+                const parts = withPhoto ? [] : (meal.meal?.parts || []);
                 const inMeal = new Set(parts.filter(p => p.removable).map(p => p.name));
                 $('mealSection').hidden = !parts.length;
                 $('excluded').querySelectorAll('input').forEach(box => { box.closest('label').hidden = inMeal.has(box.value); });
@@ -1018,6 +1024,8 @@
                 if (!window.OzmanMeal) return;
                 $('cartItems').querySelectorAll('[data-thumb]').forEach(box => {
                     const item = cart[Number(box.dataset.thumb)], meal = products.get(Number(item?.product_id))?.meal;
+                    // A look that shows meals by their own photos keeps the photo here too.
+                    if (document.body.dataset.template === 'noir' && products.get(Number(item?.product_id))?.image) return;
                     if (meal?.parts?.length) cartThumbs.push(window.OzmanMeal.thumb(box, {kind: 'meal', shape: meal.shape, parts: meal.parts, removed: item.excluded}));
                 });
             };

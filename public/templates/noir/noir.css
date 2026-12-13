@@ -167,8 +167,8 @@ html[lang="he"] .nx-title { font-size: clamp(40px, 5.2vw, 76px); line-height: 1.
    The page is paper. The sheets that open over it (basket, meal options) and the block about the restaurant at
    the end stay dark, as ink on the paper, with a warm accent instead of the classic look's cyan. */
 body[data-template="noir"] {
-    --cyan: #f0c86a;
-    --cyan-soft: rgba(240, 200, 106, 0.12);
+    --cyan: var(--nx-accent);
+    --cyan-soft: rgba(29, 23, 18, 0.06);
 }
 body[data-template="noir"] .shell { display: flex; flex-direction: column; padding-top: 0; width: min(1180px, calc(100% - 36px)); }
 body[data-template="noir"] .shell > .restaurant-closed-notice { order: 0; margin-top: 26px; }
@@ -218,15 +218,90 @@ body[data-template="noir"] .mobile-cart { width: min(430px, calc(100% - 24px)); 
 body[data-template="noir"].nx-cart-empty .mobile-cart { display: none; }
 body[data-template="noir"] .mobile-cart.cart-flight-pop { box-shadow: 0 20px 44px -14px rgba(29, 23, 18, 0.8), 0 0 0 6px rgba(240, 200, 106, 0.6); }
 
-/* The dark sheets: basket and meal options. */
-body[data-template="noir"] .cart, body[data-template="noir"] #mealModal { --border: rgba(241, 233, 218, 0.16); --muted: #b9ae9d; }
-body[data-template="noir"] .cart, body[data-template="noir"] #mealModal { color: #f6efe2; }
-body[data-template="noir"] .meal-choice-section [data-count] { color: #f0c86a; }
-body[data-template="noir"] .cart { background: #1d1712; border-color: rgba(241, 233, 218, 0.14); box-shadow: none; }
-body[data-template="noir"] .cart.open, body[data-template="noir"] .cart[aria-hidden="false"] { box-shadow: 30px 0 90px rgba(29, 23, 18, 0.55); }
-body[data-template="noir"] .cart-backdrop { background: rgba(29, 23, 18, 0.55); }
-body[data-template="noir"] .primary-btn { border-radius: 99px; background: var(--nx-bg); color: var(--nx-ink); filter: none; }
-body[data-template="noir"] .primary-btn:hover:not(:disabled) { background: #fff; filter: none; }
+/* The sheets that open over the page (meal options, the order, the welcome form) are the same paper and ink
+   as the page: cream ground, ink words, the shop's colour on what is pressed. */
+body[data-template="noir"] .cart, body[data-template="noir"] #mealModal, body[data-template="noir"] #bankaiWelcome {
+    --border: var(--nx-line); --muted: var(--nx-mute); --cyan: var(--nx-accent); --cyan-soft: rgba(29, 23, 18, 0.06); --red: var(--nx-bad); --green: var(--nx-good);
+    color: var(--nx-ink); background: var(--nx-paper); border-color: var(--nx-line);
+}
+body[data-template="noir"] dialog::backdrop, body[data-template="noir"] #bankaiWelcome::backdrop { background: rgba(29, 23, 18, 0.5); backdrop-filter: blur(6px); }
+body[data-template="noir"] .cart-backdrop { background: rgba(29, 23, 18, 0.45); }
+
+/* Meal options */
+body[data-template="noir"] #mealModal { border-radius: 28px; box-shadow: 0 40px 100px -30px rgba(29, 23, 18, 0.6); }
+body[data-template="noir"] #mealModal .modal-head { background: var(--nx-paper); border-bottom-color: var(--nx-line); padding: 18px 24px; }
+body[data-template="noir"] #mealModal .modal-head h3 { font: 700 30px/1.1 var(--nx-display); }
+body[data-template="noir"] .close, body[data-template="noir"] .cart-close { background: transparent; border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .close:hover, body[data-template="noir"] .cart-close:hover { border-color: var(--nx-ink); }
+body[data-template="noir"] #mealModal .modal-body { padding: 20px 24px 24px; }
+/* The meal's own photo heads the window, as a plate. */
+.modal-photo { display: none; }
+body[data-template="noir"] .modal-photo:not([hidden]) { display: block; width: min(210px, 56%); aspect-ratio: 1; margin: 2px auto 20px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 8px var(--nx-bg), 0 0 0 9px var(--nx-line), 0 30px 50px -30px rgba(29, 23, 18, 0.6); }
+body[data-template="noir"] .option-section h4, body[data-template="noir"] .meal-choice-section h4 { margin-bottom: 10px; font: 700 20px/1.2 var(--nx-display); color: var(--nx-ink); }
+body[data-template="noir"] .meal-choice-hint { color: var(--nx-mute); }
+body[data-template="noir"] .meal-choice-section [data-count] { color: var(--nx-mute); font-weight: 700; }
+body[data-template="noir"] .choice { background: var(--nx-bg); border-color: transparent; border-radius: 14px; color: var(--nx-ink); transition: border-color 0.2s, background 0.2s; }
+body[data-template="noir"] .choice:hover { border-color: var(--nx-line); }
+body[data-template="noir"] .choice:has(input:checked) { border-color: var(--nx-ink); background: var(--nx-paper); }
+body[data-template="noir"] .choice input { accent-color: var(--nx-ink); }
+body[data-template="noir"] .choice-price { color: var(--nx-ink); }
+body[data-template="noir"] .choice.fulla-set { outline-color: var(--nx-accent); }
+body[data-template="noir"] .field, body[data-template="noir"] .meal-choice-qty { background: var(--nx-bg); border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .field::placeholder { color: var(--nx-mute); }
+body[data-template="noir"] .field:focus { border-color: var(--nx-ink); box-shadow: 0 0 0 3px rgba(29, 23, 18, 0.08); }
+body[data-template="noir"] .qty-row label { color: var(--nx-mute); font-weight: 700; font-size: 13px; }
+body[data-template="noir"] .primary-btn { border-radius: 99px; border: 1px solid var(--nx-accent); background: var(--nx-accent); color: var(--nx-on-accent); filter: none; box-shadow: none; }
+body[data-template="noir"] .primary-btn:hover:not(:disabled) { background: transparent; border-color: var(--nx-ink); color: var(--nx-ink); filter: none; }
+body[data-template="noir"] .secondary { border-radius: 99px; background: transparent; border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .secondary:hover { border-color: var(--nx-ink); }
+body[data-template="noir"] #mealChoicesError { color: var(--nx-bad) !important; font-weight: 700; }
+body[data-template="noir"] .modal-prep { color: var(--nx-mute); background: var(--nx-bg); border-color: transparent; }
+/* The 3D meal (for a meal without a photo) on the same paper. */
+body[data-template="noir"] #mealModal .ozm-stage { background: radial-gradient(circle at 50% 60%, rgba(226, 196, 143, 0.5), transparent 64%), var(--nx-bg); }
+body[data-template="noir"] #mealModal .ozm-chip { background: var(--nx-bg); border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] #mealModal .ozm-hint { color: var(--nx-mute); background: none; }
+
+/* The order */
+body[data-template="noir"] .cart { border-radius: 28px; box-shadow: none; }
+body[data-template="noir"].cart-open .cart, body[data-template="noir"] .cart.open, body[data-template="noir"] .cart[aria-hidden="false"] { box-shadow: 30px 0 90px -20px rgba(29, 23, 18, 0.5); }
+body[data-template="noir"] .cart-title { color: var(--nx-ink); }
+body[data-template="noir"] .cart-title h2, body[data-template="noir"] .cart-title h3, body[data-template="noir"] .cart-title strong { font: 700 30px/1.1 var(--nx-display); color: var(--nx-ink); }
+body[data-template="noir"] .cart-item { background: var(--nx-bg); border-color: transparent; border-radius: 18px; color: var(--nx-ink); }
+body[data-template="noir"] .cart-item small { color: var(--nx-mute); }
+body[data-template="noir"] .cart-total { border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .cart-total strong { color: var(--nx-ink); font: 700 28px/1 var(--nx-display); }
+body[data-template="noir"] .cart .empty, body[data-template="noir"] .cart-items > p { color: var(--nx-mute); }
+body[data-template="noir"] .location-box { background: var(--nx-bg); border-color: transparent; color: var(--nx-ink); }
+body[data-template="noir"] .location-btn { border-radius: 99px; background: transparent; border: 1px solid var(--nx-ink); color: var(--nx-ink); box-shadow: none; }
+body[data-template="noir"] .location-status { color: var(--nx-mute); }
+body[data-template="noir"] .table-context { background: var(--nx-bg); border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .table-context strong, body[data-template="noir"] .table-context i { color: var(--nx-ink); }
+body[data-template="noir"] .cart select.field { color-scheme: light; }
+body[data-template="noir"] .cart .oz-coupon, body[data-template="noir"] .cart [class*="coupon"] input { background: var(--nx-bg); border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .cart [class*="coupon"] button { border-radius: 99px; background: transparent; border: 1px solid var(--nx-ink); color: var(--nx-ink); }
+
+/* The welcome form */
+body[data-template="noir"] #bankaiWelcome { border-radius: 30px; box-shadow: 0 40px 110px -30px rgba(29, 23, 18, 0.6); }
+body[data-template="noir"] .bankai-welcome-brand { background: var(--nx-ink); color: var(--nx-bg); }
+body[data-template="noir"] .bankai-welcome-brand:before, body[data-template="noir"] .bankai-welcome-brand:after { border-color: rgba(241, 233, 218, 0.14); background: none; box-shadow: none; }
+body[data-template="noir"] .bankai-welcome-kicker { color: rgba(241, 233, 218, 0.6); }
+body[data-template="noir"] #bankaiWelcome h2 { font: 700 clamp(30px, 4vw, 44px)/1.1 var(--nx-display); color: var(--nx-bg); }
+body[data-template="noir"] .bankai-welcome-intro { color: rgba(241, 233, 218, 0.75); }
+body[data-template="noir"] .bankai-welcome-brand .bankai-welcome-link, body[data-template="noir"] .bankai-welcome-brand button { border-radius: 99px; background: transparent; border: 1px solid rgba(241, 233, 218, 0.35); color: var(--nx-bg); }
+body[data-template="noir"] .bankai-welcome-form { background: var(--nx-paper); color: var(--nx-ink); }
+body[data-template="noir"] .bankai-welcome-field { color: var(--nx-ink); }
+body[data-template="noir"] #bankaiWelcome input, body[data-template="noir"] #bankaiWelcome textarea { background: var(--nx-bg); border: 1px solid var(--nx-line); color: var(--nx-ink); border-radius: 14px; }
+body[data-template="noir"] #bankaiWelcome input::placeholder, body[data-template="noir"] #bankaiWelcome textarea::placeholder { color: var(--nx-mute); }
+body[data-template="noir"] #bankaiWelcome input:focus, body[data-template="noir"] #bankaiWelcome textarea:focus { border-color: var(--nx-ink); outline: 0; box-shadow: 0 0 0 3px rgba(29, 23, 18, 0.08); }
+body[data-template="noir"] .bankai-welcome-box { background: var(--nx-bg); border-color: transparent; color: var(--nx-ink); }
+body[data-template="noir"] .bankai-welcome-box small, body[data-template="noir"] .bankai-welcome-box p, body[data-template="noir"] .bankai-welcome-privacy { color: var(--nx-mute); }
+body[data-template="noir"] .bankai-welcome-icon { background: var(--nx-paper); border-color: var(--nx-line); color: var(--nx-ink); }
+body[data-template="noir"] .bankai-welcome-action { border-radius: 99px; background: transparent; border: 1px solid var(--nx-ink); color: var(--nx-ink); box-shadow: none; }
+body[data-template="noir"] #bankaiWelcome .bankai-welcome-link { color: var(--nx-ink); }
+body[data-template="noir"] #bankaiWelcome .bankai-welcome-status { color: var(--nx-bad); }
+body[data-template="noir"] .bankai-welcome-submit { border-radius: 99px; background: var(--nx-accent); border: 1px solid var(--nx-accent); color: var(--nx-on-accent); box-shadow: none; filter: none; }
+body[data-template="noir"] .bankai-welcome-submit:hover { background: transparent; border-color: var(--nx-ink); color: var(--nx-ink); }
+body[data-template="noir"] #bankaiWelcome .bankai-welcome-cancel { color: var(--nx-mute); }
 
 /* With something in the basket the order bar is there: the showcase's last row moves up out of its way. */
 body[data-template="noir"]:not(.nx-cart-empty) .nx-foot { padding-bottom: 78px; }
@@ -326,3 +401,7 @@ body[data-template="noir"] .restaurant-hero-layout .restaurant-location-link:hov
 body[data-template="noir"] .restaurant-hero-layout .restaurant-location-link small { color: var(--nx-mute); }
 body[data-template="noir"] .restaurant-hero-layout .restaurant-social-link { background: var(--nx-paper); border: 1px solid var(--nx-line); color: var(--nx-ink); box-shadow: none; }
 body[data-template="noir"] .restaurant-hero-layout .logo { border: 1px solid var(--nx-line); box-shadow: none; }
+
+body[data-template="noir"] .cart-thumb { border-radius: 50%; overflow: hidden; background: var(--nx-paper); border: 1px solid var(--nx-line); }
+body[data-template="noir"] .cart-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body[data-template="noir"] .bankai-welcome-brand .bankai-profile-edit { border-radius: 99px; background: transparent; border: 1px solid rgba(241, 233, 218, 0.4); color: var(--nx-bg); box-shadow: none; text-decoration: none; }
