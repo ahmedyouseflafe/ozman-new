@@ -82,7 +82,7 @@
         micDenied: @json(__('الميكروفون مسكّر لهالموقع. اكبس على القفل جنب عنوان الموقع واسمح بالميكروفون، وبعدين اكبسني.')),
         micMissing: @json(__('ما لقيت ميكروفون على هالجهاز.')),
         micSilent: @json(__('ما عم يوصلني صوت 🎙️ تأكد إن الميكروفون شغال، أو اكتبلي 💬')),
-        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')), carryOn: @json('(الشاشة تغيّرت بعد اللي كبستيه. كمّلي اللي طلبته منك.)'),
+        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')), carryOn: @json('(الشاشة تغيّرت بعد اللي كبستيه. كمّلي كل الباقي من اللي طلبته بمرة وحدة، وبعدها قوليلي باختصار شو عملتي وشو ضل.)'),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
         without: @json(__('بدون')), mealBack: @json(__('رجّعت')), mealCore: @json(__('هاد أساسي بالوجبة')), mealHint: @json(__('اكبس على أي مكوّن لتشيله')),
@@ -628,7 +628,7 @@
                 let label = text(el.getAttribute('aria-label') || (kind === 'text' || kind === 'select' ? (byLabel?.textContent || el.placeholder || el.name) : (el.textContent || el.value || el.title || byLabel?.textContent)));
                 if (kind === 'radio' || kind === 'checkbox') label = text(el.getAttribute('aria-label') || byLabel?.textContent || el.value);
                 if (!label) continue;
-                const state = kind === 'text' ? text(el.value).slice(0, 80) : kind === 'select' ? text(el.selectedOptions[0]?.textContent) + ' of: ' + [...el.options].slice(0, 8).map((o) => text(o.textContent)).join(' / ')
+                const state = kind === 'text' ? text(el.value).slice(0, 80) : kind === 'select' ? 'chosen: ' + text(el.selectedOptions[0]?.textContent) + '; options: ' + [...el.options].slice(0, 8).map((o) => text(o.textContent)).join(' / ')
                     : (kind === 'radio' || kind === 'checkbox') ? (el.checked ? 'on' : 'off') : '';
                 const id = `c${out.length + 1}`;
                 el.setAttribute('data-oz-ctl', id);
