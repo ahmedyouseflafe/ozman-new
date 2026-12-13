@@ -741,3 +741,15 @@
 .oz-sa-sheet-pic > img { width: 100%; height: 100%; object-fit: cover; }
 .oz-sa-bk-line > span.oz-sa-bk-pic:first-child { flex: none; }
 .oz-sa-bk-pic + span { flex: 1; min-width: 0; }
+
+/* Fulla over the page is see-through: only she and her words, on glass, so the page shows behind them. */
+.oz-fly { background: none; box-shadow: none; border-radius: 0; }
+.oz-fly-bubble { background: rgba(8, 16, 22, 0.58); border-color: rgba(255, 255, 255, 0.22); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); animation: ozFlySay 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); transform-origin: 0 20%; }
+.oz-fly.right .oz-fly-bubble { transform-origin: 100% 20%; }
+@keyframes ozFlySay { from { opacity: 0; transform: translateY(6px) scale(0.94); } }
+.oz-fly-tap { background: rgba(8, 16, 22, 0.5); border-color: rgba(255, 255, 255, 0.25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.oz-fly-chat { background: rgba(8, 16, 22, 0.5); border-color: rgba(255, 255, 255, 0.25); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+@media (prefers-reduced-motion: reduce) { .oz-fly-bubble { animation: none; } }
+/* While she is saying something, her words are the label: the "tap me" pill steps aside. */
+.oz-fly:has(.oz-fly-bubble:not(:empty):not([hidden])) .oz-fly-tap { display: none; }

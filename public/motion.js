@@ -146,7 +146,7 @@
     var from = img.getBoundingClientRect(), to = target.getBoundingClientRect();
     if (!from.width) return;
     var ghost = doc.createElement('div');
-    ghost.className = 'oz-fly';
+    ghost.className = 'oz-flyer';
     ghost.setAttribute('aria-hidden', 'true');
     if (img.tagName === 'IMG' && img.currentSrc) ghost.style.backgroundImage = 'url("' + img.currentSrc.replace(/"/g, '%22') + '")';
     var size = Math.min(from.width, from.height, 120);
@@ -183,7 +183,7 @@
     new MutationObserver(function (records) {
       // Only new elements matter: a ticking timer or a changed price (text only) is ignored.
       var added = records.some(function (r) {
-        for (var i = 0; i < r.addedNodes.length; i++) { var n = r.addedNodes[i]; if (n.nodeType === 1 && !n.classList.contains('oz-fly')) return true; }
+        for (var i = 0; i < r.addedNodes.length; i++) { var n = r.addedNodes[i]; if (n.nodeType === 1 && !n.classList.contains('oz-flyer')) return true; }
         return false;
       });
       if (!added || pending) return;
