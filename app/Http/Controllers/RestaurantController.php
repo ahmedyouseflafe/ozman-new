@@ -279,6 +279,8 @@ class RestaurantController extends Controller
             'latitude' => ['nullable', 'required_with:longitude', 'numeric', 'between:-90,90'],
             'longitude' => ['nullable', 'required_with:latitude', 'numeric', 'between:-180,180'],
             'customer_notes' => ['nullable', 'string', 'max:2000'],
+            // Where a delivery goes, for a restaurant that charges for it: its own town or anywhere else.
+            'delivery_zone' => ['nullable', 'string', 'in:local,far'],
             'registration_token' => ['nullable', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
             'coupon_code' => ['nullable', 'string', 'max:40'],
             'skip_signup_reward' => ['sometimes', 'boolean'],
@@ -378,6 +380,12 @@ class RestaurantController extends Controller
             ? app(\App\Services\RestaurantNotificationRewardService::class)->checkout($shop, $request, $orderAttributes)
             : app(\App\Services\ShopSignupRewardService::class)->placeOrder($shop, $data['registration_token'] ?? null, $orderAttributes);
         $couponResult = $this->takeCoupon($coupon, $order, $shop, $request);
+        // Delivery is charged on top of the meals, after any discount (a discount is on the food, not on the way).
+        // The zone is the customer's own choice; an app that doesn't ask yet is read from the written address.
+        if ($data['order_type'] === 'delivery' && ($fees = \App\Support\DeliveryFees::for($shop))) {
+            $zone = $data['delivery_zone'] ?? \App\Support\DeliveryFees::zoneFromAddress($shop, $data['customer_address'] ?? null);
+            $order->forceFill(['delivery_zone' => $zone, 'delivery_fee' => $fees[$zone], 'total' => round((float) $order->total + $fees[$zone], 2)])->save();
+        }
         $request->session()->put([
             'restaurant_customer_names.'.$shop->id => $data['customer_name'],
         ]);
@@ -388,6 +396,7 @@ class RestaurantController extends Controller
             'order_id' => $order->id,
             'order_number' => $order->order_number,
             'total' => (float) $order->total,
+            'delivery_fee' => (float) $order->delivery_fee,
             ...$couponResult,
             'purchase_wheel' => \App\Http\Controllers\RestaurantPurchaseWheelController::eligible($order) ? [
                 'url' => URL::signedRoute('restaurant.purchase-wheel.show', $order),
@@ -647,6 +656,9 @@ class RestaurantController extends Controller
             if ($couponOff > 0) {
                 $lines[] = 'كود الخصم '.$order->coupon_code.': -'.number_format($couponOff, 2).' ₪';
             }
+        }
+        if ((float) $order->delivery_fee > 0) {
+            $lines[] = '🛵 التوصيل ('.(\App\Support\DeliveryFees::label($shop, $order->delivery_zone, 'ar') ?? 'توصيل').'): '.number_format((float) $order->delivery_fee, 2).' ₪';
         }
         $lines[] = '💰 المجموع: '.number_format((float) $order->total, 2).' ₪';
 
