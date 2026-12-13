@@ -55,7 +55,9 @@ jobs:
             # Keep the 15 newest backups.
             ls -1t ~/backups/ozman-*.sql.gz | tail -n +16 | xargs -r rm --
 
-            git pull --ff-only origin main
+            # The live site follows the "production" branch: only what the owner released. (main is the
+            # staging line and can be far ahead; a full release merges main into production first.)
+            git pull --ff-only origin production
             php artisan migrate --force
             php artisan optimize:clear
 
