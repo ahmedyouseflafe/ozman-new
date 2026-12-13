@@ -100,6 +100,8 @@ class DemoMealPhotos extends Command
             $given = Product::whereHas('shop', fn ($q) => $q->where('slug', 'demo-restaurant'))->where('name', $name)->get()->each->update(['photo_layers' => $cut])->count();
             $this->info("Meals cut into parts: {$given}");
         }
+        // The demo restaurant wears the new look, so every link to it (the assistant's too) shows it.
+        \App\Models\Shop::where('slug', 'demo-restaurant')->whereNull('template')->update(['template' => 'noir']);
         $this->info("Meal photos given: {$done}");
 
         return self::SUCCESS;

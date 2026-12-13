@@ -108,4 +108,60 @@ class AssistantBasketTest extends TestCase
         $this->assertSame([$burger->id, $knafeh->id], array_column($cards['basket']['items'], 'product_id'));
         $this->assertSame(['برغر مع إضافات'], $cards['basket']['skipped']);
     }
+
+    public function test_a_meal_goes_in_the_basket_with_its_size_drink_and_changes(): void
+    {
+        [$grill, $cat] = $this->shop('grill');
+        $burger = $this->product($grill, $cat, 'برغر دجاج', 39);
+        $burger->update(['discount_price' => 35, 'catalog_attributes' => [
+            'meal_size_prices' => ['عادي:35', 'دبل:47'], 'addon_prices' => ['جبنة زيادة:3'], 'removable_ingredients' => ['بصل', 'مخلل'],
+            'meal_choice_groups' => [
+                ['id' => 'drink', 'name' => 'المشروب', 'min' => 1, 'max' => 1, 'allow_repeat' => false, 'source' => 'manual', 'options' => [['id' => 'cola', 'name' => 'كولا', 'price' => 0], ['id' => 'orange', 'name' => 'عصير برتقال', 'price' => 4]]],
+                ['id' => 'sauce', 'name' => 'صوصات', 'min' => 0, 'max' => 2, 'allow_repeat' => false, 'source' => 'manual', 'options' => [['id' => 'garlic', 'name' => 'ثوم', 'price' => 0], ['id' => 'bbq', 'name' => 'باربكيو', 'price' => 1]]],
+            ]]]);
+        $lina = User::factory()->create(['role' => 'customer', 'is_active' => true]);
+        $tools = app(CustomerAssistantTools::class);
+        $tools->mealChanges = true;
+        $tools->mealChoices = true;
+
+        // Nothing goes in while the meal still needs its size and its drink: she is told what to ask.
+        $cards = [];
+        $asked = $tools->run('propose_basket', ['items' => [['product_id' => $burger->id, 'without' => ['البصل']]]], $lina, $cards);
+        $this->assertArrayHasKey('error', $asked);
+        $this->assertSame(['size', 'المشروب'], array_column($asked['missing'], 'choose'));
+        $this->assertSame(['كولا', 'عصير برتقال (+4 ₪)'], $asked['missing'][1]['options']);
+        $this->assertArrayNotHasKey('basket', $cards);
+
+        // A drink the meal doesn't offer is not guessed.
+        $wrong = $tools->run('propose_basket', ['items' => [['product_id' => $burger->id, 'size' => 'عادي', 'choices' => [['group' => 'المشروب', 'options' => ['سفن أب']]]]]], $lina, $cards);
+        $this->assertArrayHasKey('offered', $wrong);
+
+        // Said in the customer's words: "دبل، مع عصير برتقال وباربكيو، بدون بصل، وجبنة زيادة".
+        $result = $tools->run('propose_basket', ['items' => [['product_id' => $burger->id, 'qty' => 2, 'size' => 'الدبل', 'without' => ['البصل'], 'extras' => ['جبنة'],
+            'choices' => [['group' => 'مشروب', 'options' => ['عصير برتقال']], ['group' => 'الصوصات', 'options' => ['باربكيو']]]]]], $lina, $cards);
+        $this->assertArrayNotHasKey('error', $result);
+        // 47 (دبل) + 4 (عصير) + 1 (باربكيو) + 3 (جبنة)
+        $this->assertSame(55.0, $result['ready'][0]['price']);
+        $this->assertSame('دبل', $result['ready'][0]['size']);
+        $this->assertSame('المشروب: 1× عصير برتقال | صوصات: 1× باربكيو', $result['ready'][0]['choices_label']);
+        $item = $cards['basket']['items'][0];
+        $this->assertSame([['group_id' => 'drink', 'options' => [['option_id' => 'orange', 'qty' => 1]]], ['group_id' => 'sauce', 'options' => [['option_id' => 'bbq', 'qty' => 1]]]], $item['choices']);
+
+        // The card the website shows carries the same line, and the restaurant's own checkout takes it as it is.
+        $shown = \App\Services\Basket\BasketLines::from($cards['basket']['items'], null, true, true, true)['lines'][0];
+        $this->assertSame(20.0, $shown['extra']);
+        $this->actingAs($lina)->postJson(route('customer-assistant.orders.restaurant', $grill), ['order_type' => 'pickup', 'customer_phone' => '0599000111',
+            'items' => [['product_id' => $burger->id, 'qty' => $shown['qty'], 'size' => $shown['size'], 'excluded' => $shown['excluded'], 'addons' => $shown['addons'], 'choices' => $shown['choices']]]])
+            ->assertOk();
+        $order = FrontOrder::where('user_id', $lina->id)->latest('id')->first();
+        $this->assertSame(110.0, (float) $order->subtotal);
+        $this->assertSame(['بصل'], $order->items[0]['excluded']);
+        $this->assertSame('عصير برتقال', $order->items[0]['choices'][0]['options'][0]['name']);
+
+        // An app that doesn't take choices yet keeps the old way: such a meal is picked on its page.
+        $tools->mealChoices = false;
+        $cards = [];
+        $old = $tools->run('propose_basket', ['order_number' => $order->order_number], $lina, $cards);
+        $this->assertArrayHasKey('error', $old);
+    }
 }

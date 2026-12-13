@@ -115,9 +115,9 @@
     try { const kept = JSON.parse(localStorage.getItem(BK) || '[]'); if (Array.isArray(kept)) basket = kept.filter((l) => l && l.product_id && l.shop?.id); } catch (e) {}
     const list = (v) => (Array.isArray(v) ? v : []).map(String).sort().join(',');
     const sameLine = (a, b) => a.product_id === b.product_id && (a.variant_id || null) === (b.variant_id || null) && (a.size || '') === (b.size || '') && (a.color || '') === (b.color || '')
-        && list(a.excluded) === list(b.excluded) && list(a.addons) === list(b.addons);
+        && list(a.excluded) === list(b.excluded) && list(a.addons) === list(b.addons) && JSON.stringify(a.choices || []) === JSON.stringify(b.choices || []);
     // "بدون بصل" and "+ جبنة" show under the meal's name, as the restaurant will read them.
-    const options = (l) => [l.size, l.color, ...(l.addons || []).map((a) => `+ ${a}`), (l.excluded || []).length ? `${T.without} ${l.excluded.join('، ')}` : ''].filter(Boolean).join(' · ');
+    const options = (l) => [l.size, l.color, l.choices_label, ...(l.addons || []).map((a) => `+ ${a}`), (l.excluded || []).length ? `${T.without} ${l.excluded.join('، ')}` : ''].filter(Boolean).join(' · ');
     const saveBasket = () => {
         basket.forEach((l, i) => { l.key = `L${i + 1}`; });
         try { localStorage.setItem(BK, JSON.stringify(basket)); } catch (e) {}
@@ -132,6 +132,8 @@
             const line = {product_id: p.id, name: p.name, image: p.image || null, price: Number(variant?.price ?? p.final_price ?? p.price ?? 0) + Number(l.extra || 0), qty: Math.max(1, Number(l.qty || 1)),
                 shop: {id: l.shop.id, name: l.shop.name, type: l.shop.type}, variant_id: l.variant_id || null, size: l.size || null, color: l.color || null, url: l.url || null,
                 excluded: Array.isArray(l.excluded) && l.excluded.length ? l.excluded.map(String) : undefined, addons: Array.isArray(l.addons) && l.addons.length ? l.addons.map(String) : undefined,
+                // A meal's own choices (the drink, sauces…), as the restaurant's order takes them, and how they read.
+                choices: Array.isArray(l.choices) && l.choices.length ? l.choices : undefined, choices_label: l.choices_label || undefined,
                 meal: p.meal_parts?.parts?.length ? {shape: p.meal_parts.shape, parts: p.meal_parts.parts} : undefined, model: p.model_url || undefined};
             const same = basket.find((b) => sameLine(b, line));
             if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
@@ -235,7 +237,7 @@
         try {
             const data = await post(urls.order(shopId, lines[0].shop.type === 'restaurant'), {order_type: type, customer_address: address || undefined,
                 items: lines.map((l) => ({product_id: l.product_id, qty: l.qty, variant_id: l.variant_id || undefined, size: l.size || undefined, color: l.color || undefined,
-                    excluded: l.excluded?.length ? l.excluded : undefined, addons: l.addons?.length ? l.addons : undefined}))});
+                    excluded: l.excluded?.length ? l.excluded : undefined, addons: l.addons?.length ? l.addons : undefined, choices: l.choices?.length ? l.choices : undefined}))});
             basket = basket.filter((l) => !lines.includes(l)); saveBasket();
             note(T.sent.replace('__SHOP__', lines[0].shop.name).replace('__NUMBER__', data.order_number || ''), 'oz-sa-note ok');
             return data;
@@ -361,7 +363,8 @@
         window.OzmanAvatar?.set('thinking');
         let next = null;
         try {
-            const body = {message: text, conversation_id: conversationId, shop_id: shopId, page: pageNow()};
+            // The website's basket takes a meal with its size, choices, parts left out and extras.
+            const body = {message: text, conversation_id: conversationId, shop_id: shopId, page: pageNow(), meal_changes: true, meal_choices: true};
             if (robot) Object.assign(body, {via: 'robot', surface: 'web', screen: document.title.slice(0, 190),
                 basket: basket.slice(0, 30).map((l) => ({key: l.key, name: String(l.name).slice(0, 120), qty: l.qty, shop: String(l.shop.name).slice(0, 120), price: l.price, options: options(l) || undefined}))});
             const data = await post(urls.send, body);
