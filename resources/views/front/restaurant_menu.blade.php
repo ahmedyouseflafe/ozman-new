@@ -787,6 +787,8 @@
                     ).join('');
                 showMeal(current);
                 modal.showModal();
+                // The page's helper comes along into the window (she can tick things there when asked).
+                window.dispatchEvent(new CustomEvent('ozman:meal-sheet', { detail: { open: true, dialog: modal, product_id: current.id, name: current.name } }));
             };
 
             // For a template's own buttons (the showcase's "add to order"): the same options sheet a menu card opens.
@@ -803,6 +805,62 @@
                     const existing = cart.find(same);
                     if (existing) existing.qty = Math.min(100, existing.qty + line.qty); else cart.push({ ...line, size: line.size || null });
                     render();
+                    return true;
+                },
+                // What is ticked in the options window now (null when it is closed), in words.
+                sheet() {
+                    if (!modal.open || !current) return null;
+                    const size = $('sizes').querySelector(':checked')?.value;
+                    const out = [...$('excluded').querySelectorAll(':checked')].map(box => box.value);
+                    const extras = [...$('addons').querySelectorAll(':checked')].map(box => box.value);
+                    const groups = [...document.getElementById('mealChoices').children].map((section, i) => {
+                        const group = (current.choice_groups || [])[i] || {};
+                        const picked = [...section.querySelectorAll('[data-option]')].filter(f => f.type === 'number' ? Number(f.value) > 0 : f.checked).map(f => f.getAttribute('aria-label'));
+                        return { name: group.name, min: Number(group.min) || 0, picked, options: (group.options || []).map(o => o.name) };
+                    });
+                    const now = [size ? `size ${size}` : '', ...groups.filter(g => g.picked.length).map(g => `${g.name}: ${g.picked.join(' + ')}`),
+                        out.length ? `left out: ${out.join(', ')}` : '', extras.length ? `extras: ${extras.join(', ')}` : '', `qty ${$('qty').value}`].filter(Boolean).join('; ');
+                    const needs = groups.filter(g => g.picked.length < g.min).map(g => `${g.name} (${g.options.join(' / ')})`).join('; ');
+                    return { product_id: current.id, name: String(current.name).slice(0, 110), now: now.slice(0, 390), needs: needs.slice(0, 290) };
+                },
+                // Ticks what was asked in a meal's options window, one thing after the other so the customer sees it;
+                // opens the window first when it is closed or on another meal. "add" presses the add button.
+                async fill(spec) {
+                    if (!products.get(Number(spec.product_id))) return false;
+                    if (!modal.open || current?.id !== Number(spec.product_id)) { if (modal.open) modal.close(); openMeal(spec.product_id); await new Promise(r => setTimeout(r, 450)); }
+                    const pause = () => new Promise(r => setTimeout(r, 380));
+                    const mark = async (input, on) => {
+                        if (!input || input.checked === on) return;
+                        input.checked = on;
+                        input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));
+                        const label = input.closest('label');
+                        if (label && !label.hidden) { label.scrollIntoView({ block: 'center', behavior: 'smooth' }); label.classList.add('fulla-set'); setTimeout(() => label.classList.remove('fulla-set'), 1400); }
+                        await pause();
+                    };
+                    const byValue = (box, value) => [...box.querySelectorAll('input')].find(input => input.value === value);
+                    if (spec.size) await mark(byValue($('sizes'), spec.size), true);
+                    for (const group of spec.choices || []) {
+                        const at = (current.choice_groups || []).findIndex(g => String(g.id) === String(group.group_id));
+                        const section = document.getElementById('mealChoices').children[at];
+                        if (!section) continue;
+                        const want = new Map((group.options || []).map(o => [String(o.option_id), Number(o.qty) || 1]));
+                        // What is no longer wanted comes off first, so a group that takes one choice has room for the new one.
+                        const fields = [...section.querySelectorAll('[data-option]')];
+                        for (const field of [...fields.filter(f => !want.has(f.dataset.option)), ...fields.filter(f => want.has(f.dataset.option))]) {
+                            if (field.type === 'number') {
+                                const value = String(want.get(field.dataset.option) || 0);
+                                if (field.value !== value) { field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); await pause(); }
+                            } else { field.disabled = false; await mark(field, want.has(field.dataset.option)); }
+                        }
+                    }
+                    const parts = [...(spec.without || []).map(name => [name, true]), ...(spec.put_back || []).map(name => [name, false])];
+                    for (const [name, out] of parts) await mark(byValue($('excluded'), name), out);
+                    // The 3D meal shows the same parts taken out.
+                    if (parts.length && mealView?.setRemoved) mealView.setRemoved([...$('excluded').querySelectorAll(':checked')].map(box => box.value));
+                    for (const name of spec.extras || []) await mark(byValue($('addons'), name), true);
+                    for (const name of spec.remove_extras || []) await mark(byValue($('addons'), name), false);
+                    if (spec.qty) { $('qty').value = Math.max(1, Math.min(20, Number(spec.qty) || 1)); await pause(); }
+                    if (spec.add) { await pause(); $('confirm').scrollIntoView({ block: 'center', behavior: 'smooth' }); $('confirm').click(); }
                     return true;
                 },
             };
@@ -840,7 +898,7 @@
                 };
                 if (window.OzmanMeal) start(); else window.addEventListener('ozmeal:ready', start, {once: true});
             };
-            modal.addEventListener('close', () => { mealView?.destroy(); mealView = null; });
+            modal.addEventListener('close', () => { mealView?.destroy(); mealView = null; window.dispatchEvent(new CustomEvent('ozman:meal-sheet', { detail: { open: false, dialog: modal } })); });
 
             document.querySelectorAll('.meal[data-product-id]').forEach(card => {
                 card.addEventListener('click', event => {

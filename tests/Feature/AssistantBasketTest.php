@@ -162,6 +162,23 @@ class AssistantBasketTest extends TestCase
         $mine = $tools->run('my_orders', [], $lina, $cards)['orders'][0]['items'];
         $this->assertSame('2× برغر دجاج (دبل · المشروب: 1× عصير برتقال | صوصات: 1× باربكيو · بدون بصل · + جبنة زيادة)', $mine);
 
+        // On the website she can also fill the meal's own options window, a bit at a time, by what the customer says.
+        $cards = [];
+        $this->assertNotContains('fill_meal', array_column(app(CustomerAssistantTools::class)->definitions(null), 'name'));
+        $this->assertContains('fill_meal', array_column($tools->definitions(null), 'name'));
+        $opened = $tools->run('fill_meal', ['product_id' => $burger->id], $lina, $cards);
+        $this->assertSame(false, $opened['set']['add']);
+        $this->assertStringContainsString('المشروب (كولا / عصير برتقال)', $opened['note']);
+        $tools->run('fill_meal', ['product_id' => $burger->id, 'size' => 'الدبل', 'without' => ['المخلل'], 'put_back' => ['بصل'], 'extras' => ['جبنة'], 'choices' => [['group' => 'المشروب', 'options' => ['كولا']]]], $lina, $cards);
+        $this->assertSame(['دبل', ['مخلل'], ['بصل'], ['جبنة زيادة']], [$cards['meal']['size'], $cards['meal']['without'], $cards['meal']['put_back'], $cards['meal']['extras']]);
+        $this->assertSame([['group_id' => 'drink', 'options' => [['option_id' => 'cola', 'qty' => 1]]]], $cards['meal']['choices']);
+        $this->assertArrayHasKey('not_offered', $tools->run('fill_meal', ['product_id' => $burger->id, 'without' => ['خس']], $lina, $cards));
+        $tools->run('fill_meal', ['product_id' => $burger->id, 'add' => true], $lina, $cards);
+        $shownMeal = CustomerAssistantTools::cardsFor($cards)['meal'];
+        $this->assertTrue($shownMeal['add']);
+        $this->assertSame('دبل', $shownMeal['size']);
+        $this->assertStringEndsWith('/restaurants/grill?product='.$burger->id, $shownMeal['url']);
+
         // An account made without a phone gives it with its first order, and it is kept.
         $new = User::factory()->create(['role' => 'customer', 'is_active' => true, 'phone' => null]);
         $line = ['product_id' => $burger->id, 'qty' => 1, 'size' => 'عادي', 'choices' => $shown['choices']];

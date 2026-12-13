@@ -182,7 +182,14 @@
     const start = () => {
         // A look with a showcase at the top (templates/noir) is seen first: she says hello once the visitor is past
         // it, and after the restaurant's own welcome form if that one is up.
-        if (!document.getElementById('nxShow') || window.OzmanShowcasePassed) return setTimeout(open, 900);
+        // One box at a time: while the site's first-visit sign-up is up, she waits for it to close.
+        const signup = document.getElementById('visitorRegistrationModal');
+        const afterSignup = (then) => {
+            if (!signup?.classList.contains('show')) return then();
+            const watch = new MutationObserver(() => { if (!signup.classList.contains('show')) { watch.disconnect(); setTimeout(then, 700); } });
+            watch.observe(signup, {attributes: true, attributeFilter: ['class']});
+        };
+        if (!document.getElementById('nxShow') || window.OzmanShowcasePassed) return setTimeout(() => afterSignup(open), 1400);
         window.addEventListener('ozman:showcase-passed', () => setTimeout(() => {
             if (document.getElementById('bankaiWelcome')?.open) document.addEventListener('restaurant:registered', () => setTimeout(open, 900), { once: true });
             else open();

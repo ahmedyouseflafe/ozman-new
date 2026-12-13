@@ -1027,7 +1027,8 @@
                         $raffleSettings['whatsapp'] ?? '' ?: ($shop?->whatsapp ?: $shop?->phone ?: '970599000000'))),
                 raffleSocialLinks: @json($ozmanSocialLinks->reject(fn($link) => ($link['icon'] ?? '') === 'fab fa-whatsapp')->values()),
                 orderSpinRewardUrlTemplate: @json(url('/front-orders/__ORDER__/spin-reward')),
-                showVisitorRegistration: @json(!($isDashboardPreview ?? false) && !$authenticatedMerchantShop),
+                // Someone signed in to an account is already known: the first-visit sign-up is only for visitors.
+                showVisitorRegistration: @json(!($isDashboardPreview ?? false) && !$authenticatedMerchantShop && ! auth()->check()),
                 forceVisitorRegistration: {{ in_array(request('type'), ['customer', 'merchant'], true) ? 'true' : 'false' }},
                 initialVisitorType: @json(request('type') === 'merchant' ? 'merchant' : 'customer'),
                 locale: @json(app()->getLocale()),

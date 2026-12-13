@@ -1897,3 +1897,6 @@ dialog::backdrop {
         padding: 6px 8px;
     }
 }
+
+/* An option the page's helper has just ticked for the customer lights up for a moment. */
+.choice.fulla-set { outline: 2px solid var(--cyan, #08def4); outline-offset: 2px; border-radius: 14px; transition: outline-color 0.4s; }

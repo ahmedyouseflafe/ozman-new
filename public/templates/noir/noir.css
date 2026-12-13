@@ -234,7 +234,6 @@ body[data-template="noir"]:not(.nx-cart-empty) .nx-foot { padding-bottom: 78px; 
 /* About the restaurant, at the end. Without a screen of its own (ads, video, banner) only the card is shown. */
 body[data-template="noir"] .restaurant-hero-layout[data-screen="off"] { display: block; }
 body[data-template="noir"] .restaurant-hero-layout[data-screen="off"] .restaurant-display-screen { display: none; }
-body[data-template="noir"] .restaurant-hero-layout[data-screen="off"] .hero { max-width: 560px; margin-inline: auto; }
 
 /* The side buttons keep clear of the big headline. */
 @media (min-width: 861px) { .nx-pin { padding-inline: clamp(72px, 6vw, 96px); } }
@@ -295,6 +294,8 @@ html[lang="he"] .nx-front .nx-title { font-size: clamp(44px, 5.8vw, 88px); }
 /* While the showcase is on screen, the page's helper keeps small and out of the way. */
 #ozFly { transition: scale 0.35s ease; transform-origin: 0 100%; }
 body.nx-in-show #ozFly { scale: 0.6; }
+/* In a meal's options window she is at her full size: she is there to help with it. */
+body.oz-sheet-open #ozFly { scale: 1; }
 @media (max-width: 860px) {
     .nx-front .nx-title { font-size: clamp(40px, 12vw, 62px); }
     .nx-lead { margin-top: 12px; font-size: 14px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -303,3 +304,25 @@ body.nx-in-show #ozFly { scale: 0.6; }
     .nx-photo { width: min(70%, 40svh); }
     .nx-layers { height: 66%; }
 }
+
+/* ───────────── About the restaurant: a quiet strip at the end of the paper ─────────────
+   The bar at the top already has the languages and whether it is open, so here are only its own things:
+   logo and name, its links, where it is, the way back to all shops, and the customer's saved details. */
+body[data-template="noir"] .restaurant-hero-layout .hero { max-width: none; margin: 0; padding: 34px 0 46px; border: 0; border-top: 1px solid var(--nx-line); border-radius: 0; background: none; box-shadow: none; backdrop-filter: none;
+    color: var(--nx-ink); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 28px; }
+body[data-template="noir"] .restaurant-hero-layout .hero::before, body[data-template="noir"] .restaurant-hero-layout .hero::after { display: none; }
+body[data-template="noir"] .restaurant-hero-layout .hero-tools { order: 3; margin: 0; padding: 0; background: none; border: 0; }
+body[data-template="noir"] .restaurant-hero-layout .hero-tools > :not(.ozman-directory-link) { display: none; }
+body[data-template="noir"] .restaurant-hero-layout .restaurant-quick-actions > .restaurant-availability:not(.restaurant-whatsapp) { display: none; }
+body[data-template="noir"] .restaurant-hero-layout .brand { margin: 0; }
+body[data-template="noir"] .restaurant-hero-layout .restaurant-quick-actions { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+body[data-template="noir"] .restaurant-hero-layout .ozman-directory-link,
+body[data-template="noir"] .restaurant-hero-layout .bankai-profile-edit,
+body[data-template="noir"] .restaurant-hero-layout .restaurant-location-link,
+body[data-template="noir"] .restaurant-hero-layout .restaurant-whatsapp { min-height: 42px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--nx-line); background: var(--nx-paper); color: var(--nx-ink); box-shadow: none; font-weight: 700; font-size: 13px; filter: none; }
+body[data-template="noir"] .restaurant-hero-layout .ozman-directory-link:hover,
+body[data-template="noir"] .restaurant-hero-layout .bankai-profile-edit:hover,
+body[data-template="noir"] .restaurant-hero-layout .restaurant-location-link:hover { border-color: var(--nx-ink); }
+body[data-template="noir"] .restaurant-hero-layout .restaurant-location-link small { color: var(--nx-mute); }
+body[data-template="noir"] .restaurant-hero-layout .restaurant-social-link { background: var(--nx-paper); border: 1px solid var(--nx-line); color: var(--nx-ink); box-shadow: none; }
+body[data-template="noir"] .restaurant-hero-layout .logo { border: 1px solid var(--nx-line); box-shadow: none; }

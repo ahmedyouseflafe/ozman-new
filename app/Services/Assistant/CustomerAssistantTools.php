@@ -147,7 +147,22 @@ class CustomerAssistantTools
                     'id' => ['type' => 'integer', 'description' => 'the product, shop, listing or property id'],
                 ]]]] : [];
 
-        return [...$guide, ...$coach, ...$robotTools,
+        // The website: she fills a meal's options window on the customer's screen, live.
+        $sheet = $this->takesMealChoices() ? [['name' => 'fill_meal', 'description' => 'Open a restaurant meal\'s options window on the customer\'s screen and tick what they said, while they watch. Use it whenever they name a meal ("بدي برغر دجاج") or a change to the meal that is open ("شيلي المخلل", "زيدي جبنة", "خليه دبل", "مع كولا", "رجّعي البصل"), instead of sending them to tap. Each call sets only what you pass; everything else stays as it is on their screen (the page tells you what is ticked now). It does not add the meal: after it, say in a few words what you set and what the meal still needs (a required choice), or ask "أضيفه لطلبك؟". Pass add: true only when they said to add it, and nothing it needs is missing.',
+            'input_schema' => ['type' => 'object', 'required' => ['product_id'], 'properties' => [
+                'product_id' => ['type' => 'integer'],
+                'qty' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 20],
+                'size' => ['type' => 'string', 'description' => 'a size name from product_details (meal_options.sizes)'],
+                'choices' => ['type' => 'array', 'maxItems' => 10, 'description' => 'for a group of meal_options.groups, what is ticked in it from now on (replaces that group\'s ticks), e.g. [{"group":"المشروب","options":["كولا"]}]',
+                    'items' => ['type' => 'object', 'required' => ['group', 'options'], 'properties' => ['group' => ['type' => 'string'], 'options' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string']]]]],
+                'without' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'parts to leave out ("شيلي المخلل"), by the names in meal_options.removable'],
+                'put_back' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'parts to put back in ("رجّعي البصل", "ضيفي بصل" when onion is a part of the meal)'],
+                'extras' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'paid extras to tick, by the names in meal_options.addons'],
+                'remove_extras' => ['type' => 'array', 'maxItems' => 12, 'items' => ['type' => 'string'], 'description' => 'paid extras to untick'],
+                'add' => ['type' => 'boolean', 'description' => 'true: press "add to order" now (they said to add it)'],
+            ]]]] : [];
+
+        return [...$guide, ...$coach, ...$robotTools, ...$sheet,
             ['name' => 'search_products', 'description' => 'Find products in shops on Ozman by keywords (Arabic, Hebrew or English names). Short keywords work best, e.g. "برغر" or "فستان". Filter by shop, kind of shop, price, or only discounted items. Returns id, name, price, discount price, shop, whether the shop is open now.',
                 'input_schema' => ['type' => 'object', 'properties' => [
                     'query' => ['type' => 'string'],
@@ -401,6 +416,7 @@ class CustomerAssistantTools
                 'my_orders' => $this->myOrders($user, $input),
                 'my_usuals' => $this->myUsuals($user, $input),
                 'propose_basket' => $this->proposeBasket($input, $user, $cards),
+                'fill_meal' => $this->fillMeal($input, $cards),
                 'my_points' => $this->myPoints($user),
                 'my_appointments' => $this->myAppointments($user),
                 'check_coupon' => $this->checkCoupon($input, $user),
@@ -739,6 +755,72 @@ class CustomerAssistantTools
                 .($shops->count() > 1 ? 'Each shop gets its own order and delivers it itself. ' : '')
                 .($this->robot ? 'Mention anything skipped with why.' : 'Write a short reply listing what is ready (qty × name, price), and anything skipped with why (they pick it again on the product). Don\'t say you ordered or added anything.'),
         ];
+    }
+
+    /** What she ticks in a meal's options window on the customer's screen: checked against what the meal offers. */
+    private function fillMeal(array $input, array &$cards): array
+    {
+        if (! $this->takesMealChoices()) {
+            return ['error' => 'Not available here. Use propose_basket.'];
+        }
+        $product = $this->products()->with('shop')->find((int) ($input['product_id'] ?? 0));
+        if (! $product || $product->shop?->catalog_type !== 'restaurant') {
+            return ['error' => 'No restaurant meal with this id on sale. Find it with search_products first.'];
+        }
+        if (! $product->shop->is_accepting_orders) {
+            return ['error' => 'This restaurant is not taking orders now. Tell the customer.'];
+        }
+        $meal = \App\Http\Controllers\Api\V1\Presenter::mealOptions($product) ?? ['sizes' => [], 'addons' => [], 'removable' => [], 'groups' => []];
+        $norm = fn ($n) => preg_replace('/^ال/u', '', str_replace(' ', '', mb_strtolower(trim((string) $n))));
+        $match = function (array $asked, array $names) use ($norm) {
+            $found = [];
+            $missing = [];
+            foreach ($asked as $name) {
+                $hit = collect($names)->first(fn ($n) => $norm($n) === $norm($name)) ?? collect($names)->first(fn ($n) => $norm($name) !== '' && (str_contains($norm($n), $norm($name)) || str_contains($norm($name), $norm($n))));
+                $hit !== null ? $found[] = $hit : $missing[] = (string) $name;
+            }
+
+            return [array_values(array_unique($found)), $missing];
+        };
+        $set = ['product_id' => $product->id, 'shop_id' => $product->shop_id];
+        $cant = [];
+        if (filled($input['size'] ?? null)) {
+            [$size, $no] = $match([(string) $input['size']], array_column($meal['sizes'], 'name'));
+            $no ? $cant['size'] = ['asked' => $no[0], 'offered' => array_column($meal['sizes'], 'name')] : $set['size'] = $size[0];
+        }
+        foreach (['without' => 'removable', 'put_back' => 'removable', 'extras' => 'addons', 'remove_extras' => 'addons'] as $key => $list) {
+            if (empty($input[$key])) {
+                continue;
+            }
+            $names = $list === 'addons' ? array_column($meal['addons'], 'name') : $meal['removable'];
+            [$found, $no] = $match((array) $input[$key], $names);
+            if ($no) {
+                $cant[$key] = ['asked' => $no, 'offered' => $names];
+            }
+            if ($found) {
+                $set[$key] = $found;
+            }
+        }
+        if (! empty($input['choices'])) {
+            $picked = $this->mealChoices($product->id, (array) $input['choices']);
+            isset($picked['error']) ? $cant['choices'] = $picked['offered'] : $set['choices'] = $picked['choices'];
+        }
+        if ($cant) {
+            return ['error' => 'Not set: the meal doesn\'t offer this. Tell the customer what it offers, then call again with only what it has.', 'not_offered' => $cant];
+        }
+        if (! empty($input['qty'])) {
+            $set['qty'] = max(1, min(20, (int) $input['qty']));
+        }
+        $set['add'] = ($input['add'] ?? false) === true;
+        // Several calls in one reply add up to one filling.
+        $before = ($cards['meal']['product_id'] ?? null) === $product->id ? $cards['meal'] : [];
+        $cards['meal'] = array_merge($before, $set);
+        $needs = collect($meal['groups'])->filter(fn ($g) => $g['min'] > 0)->map(fn ($g) => $g['name'].' ('.implode(' / ', array_column($g['options'], 'name')).')')->values()->all();
+
+        return ['set' => array_diff_key($set, ['shop_id' => 1]), 'meal' => $product->name,
+            'note' => 'The window opens on their screen and these are ticked as your reply is read. '
+                .($set['add'] ? 'It is added to their order on the page if nothing it needs is missing (the page shows what is missing otherwise). Say you added it, in a few words.'
+                    : 'Nothing is added yet. Say in a few words what you set'.($needs ? ', ask about what the meal needs if the page does not show it chosen yet: '.implode('؛ ', $needs) : '').', then ask if they want anything else or to add it.')];
     }
 
     private function takesMealChoices(): bool
@@ -1224,7 +1306,14 @@ class CustomerAssistantTools
 
         $coach = collect($cards['coach'] ?? [])->filter(fn ($step) => is_array($step) && isset((self::SPOTS + self::WEB_SPOTS)[$step['spot'] ?? '']))->values()->all();
 
-        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach];
+        // A meal's options window she fills on the website: the meal, what to tick, and where its page is.
+        $meal = null;
+        if (! empty($cards['meal']['product_id']) && ($item = Product::with('shop')->where('is_active', true)->find((int) $cards['meal']['product_id'])) && $item->shop) {
+            $meal = array_intersect_key($cards['meal'], array_flip(['product_id', 'shop_id', 'size', 'choices', 'without', 'put_back', 'extras', 'remove_extras', 'qty', 'add']))
+                + ['name' => $item->name, 'url' => route('restaurant.menu', $item->shop).'?product='.$item->id];
+        }
+
+        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach, 'meal' => $meal];
     }
 
     public static function presentAction(AssistantAction $action): array

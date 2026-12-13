@@ -64,6 +64,14 @@ class CustomerAssistantController extends Controller
             'page.trail' => ['nullable', 'array', 'max:14'],
             'page.trail.*' => ['string', 'max:140'],
             'page.coaching' => ['nullable', 'string', 'max:200'],
+            // A meal's options window open on the page, and what is ticked in it.
+            'page.sheet' => ['nullable', 'array'],
+            'page.sheet.product_id' => ['nullable', 'integer'],
+            'page.sheet.name' => ['nullable', 'string', 'max:120'],
+            'page.sheet.now' => ['nullable', 'string', 'max:400'],
+            'page.sheet.needs' => ['nullable', 'string', 'max:300'],
+            // The website reads the answer itself, first sentence first, so the reply doesn't wait for the whole voice.
+            'no_audio' => ['nullable', 'boolean'],
         ]);
         if (! $this->assistant->enabled()) {
             return response()->json(['message' => __('المساعد مش مفعّل هلقيت.')], 503);
@@ -90,7 +98,7 @@ class CustomerAssistantController extends Controller
 
         return response()->json(['conversation_id' => $conversation->id, 'message' => $this->present($message), 'usage' => $this->usage($request),
             // Fulla's spoken answer comes with it (made right here), so the app plays it at once instead of asking again.
-            'audio' => ($data['via'] ?? null) === 'robot' ? $this->spoken($message->content) : null],
+            'audio' => ($data['via'] ?? null) === 'robot' && empty($data['no_audio']) ? $this->spoken($message->content) : null],
             200, ['Cache-Control' => 'no-store, private']);
     }
 

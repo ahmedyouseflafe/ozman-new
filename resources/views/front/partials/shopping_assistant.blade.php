@@ -73,7 +73,7 @@
         close: @json(__('سكّر')), addIt: @json(__('أضف للسلة')), openIt: @json(__('افتح الصفحة')), added: @json(__('انضاف ✓')),
         reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
-        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), phone: @json(__('رقم جوالك، عشان المحل يتواصل معك')), needPhone: @json(__('اكتب رقم جوالك عشان نبعت الطلب.')), inPageOrder: @json(__('انضاف لطلبك بهالصفحة. اكبس «طلبك» عشان تراجعه وتبعته.')), sending: @json(__('عم ببعت…')),
+        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), phone: @json(__('رقم جوالك، عشان المحل يتواصل معك')), needPhone: @json(__('اكتب رقم جوالك عشان نبعت الطلب.')), inPageOrder: @json(__('انضاف لطلبك بهالصفحة. اكبس «طلبك» عشان تراجعه وتبعته.')), sheetHint: @json(__('بدك أزبّطها عنك؟ اكبسني واحكي: «بدون بصل»، «مع كولا»، «خليه دبل»، «ضيفه».')), sending: @json(__('عم ببعت…')),
         sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
         flyHello: @json(__('أهلين! أنا :name 🌸 اكبسني واحكيلي شو بدك', ['name' => $saName])),
         notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
@@ -386,7 +386,7 @@
         try {
             // The website's basket takes a meal with its size, choices, parts left out and extras.
             const body = {message: text, conversation_id: conversationId, shop_id: shopId, page: pageNow(), meal_changes: true, meal_choices: true};
-            if (robot) Object.assign(body, {via: 'robot', surface: 'web', screen: document.title.slice(0, 190),
+            if (robot) Object.assign(body, {via: 'robot', surface: 'web', no_audio: true, screen: document.title.slice(0, 190),
                 basket: basket.slice(0, 30).map((l) => ({key: l.key, name: String(l.name).slice(0, 120), qty: l.qty, shop: String(l.shop.name).slice(0, 120), price: l.price, options: options(l) || undefined}))});
             const data = await post(urls.send, body);
             conversationId = data.conversation_id; usage(data.usage);
@@ -401,11 +401,14 @@
                 // Her voice made on the server comes with the answer; the text shows as she starts talking.
                 let shown = false;
                 const show = () => { if (!shown) { shown = true; bubble(m); flyText(m.content); } };
-                flyText('…');
-                if (data.audio?.data && window.OzmanVoice?.playAudio) await window.OzmanVoice.playAudio(data.audio.data, data.audio.type, {onStart: show});
-                else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); show(); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
+                // Her words and what she does show at once; her voice follows, first sentence first (it is made while
+                // the rest is, so nothing waits for the whole reading).
                 show();
+                const mealPage = fillMeal(m.meal);
                 if (m.basket?.lines?.length && addLines(m.basket.lines)) { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); }
+                if (data.audio?.data && window.OzmanVoice?.playAudio) await window.OzmanVoice.playAudio(data.audio.data, data.audio.type);
+                else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
+                if (mealPage) next = mealPage;
                 if (m.send?.length) await sendKeys(m.send);
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
                 else if (m.open?.url && !handled && location.href.split('#')[0] !== m.open.url) next = m.open.url;
@@ -420,6 +423,8 @@
                 if (m.open?.page === 'product' && m.open.product && !handledHere) { sheet(m.open.product); if (phone()) minimize(); }
                 else if (handledHere) minimize();
                 if (m.coach?.length) { panel.hidden = true; showFly(true); runCoach(m.coach); }
+                const mealPage = fillMeal(m.meal);
+                if (mealPage) next = mealPage; else if (m.meal && phone()) minimize();
             }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
@@ -563,6 +568,30 @@
         try { sessionStorage.setItem('ozFullaTrail', JSON.stringify(trail)); } catch (_) {}
         coachSaw({...e, el});
     }
+    // A meal's options window she fills: on that restaurant's page it is ticked live; from anywhere else the page
+    // is opened first and filled when it has loaded (returns that page's address then).
+    const MEAL_KEY = 'ozFullaMealFill';
+    const fillMeal = (meal) => {
+        if (!meal?.product_id) return null;
+        if (window.OzRestaurant?.fill && window.OzRestaurant.shopId === meal.shop_id) { window.OzRestaurant.fill(meal); return null; }
+        try { sessionStorage.setItem(MEAL_KEY, JSON.stringify({...meal, at: Date.now()})); } catch (e) {}
+        return meal.url || null;
+    };
+    window.addEventListener('load', () => {
+        let waiting = null;
+        try { waiting = JSON.parse(sessionStorage.getItem(MEAL_KEY) || 'null'); sessionStorage.removeItem(MEAL_KEY); } catch (e) {}
+        if (waiting && Date.now() - waiting.at < 60000 && window.OzRestaurant?.fill && window.OzRestaurant.shopId === waiting.shop_id) setTimeout(() => window.OzRestaurant.fill(waiting), 900);
+    });
+    // She comes along into a meal's options window (a dialog sits above everything else on the page), says what she
+    // can do there, and goes back to her place when it closes.
+    window.addEventListener('ozman:meal-sheet', (event) => {
+        const {open, dialog} = event.detail || {};
+        const home = open && dialog ? dialog : document.body;
+        [fly, flyRing, panel].forEach((el) => { if (el && el.parentElement !== home) home.append(el); });
+        document.body.classList.toggle('oz-sheet-open', !!open);
+        if (open) { showFly(true); if (!window.OzmanVoice?.busy?.() && !busy) flyText(T.sheetHint); }
+        else if (flyBubble.textContent === T.sheetHint) flyText('');
+    });
     const pageNow = () => {
         const shown = location.pathname.match(/^\/p\/(\d+)/);
         const ago = (ms) => (ms < 60000 ? `${Math.round(ms / 1000)}s` : `${Math.round(ms / 60000)}m`);
@@ -572,6 +601,7 @@
             product: shown ? Number(shown[1]) : (window.OzmanRoom?.focused?.() || null),
             trail: trail.slice(-12).map((e) => `${e.k}: ${e.t}${e.pid ? ` (product ${e.pid})` : ''} (${ago(Date.now() - e.at)} ago)`.slice(0, 138)),
             coaching: coachNow(),
+            sheet: window.OzRestaurant?.sheet?.() || undefined,
         };
     };
     document.addEventListener('click', (ev) => {
