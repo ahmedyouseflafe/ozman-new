@@ -790,7 +790,22 @@
             };
 
             // For a template's own buttons (the showcase's "add to order"): the same options sheet a menu card opens.
-            window.OzRestaurant = { open: openMeal };
+            // What other parts of the page (the showcase, the shopping assistant) may do with the order here.
+            window.OzRestaurant = {
+                open: openMeal,
+                shopId: {{ (int) $shop->id }},
+                // A ready line (a meal with its size, choices, parts left out and extras) joins the order on this page.
+                add(line) {
+                    const same = item => item.product_id === line.product_id && (item.size || null) === (line.size || null) && (item.notes || '') === (line.notes || '')
+                        && JSON.stringify([...(item.addons || [])].sort()) === JSON.stringify([...(line.addons || [])].sort())
+                        && JSON.stringify([...(item.excluded || [])].sort()) === JSON.stringify([...(line.excluded || [])].sort())
+                        && JSON.stringify(item.choices || []) === JSON.stringify(line.choices || []);
+                    const existing = cart.find(same);
+                    if (existing) existing.qty = Math.min(100, existing.qty + line.qty); else cart.push({ ...line, size: line.size || null });
+                    render();
+                    return true;
+                },
+            };
 
             // The menu's main look: each meal with confirmed parts turns in 3D on its card; its photo stays as a small inset.
             const upgradeCards = () => document.querySelectorAll('.meal[data-product-id]').forEach(card => {

@@ -2037,5 +2037,6 @@
   "الصورة أو الفيديو أكبر من :max ميغا.": "The picture or video is over :max MB.",
   "الملف أكبر من :max ميغا. اختار ملف أصغر.": "The file is over :max MB. Pick a smaller one.",
   "رقم جوالك، عشان المحل يتواصل معك": "Your phone number, so the shop can reach you",
-  "اكتب رقم جوالك عشان نبعت الطلب.": "Enter your phone number to send the order."
+  "اكتب رقم جوالك عشان نبعت الطلب.": "Enter your phone number to send the order.",
+  "انضاف لطلبك بهالصفحة. اكبس «طلبك» عشان تراجعه وتبعته.": "Added to your order on this page. Press “Order” to check and send it."
 }

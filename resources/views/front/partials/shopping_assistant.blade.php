@@ -73,7 +73,7 @@
         close: @json(__('سكّر')), addIt: @json(__('أضف للسلة')), openIt: @json(__('افتح الصفحة')), added: @json(__('انضاف ✓')),
         reordered: @json(__('حطيتلك طلبك القديم بالسلة 🧺 راجعه وابعته.')), reorderSkipped: @json(__('(مش متوفر هلّق: :items)')),
         putIn: @json(__('حط بالسلة')), added: @json(__('انضاف للسلة ✅')), sendShop: @json(__('اطلب من هالمحل')), pickup: @json(__('استلام من المحل')),
-        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), phone: @json(__('رقم جوالك، عشان المحل يتواصل معك')), needPhone: @json(__('اكتب رقم جوالك عشان نبعت الطلب.')), sending: @json(__('عم ببعت…')),
+        delivery: @json(__('توصيل')), address: @json(__('عنوان التوصيل')), needAddress: @json(__('اكتب عنوان التوصيل.')), phone: @json(__('رقم جوالك، عشان المحل يتواصل معك')), needPhone: @json(__('اكتب رقم جوالك عشان نبعت الطلب.')), inPageOrder: @json(__('انضاف لطلبك بهالصفحة. اكبس «طلبك» عشان تراجعه وتبعته.')), sending: @json(__('عم ببعت…')),
         sent: @json(__('انبعت طلبك لـ :shop ✅ رقمه :number', ['shop' => '__SHOP__', 'number' => '__NUMBER__'])), payOnPickup: @json(__('الدفع عند الاستلام.')),
         flyHello: @json(__('أهلين! أنا :name 🌸 اكبسني واحكيلي شو بدك', ['name' => $saName])),
         notHere: @json(__('ما لقيت هالزر بهالصفحة.')), tapMe: @json(__('اكبسني لنكمّل الحكي 🎙️')),
@@ -126,7 +126,7 @@
         drawBasket();
     };
     const addLines = (lines) => {
-        let n = 0;
+        let n = 0, onPage = 0;
         for (const l of lines || []) {
             const p = l.product || {};
             if (!p.id || !l.shop?.id) continue;
@@ -137,10 +137,19 @@
                 // A meal's own choices (the drink, sauces…), as the restaurant's order takes them, and how they read.
                 choices: Array.isArray(l.choices) && l.choices.length ? l.choices : undefined, choices_label: l.choices_label || undefined,
                 meal: p.meal_parts?.parts?.length ? {shape: p.meal_parts.shape, parts: p.meal_parts.parts} : undefined, model: p.model_url || undefined};
+            // On a restaurant's own page its meals go into that page's order (the "طلبك" the customer sees there),
+            // not into a second basket of hers: one place to check and send from.
+            if (window.OzRestaurant?.add && window.OzRestaurant.shopId === line.shop.id) {
+                window.OzRestaurant.add({product_id: line.product_id, name: line.name, qty: line.qty, size: line.size, addons: line.addons || [], excluded: line.excluded || [], notes: '',
+                    unit: line.price, choices: line.choices || [], choice_summary: line.choices_label || '', preparation_time: 0});
+                n++; onPage++;
+                continue;
+            }
             const same = basket.find((b) => sameLine(b, line));
             if (same) same.qty = Math.min(50, same.qty + line.qty); else basket.push(line);
             n++;
         }
+        if (onPage) setTimeout(() => note(T.inPageOrder, 'oz-sa-note ok'), 50);
         if (n) { saveBasket(); window.dispatchEvent(new CustomEvent('ozfulla:did', {detail: {k: 'add', t: (lines || []).map((l) => l.product?.name).filter(Boolean).join('، ')}})); }
         return n;
     };

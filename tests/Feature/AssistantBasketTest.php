@@ -158,6 +158,10 @@ class AssistantBasketTest extends TestCase
         $this->assertSame(['بصل'], $order->items[0]['excluded']);
         $this->assertSame('عصير برتقال', $order->items[0]['choices'][0]['options'][0]['name']);
 
+        // Asked "وين طلبي؟", she reads the order with everything on it, so she never doubts what was sent.
+        $mine = $tools->run('my_orders', [], $lina, $cards)['orders'][0]['items'];
+        $this->assertSame('2× برغر دجاج (دبل · المشروب: 1× عصير برتقال | صوصات: 1× باربكيو · بدون بصل · + جبنة زيادة)', $mine);
+
         // An account made without a phone gives it with its first order, and it is kept.
         $new = User::factory()->create(['role' => 'customer', 'is_active' => true, 'phone' => null]);
         $line = ['product_id' => $burger->id, 'qty' => 1, 'size' => 'عادي', 'choices' => $shown['choices']];

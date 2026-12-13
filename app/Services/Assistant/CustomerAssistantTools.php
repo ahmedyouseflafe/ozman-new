@@ -601,7 +601,13 @@ class CustomerAssistantTools
             'status' => $labels[$o->status] ?? $o->status,
             'type' => $o->order_type,
             'total' => (float) $o->total,
-            'items' => collect($o->items ?? [])->map(fn ($i) => ($i['qty'] ?? 1).'× '.($i['name'] ?? ''))->implode('، '),
+            // Each line as the shop reads it: its size, what was chosen (the drink…), parts left out and extras.
+            'items' => collect($o->items ?? [])->map(fn ($i) => ($i['qty'] ?? 1).'× '.($i['name'] ?? '').(($with = collect([
+                $i['size'] ?? null, $i['color'] ?? null,
+                ! empty($i['choices']) && is_array($i['choices']) ? \App\Services\MealChoiceService::summary($i['choices']) : null,
+                ! empty($i['excluded']) ? 'بدون '.implode('، ', (array) $i['excluded']) : null,
+                ! empty($i['addons']) ? '+ '.implode('، ', (array) $i['addons']) : null,
+            ])->filter()->implode(' · ')) !== '' ? ' ('.$with.')' : ''))->implode('، '),
             'placed_at' => $o->created_at?->timezone(self::TZ)->format('Y-m-d H:i'),
             'preparation_minutes' => $o->estimated_preparation_minutes,
             'ready_by' => $o->preparationDueAt()?->timezone(self::TZ)->format('H:i'),
