@@ -65,6 +65,60 @@ class ShopTemplates
         return $first->concat($rest)->take($count)->values();
     }
 
+    /** What the shop can make its own in the look it wears now: the option names of config/shop_templates.php. */
+    public static function options(Shop $shop, ?string $template = null): array
+    {
+        return (array) (self::for($shop)[$template ?? self::active($shop)]['options'] ?? []);
+    }
+
+    /**
+     * The shop's own touches for a look, ready to draw: its colour (with a text colour that reads on it), its two-line
+     * welcome headline, its welcome sentence and the picture or video of its front. Empty where the shop set nothing.
+     *
+     * @return array{accent: ?string, on_accent: ?string, title: ?array{0: string, 1: string}, tagline: ?string, hero: ?array{type: string, url: string}}
+     */
+    public static function look(Shop $shop): array
+    {
+        $options = (array) $shop->template_options;
+        $accent = is_string($options['accent'] ?? null) && preg_match('/^#[0-9a-f]{6}$/i', $options['accent']) ? strtolower($options['accent']) : null;
+        $onAccent = null;
+        if ($accent) {
+            [$r, $g, $b] = array_map(fn ($i) => hexdec(substr($accent, $i, 2)) / 255, [1, 3, 5]);
+            // Dark words on a light colour, light words on a dark one.
+            $onAccent = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) > 0.6 ? '#1d1712' : '#fbf6ec';
+        }
+        $title = trim((string) ($options['title'] ?? ''));
+        $hero = $options['hero'] ?? null;
+
+        return [
+            'accent' => $accent,
+            'on_accent' => $onAccent,
+            'title' => $title !== '' ? self::twoLines($title) : null,
+            'tagline' => filled($options['tagline'] ?? null) ? trim((string) $options['tagline']) : null,
+            'hero' => is_array($hero) && filled($hero['src'] ?? null) && in_array($hero['type'] ?? '', ['image', 'video'], true)
+                ? ['type' => $hero['type'], 'url' => asset($hero['src'])] : null,
+        ];
+    }
+
+    /** A headline over two lines of about the same length, broken at a space. One word stays on one line. */
+    public static function twoLines(string $text): array
+    {
+        $words = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($words) < 2) {
+            return [$words[0] ?? '', ''];
+        }
+        $best = 1;
+        $gap = PHP_INT_MAX;
+        for ($i = 1; $i < count($words); $i++) {
+            $diff = abs(mb_strlen(implode(' ', array_slice($words, 0, $i))) - mb_strlen(implode(' ', array_slice($words, $i))));
+            if ($diff < $gap) {
+                [$best, $gap] = [$i, $diff];
+            }
+        }
+
+        return [implode(' ', array_slice($words, 0, $best)), implode(' ', array_slice($words, $best))];
+    }
+
     public static function hasParts(Product $product): bool
     {
         $attributes = $product->catalog_attributes ?? [];

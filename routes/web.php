@@ -404,6 +404,7 @@ Route::middleware(['auth', 'admin.access'])->group(function () {
     // "شكل المحل": the shop picks the look of its public page.
     Route::get('/shops/{shop}/templates', [\App\Http\Controllers\ShopTemplateController::class, 'index'])->name('shop-templates.index');
     Route::put('/shops/{shop}/templates', [\App\Http\Controllers\ShopTemplateController::class, 'update'])->name('shop-templates.update');
+    Route::put('/shops/{shop}/templates/options', [\App\Http\Controllers\ShopTemplateController::class, 'options'])->name('shop-templates.options');
     // "مكونات الوجبات": the restaurant confirms what is inside each meal (for the 3D meal and "without …").
     Route::get('/shops/{shop}/meal-parts', [\App\Http\Controllers\MealPartsController::class, 'index'])->name('meal-parts.index');
     Route::post('/shops/{shop}/meal-parts/suggest', [\App\Http\Controllers\MealPartsController::class, 'suggest'])->middleware('throttle:6,10')->name('meal-parts.suggest');

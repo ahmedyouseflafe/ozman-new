@@ -6,6 +6,8 @@ use App\Models\{Category, Product, Shop, User};
 use App\Services\Products\MealParts;
 use App\Support\ShopTemplates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** "شكل المحل": a shop picks the look of its public page; the look changes how things are shown, never what is sold. */
@@ -111,5 +113,82 @@ class ShopTemplatesTest extends TestCase
         // The shop's own words win.
         $shop->update(['template_options' => ['headlines' => [$burger->id => ['ar' => ['أطيب', 'برغر بالبلد.']]]]]);
         $this->assertSame(['أطيب', 'برغر بالبلد.'], ShopTemplates::headlines($shop->fresh(), $products, 'ar')[$burger->id]);
+    }
+
+    public function test_the_owner_makes_the_look_their_own_and_customers_see_it(): void
+    {
+        Storage::fake('public');
+        [$shop, $owner, $burger, $salad] = $this->restaurant();
+        $shop->update(['template' => 'noir']);
+
+        // The page offers the fields of the look the shop wears.
+        $this->actingAs($owner)->get(route('shop-templates.index', $shop))->assertOk()
+            ->assertSee('خلّي الشكل شكلك')->assertSee('name="title"', false)->assertSee('name="hero"', false)->assertSee('name="featured[]"', false);
+
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), [
+            'title' => 'أطيب برغر بالبلد', 'tagline' => 'لحمة طازة كل يوم.', 'accent' => '#B3402E',
+            'hero' => UploadedFile::fake()->image('front.jpg', 800, 1000), 'featured' => [$salad->id],
+        ])->assertRedirect(route('shop-templates.index', $shop))->assertSessionHasNoErrors();
+
+        $saved = $shop->fresh()->template_options;
+        $this->assertSame('#b3402e', $saved['accent']);
+        $this->assertSame([$salad->id], $saved['featured']);
+        $this->assertSame('image', $saved['hero']['type']);
+        Storage::disk('public')->assertExists(substr($saved['hero']['src'], strlen('storage/')));
+
+        $html = $this->get(route('restaurant.menu', $shop))->assertOk()
+            ->assertSee('--nx-accent: #b3402e; --nx-on-accent: #fbf6ec;', false)
+            ->assertSee('<span>أطيب برغر</span><span>بالبلد</span>', false)->assertSee('لحمة طازة كل يوم.')
+            ->assertSee('class="nx-arch"', false)->assertSee($saved['hero']['src'], false)
+            // Only the meal the owner chose has a screen of its own.
+            ->assertSee('data-nx-add="'.$salad->id.'"', false)->assertDontSee('data-nx-add="'.$burger->id.'"', false)
+            ->getContent();
+        $this->assertSame(2, substr_count($html, 'data-nx-ch='));
+
+        // A new picture replaces the old file; the look's own colour and empty fields are stored as "not set".
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), [
+            'title' => '', 'tagline' => '', 'accent' => '#1d1712', 'hero' => UploadedFile::fake()->create('clip.mp4', 500, 'video/mp4'),
+        ])->assertSessionHasNoErrors();
+        $again = $shop->fresh()->template_options;
+        $this->assertSame(['hero'], array_keys($again));
+        $this->assertSame('video', $again['hero']['type']);
+        Storage::disk('public')->assertMissing(substr($saved['hero']['src'], strlen('storage/')));
+        $this->get(route('restaurant.menu', $shop))->assertOk()->assertSee('<video', false)->assertDontSee('--nx-accent:', false)->assertSee('أهلاً');
+
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['accent' => '#1d1712', 'hero_remove' => '1'])->assertSessionHasNoErrors();
+        $this->assertNull($shop->fresh()->template_options);
+        Storage::disk('public')->assertMissing(substr($again['hero']['src'], strlen('storage/')));
+        // Without a picture of its own, the front shows the meals' photos as plates.
+        $this->get(route('restaurant.menu', $shop))->assertOk()->assertSee('class="nx-plates n1"', false);
+    }
+
+    public function test_the_looks_own_touches_are_checked_and_guarded(): void
+    {
+        Storage::fake('public');
+        [$shop, $owner, $burger, $salad, $cola] = $this->restaurant();
+        [$other, , $theirs] = $this->restaurant();
+        $shop->update(['template' => 'noir']);
+        $stranger = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+
+        $this->put(route('shop-templates.options', $shop), ['title' => 'x'])->assertRedirect();
+        $this->actingAs($stranger)->put(route('shop-templates.options', $shop), ['title' => 'x'])->assertForbidden();
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['accent' => 'red'])->assertSessionHasErrors('accent');
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['featured' => [$theirs->id]])->assertSessionHasErrors('featured.0');
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['featured' => [1, 2, 3, 4, 5]])->assertSessionHasErrors('featured');
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['hero' => UploadedFile::fake()->create('run.php', 5, 'text/x-php')])->assertSessionHasErrors('hero');
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['title' => str_repeat('ا', 61)])->assertSessionHasErrors('title');
+        $this->assertNull($shop->fresh()->template_options);
+
+        // The classic look has nothing to make one's own.
+        $shop->update(['template' => null]);
+        $this->actingAs($owner)->get(route('shop-templates.index', $shop))->assertOk()->assertDontSee('خلّي الشكل شكلك');
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['title' => 'x'])->assertNotFound();
+    }
+
+    public function test_a_headline_is_split_over_two_even_lines(): void
+    {
+        $this->assertSame(['أطيب برغر', 'بالبلد'], ShopTemplates::twoLines('أطيب برغر بالبلد'));
+        $this->assertSame(['برغر', ''], ShopTemplates::twoLines(' برغر '));
+        $this->assertSame(['Good food,', 'made here.'], ShopTemplates::twoLines('Good food, made here.'));
     }
 }

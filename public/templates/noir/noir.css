@@ -21,6 +21,9 @@ body[data-template="noir"] {
     --nx-good: #2f7d4f;
     --nx-bad: #b3402e;
     --nx-display: "Nx Display", "Cairo", Georgia, serif;
+    /* The shop's own colour (set on <body> when it picked one): buttons, offers, the active marks. */
+    --nx-accent: var(--nx-ink);
+    --nx-on-accent: var(--nx-bg);
     background: var(--nx-bg);
     color: var(--nx-ink);
 }
@@ -47,7 +50,7 @@ body[data-template="noir"] {
 .nx-open.is-closed i { background: var(--nx-bad); }
 .nx-cart { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--nx-ink); background: transparent; color: var(--nx-ink); font-weight: 800; font-size: 14px; cursor: pointer; }
 .nx-cart b { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: var(--nx-line); font-size: 12px; }
-.nx-cart b.has { background: var(--nx-ink); color: var(--nx-bg); }
+.nx-cart b.has { background: var(--nx-accent); color: var(--nx-on-accent); }
 .nx-cart:hover { background: var(--nx-ink); color: var(--nx-bg); }
 .nx-cart:hover b { background: var(--nx-bg); color: var(--nx-ink); }
 
@@ -56,7 +59,7 @@ body[data-template="noir"] {
 .nx-kicker { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 13px; font-weight: 600; color: var(--nx-mute); }
 .nx-kicker b { font-weight: 800; color: var(--nx-ink); font-variant-numeric: tabular-nums; }
 .nx-kicker b::after { content: ""; display: inline-block; width: 26px; height: 1px; background: var(--nx-ink); vertical-align: middle; margin-inline-start: 10px; }
-.nx-kicker em { font-style: normal; background: var(--nx-ink); color: var(--nx-bg); border-radius: 99px; padding: 2px 12px; font-size: 12px; }
+.nx-kicker em { font-style: normal; background: var(--nx-accent); color: var(--nx-on-accent); border-radius: 99px; padding: 2px 12px; font-size: 12px; }
 .nx-title { margin: 0; font: 700 clamp(44px, 5.8vw, 84px)/1 var(--nx-display); letter-spacing: 0; }
 .nx-title span { display: block; }
 .nx-live .nx-title span { white-space: nowrap; }
@@ -70,8 +73,8 @@ html[lang="he"] .nx-title { font-size: clamp(40px, 5.2vw, 76px); line-height: 1.
 .nx-price strong { font: 700 32px/1 var(--nx-display); font-variant-numeric: tabular-nums; }
 .nx-price span { font-weight: 700; font-size: 15px; }
 .nx-price s { color: var(--nx-mute); font-size: 14px; margin-inline-start: 4px; }
-.nx-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 99px; border: 1px solid var(--nx-ink); background: var(--nx-ink); color: var(--nx-bg) !important; font-weight: 700; font-size: 14px; cursor: pointer; transition: background 0.2s, color 0.2s, transform 0.2s; }
-.nx-add:hover:not(:disabled) { background: transparent; color: var(--nx-ink) !important; }
+.nx-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border-radius: 99px; border: 1px solid var(--nx-accent); background: var(--nx-accent); color: var(--nx-on-accent) !important; font-weight: 700; font-size: 14px; cursor: pointer; transition: background 0.2s, color 0.2s, transform 0.2s; }
+.nx-add:hover:not(:disabled) { background: transparent; border-color: var(--nx-ink); color: var(--nx-ink) !important; }
 .nx-add:active:not(:disabled) { transform: scale(0.97); }
 .nx-add:disabled { opacity: 0.45; cursor: not-allowed; }
 .nx-visual, .nx-hint, .nx-dots { display: none; }
@@ -112,14 +115,16 @@ html[lang="he"] .nx-title { font-size: clamp(40px, 5.2vw, 76px); line-height: 1.
 /* A thin ring turns slowly behind the meal, so the screen is never quite still. */
 .nx-disc::after { content: ""; position: absolute; inset: 7%; border-radius: 50%; border: 1px dashed color-mix(in srgb, var(--nx-ink) 26%, transparent); animation: nx-turn 60s linear infinite; }
 @keyframes nx-turn { to { transform: rotate(360deg); } }
-@keyframes nx-float { 50% { transform: translateY(calc(-50% - 6px)) scale(calc(0.8 + 0.2 * var(--nx-p))) rotate(calc((1 - var(--nx-p)) * -7deg)); } }
+@keyframes nx-float { 50% { transform: translateY(calc(-50% - 6px)) scale(calc(0.8 + 0.2 * var(--nx-p))) rotate(calc((1 - var(--nx-p)) * -14deg)); } }
 .nx-disc::before { content: ""; position: absolute; left: 14%; right: 14%; bottom: 13%; height: 9%; border-radius: 50%; background: radial-gradient(ellipse, rgba(29, 23, 18, 0.28), transparent 70%); opacity: var(--nx-p); }
 .nx-3d { position: absolute; inset: 0; inset-inline-end: var(--nx-gut); }
 .nx-3d.ozm { display: block; }
 .nx-3d .ozm-stage { height: 100%; background: none; border-radius: 0; cursor: grab; }
-.nx-photo { position: absolute; inset-inline: 0 var(--nx-gut); margin-inline: auto; top: 52%; max-width: 62%; max-height: 74%; animation: nx-float 7s ease-in-out infinite; object-fit: contain; border-radius: 30px; box-shadow: 0 40px 80px -30px rgba(29, 23, 18, 0.45);
-    transform: translateY(-50%) scale(calc(0.8 + 0.2 * var(--nx-p))) rotate(calc((1 - var(--nx-p)) * -7deg)); }
-.nx-photo.cut { mix-blend-mode: multiply; box-shadow: none; border-radius: 0; }
+.nx-photo { position: absolute; inset-inline: 0 var(--nx-gut); margin-inline: auto; top: 52%; width: min(72%, 58vh); aspect-ratio: 1; object-fit: cover; border-radius: 50%; animation: nx-float 7s ease-in-out infinite;
+    /* An ordinary photo is served as a plate: round, rimmed with paper, turning into place as the page moves. */
+    box-shadow: 0 0 0 10px var(--nx-paper), 0 0 0 11px var(--nx-line), 0 50px 80px -34px rgba(29, 23, 18, 0.55);
+    transform: translateY(-50%) scale(calc(0.8 + 0.2 * var(--nx-p))) rotate(calc((1 - var(--nx-p)) * -14deg)); }
+.nx-photo.cut { mix-blend-mode: multiply; box-shadow: none; border-radius: 0; width: auto; aspect-ratio: auto; max-width: 62%; max-height: 74%; object-fit: contain; }
 .nx-parts { position: absolute; inset-inline-end: 0; top: 50%; transform: translateY(-50%); margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column-reverse; gap: 6px; font-size: 12px; font-weight: 600; }
 /* Each part is named as it lands: its label springs in beside the meal. */
 .nx-parts li { display: flex; align-items: center; gap: 8px; color: var(--nx-ink); opacity: 0; transform: translateX(-12px) scale(0.92); transition: opacity 0.25s, transform 0.5s cubic-bezier(0.3, 1.2, 0.5, 1); }
@@ -128,7 +133,7 @@ html[lang="he"] .nx-title { font-size: clamp(40px, 5.2vw, 76px); line-height: 1.
 .nx-parts li.in { opacity: 1; transform: none; }
 .nx-live .nx-dots { display: flex; gap: 7px; }
 .nx-dots button { width: 9px; height: 9px; padding: 0; border-radius: 99px; border: 0; background: var(--nx-line); cursor: pointer; transition: width 0.3s, background 0.3s; }
-.nx-dots button.on { width: 30px; background: var(--nx-ink); }
+.nx-dots button.on { width: 30px; background: var(--nx-accent); }
 .nx-live .nx-hint { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; color: var(--nx-mute); transition: opacity 0.4s; }
 .nx-hint::after { content: ""; width: 1px; height: 26px; background: var(--nx-ink); animation: nx-drip 1.6s ease-in-out infinite; transform-origin: top; }
 .nx-hint.off { opacity: 0; }
@@ -202,7 +207,7 @@ body[data-template="noir"] .meal h3 { font: 700 23px/1.15 var(--nx-display); col
 body[data-template="noir"] .meal-desc, body[data-template="noir"] .meal-prep { color: var(--nx-mute); }
 body[data-template="noir"] .meal-bottom { border-top-color: var(--nx-line); }
 body[data-template="noir"] .meal .price { color: var(--nx-ink); font-weight: 900; }
-body[data-template="noir"] .meal .add-btn { min-height: 40px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--nx-ink); background: var(--nx-ink); color: var(--nx-bg); filter: none; }
+body[data-template="noir"] .meal .add-btn { min-height: 40px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--nx-accent); background: var(--nx-accent); color: var(--nx-on-accent); filter: none; }
 body[data-template="noir"] .meal .add-btn:hover:not(:disabled) { background: transparent; color: var(--nx-ink); filter: none; }
 body[data-template="noir"] .menu-panel .empty i { color: var(--nx-mute); }
 body[data-template="noir"] .restaurant-closed-notice { border-color: rgba(179, 64, 46, 0.4); background: rgba(179, 64, 46, 0.08); color: var(--nx-ink); }
@@ -259,3 +264,41 @@ body[data-template="noir"]:has(.cart[aria-hidden="false"]) :is(.oz-page-share, .
 .nx-layers.done .nx-pieces { transform: scaleY(var(--press, 1)); opacity: 0; transition: transform .26s cubic-bezier(.6, 0, .9, .5), opacity .16s .12s; }
 .nx-whole { position: absolute; max-width: none; opacity: 0; transform: scaleY(calc(1 / var(--press, 1))); transform-origin: 50% 97%; transition: transform .2s, opacity .14s; }
 .nx-layers.done .nx-whole { opacity: 1; transform: none; transition: transform .26s cubic-bezier(.6, 0, .9, .5), opacity .14s .1s; }
+
+/* ───────────── The shop's front: the first screen ───────────── */
+.nx-front .nx-title { font-size: clamp(48px, 6.4vw, 96px); }
+html[lang="en"] .nx-front .nx-title { font-size: clamp(42px, 5.6vw, 84px); }
+html[lang="he"] .nx-front .nx-title { font-size: clamp(44px, 5.8vw, 88px); }
+.nx-kicker .nx-open { display: inline-flex; color: var(--nx-ink); }
+.nx-kicker span + .nx-open::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--nx-mute); margin-inline-end: 3px; }
+.nx-lead { margin: 22px 0 0; max-width: 40ch; color: var(--nx-mute); font-size: 16px; line-height: 1.9; }
+.nx-front .nx-buy { margin-top: 26px; }
+.nx-ghost { display: inline-flex; align-items: center; min-height: 46px; padding: 0 6px; border: 0; border-bottom: 1px solid var(--nx-ink); border-radius: 0; background: none; color: var(--nx-ink); font: 700 14px/1 inherit; cursor: pointer; }
+.nx-ghost:hover { color: var(--nx-accent); border-color: var(--nx-accent); }
+.nx:not(.nx-live) .nx-ghost { display: none; }
+.nx-hero { position: absolute; inset: 0; inset-inline-end: var(--nx-gut); display: grid; place-items: center; }
+.nx-hero[hidden] { display: none; }
+.nx-visual.is-front .nx-disc { opacity: 0; }
+/* The shop's own picture or video stands in an arch; it comes a little closer as the page moves. */
+.nx-arch { position: relative; height: min(94%, 600px); aspect-ratio: 4 / 5; max-width: 88%; border-radius: 999px 999px 26px 26px; overflow: hidden; background: var(--nx-paper);
+    box-shadow: 0 0 0 10px var(--nx-paper), 0 0 0 11px var(--nx-line), 0 60px 90px -44px rgba(29, 23, 18, 0.6);
+    transform: translate(calc(var(--nx-mx) * 10px), calc(var(--nx-my) * 8px)); }
+.nx-arch > * { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(calc(1.03 + 0.12 * var(--nx-p))); }
+/* Without one, the meals' own photos are laid out as plates. */
+.nx-plates { position: relative; width: min(92%, 74vh); max-height: 100%; aspect-ratio: 1; }
+.nx-plates img { position: absolute; aspect-ratio: 1; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 8px var(--nx-paper), 0 0 0 9px var(--nx-line), 0 40px 70px -34px rgba(29, 23, 18, 0.55); }
+.nx-plates img:nth-child(1) { width: 62%; inset-inline-start: 19%; top: 3%; transform: translate(calc(var(--nx-mx) * 8px), calc(var(--nx-p) * -18px)) rotate(calc(var(--nx-p) * 10deg)); }
+.nx-plates img:nth-child(2) { width: 42%; inset-inline-end: 0; bottom: 3%; transform: translate(calc(var(--nx-mx) * 18px), calc(var(--nx-p) * -46px)) rotate(calc(var(--nx-p) * -16deg)); }
+.nx-plates img:nth-child(3) { width: 34%; inset-inline-start: 0; bottom: 9%; transform: translate(calc(var(--nx-mx) * 26px), calc(var(--nx-p) * -70px)) rotate(calc(var(--nx-p) * 20deg)); }
+.nx-plates.n1 img { width: 84%; inset-inline-start: 8%; top: 8%; }
+.nx-plates.n2 img:nth-child(1) { inset-inline-start: 6%; }
+/* While the showcase is on screen, the page's helper keeps small and out of the way. */
+body.nx-in-show .oz-sa-fab { transform: scale(0.62); transform-origin: bottom left; opacity: 0.9; }
+@media (max-width: 860px) {
+    .nx-front .nx-title { font-size: clamp(40px, 12vw, 62px); }
+    .nx-lead { margin-top: 12px; font-size: 14px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .nx-front .nx-buy { margin-top: 14px; }
+    .nx-arch { height: min(96%, 460px); }
+    .nx-photo { width: min(70%, 40svh); }
+    .nx-layers { height: 66%; }
+}

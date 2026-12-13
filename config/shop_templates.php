@@ -20,6 +20,8 @@ return [
             'ground' => '#f1e9da',
             // How many meals get a screen of their own at the top.
             'showcase' => 4,
+            // What the shop can make its own in this look (the "شكل المحل" page shows a field for each).
+            'options' => ['title', 'tagline', 'hero', 'accent', 'featured'],
         ],
     ],
 ];

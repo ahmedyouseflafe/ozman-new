@@ -110,7 +110,8 @@
 @include('partials.motion')
 </head>
 
-<body data-template="{{ $template }}" @if($template === 'noir') data-fly-home="far" @endif>
+@php $pageLook = $template === 'noir' ? \App\Support\ShopTemplates::look($shop) : null; @endphp
+<body data-template="{{ $template }}" @if($template === 'noir') data-fly-home="far" @endif @if($pageLook && $pageLook['accent']) style="--nx-accent: {{ $pageLook['accent'] }}; --nx-on-accent: {{ $pageLook['on_accent'] }};" @endif>
     @php
         $restaurantProducts = $products
             ->map(function ($product) use ($products) {

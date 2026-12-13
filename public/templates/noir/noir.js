@@ -8,7 +8,7 @@
     const root = document.getElementById('nxShow');
     if (!root) return;
     const chapters = [...root.querySelectorAll('[data-nx-ch]')];
-    const dots = [...root.querySelectorAll('[data-nx-go]')];
+    const dots = [...root.querySelectorAll('.nx-dots [data-nx-go]')];
     const clamp = (v) => Math.max(0, Math.min(1, v));
     const smooth = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
 
@@ -24,6 +24,13 @@
         new MutationObserver(mirror).observe(pageCount, { childList: true, characterData: true, subtree: true });
         mirror();
     }
+    // The page's first-visit boxes (welcome form, offers prompt) wait until the customer is past the showcase,
+    // so nothing covers it; they are told once, here.
+    let wasPassed = false;
+    const passed = () => { if (wasPassed) return; wasPassed = true; window.OzmanShowcasePassed = true; window.dispatchEvent(new Event('ozman:showcase-passed')); };
+    const menu = document.getElementById('nxMenu');
+    if (menu) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(menu);
+    else passed();
     const travel = () => root.offsetHeight - window.innerHeight;
     const top = () => root.getBoundingClientRect().top + window.scrollY;
     const scrollTo = (y) => {
@@ -32,13 +39,22 @@
     };
     root.addEventListener('click', (event) => {
         const add = event.target.closest('[data-nx-add]');
-        if (add) { window.OzRestaurant?.open(add.dataset.nxAdd); return; }
+        if (add) {
+            // A customer the restaurant does not know yet gives their details first (the page's own welcome form,
+            // which this look holds back while the showcase is on screen); the meal opens once that is done.
+            const known = !window.OzmanRestaurantCustomer || window.OzmanRestaurantCustomer.token();
+            if (known) { window.OzRestaurant?.open(add.dataset.nxAdd); return; }
+            document.addEventListener('restaurant:registered', () => window.OzRestaurant?.open(add.dataset.nxAdd), { once: true });
+            window.dispatchEvent(new Event('ozman:showcase-order'));
+            return;
+        }
         if (event.target.closest('[data-nx-cart]')) { document.getElementById('mobileCart')?.click(); return; }
+        if (event.target.closest('a[href="#nxMenu"]')) passed();
         const go = event.target.closest('[data-nx-go]');
         if (go) scrollTo(top() + travel() * ((Number(go.dataset.nxGo) + 0.55) / chapters.length));
     });
 
-    if (!chapters.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!chapters.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { passed(); return; }
     root.classList.add('nx-live');
 
     const stage3d = document.getElementById('nx3d');
@@ -46,6 +62,7 @@
     document.querySelectorAll('[data-nx-ch][data-image]').forEach(ch => { if (ch.dataset.image) new Image().src = ch.dataset.image; });
     document.querySelectorAll('[data-nx-ch][data-layers]').forEach(ch => { try { JSON.parse(ch.dataset.layers).layers.forEach(l => { new Image().src = l.src; }); } catch (_) {} });
     const layersBox = document.getElementById('nxLayers');
+    const front = document.getElementById('nxHero');
     const partsList = document.getElementById('nxParts');
     const visual = root.querySelector('.nx-visual');
     const hint = root.querySelector('.nx-hint');
@@ -65,6 +82,11 @@
         const image = chapter.dataset.image || '';
         visual?.style.setProperty('--nx-tint', tintOf(meal));
         mode = 'none';
+        // The shop's front: its own picture or video, else its meals' photos as plates.
+        if (chapter.hasAttribute('data-front')) {
+            if (front && front.firstElementChild) mode = 'front';
+            visual?.style.setProperty('--nx-tint', '#e2c48f');
+        }
         // Best of all: the meal's photo cut into its parts. The bottom one is there from the start, and the rest
         // drop onto it one after the other as the page moves (see draw).
         let cut = null;
@@ -110,6 +132,8 @@
             } else { view.destroy(); view = null; }
         }
         if (photo) photo.hidden = mode !== 'photo';
+        if (front) front.hidden = mode !== 'front';
+        visual?.classList.toggle('is-front', mode === 'front');
         if (layersBox) layersBox.hidden = mode !== 'layers';
         if (stage3d) stage3d.hidden = mode !== '3d';
         if (partsList) partsList.hidden = mode !== '3d';
@@ -215,7 +239,7 @@
     const queue = () => { if (!running) { running = true; requestAnimationFrame(loop); } };
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', () => { if (current >= 0) fit(chapters[current]); queue(); });
-    new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; if (onScreen) queue(); }).observe(root);
+    new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; document.body.classList.toggle('nx-in-show', onScreen); if (onScreen) queue(); }).observe(root);
     // With a mouse the meal leans a little towards the pointer.
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
         pin?.addEventListener('pointermove', (event) => {

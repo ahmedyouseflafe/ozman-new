@@ -53,6 +53,122 @@
                 </article>
             @endforeach
         </div>
+        @if($options !== [])
+            @php
+                $accentNow = $look['accent'] ?? ($templates[$current]['accent'] ?? '#1d1712');
+                $picked = array_map('intval', (array) ($saved['featured'] ?? []));
+                $max = (int) ($templates[$current]['showcase'] ?? 4);
+                $swatches = ['#1d1712', '#b3402e', '#c8651b', '#b8860b', '#2f7d4f', '#1f6f78', '#27408b', '#6b3fa0', '#a8326b'];
+            @endphp
+            <form class="panel own" method="post" action="{{ route('shop-templates.options', $shop) }}" enctype="multipart/form-data">
+                @csrf @method('PUT')
+                <header>
+                    <span class="eyebrow">{{ __('لمساتك على :name', ['name' => __($templates[$current]['name'])]) }}</span>
+                    <h2>{{ __('خلّي الشكل شكلك') }}</h2>
+                    <p>{{ __('كل خانة اختيارية. اللي بتتركه فاضي بنعبّيه إحنا من بيانات محلك.') }}</p>
+                </header>
+
+                @if(in_array('title', $options, true) || in_array('tagline', $options, true))
+                    <fieldset>
+                        <legend><i class="ti ti-typography"></i> {{ __('كلام الواجهة') }}</legend>
+                        @if(in_array('title', $options, true))
+                            <label>{{ __('العنوان الكبير') }}
+                                <input type="text" name="title" maxlength="60" value="{{ old('title', $saved['title'] ?? '') }}" placeholder="{{ __('مثلاً: أطيب برغر بالبلد') }}">
+                                <small>{{ __('جملة قصيرة، بتنكتب بخط كبير على سطرين بأول الصفحة.') }}</small>
+                            </label>
+                        @endif
+                        @if(in_array('tagline', $options, true))
+                            <label>{{ __('الجملة الترحيبية') }}
+                                <textarea name="tagline" maxlength="180" rows="2" placeholder="{{ __('مثلاً: لحمة طازة كل يوم، وخبز من فرننا. بنوصّل لباب بيتك.') }}">{{ old('tagline', $saved['tagline'] ?? '') }}</textarea>
+                                <small>{{ __('سطر أو سطرين تحت العنوان.') }}</small>
+                            </label>
+                        @endif
+                    </fieldset>
+                @endif
+
+                @if(in_array('hero', $options, true))
+                    <fieldset>
+                        <legend><i class="ti ti-photo-video"></i> {{ __('صورة أو فيديو الواجهة') }}</legend>
+                        <div class="own-hero">
+                            <div class="own-hero-now">
+                                @if($look['hero'])
+                                    @if($look['hero']['type'] === 'video')
+                                        <video src="{{ $look['hero']['url'] }}" muted loop playsinline autoplay></video>
+                                    @else
+                                        <img src="{{ $look['hero']['url'] }}" alt="">
+                                    @endif
+                                @else
+                                    <span><i class="ti ti-photo"></i>{{ __('ما في صورة: بنعرض صور وجباتك') }}</span>
+                                @endif
+                            </div>
+                            <div class="own-hero-fields">
+                                <label>{{ $look['hero'] ? __('بدّلها') : __('ارفع صورة أو فيديو') }}
+                                    <input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
+                                    <small>{{ __('صورة لمحلك أو لأطيب صحن عندك، أو فيديو قصير بدون صوت. الطولي أحلى من العرضي. لحد 20 ميغا.') }}</small>
+                                </label>
+                                @if($look['hero'])
+                                    <label class="check"><input type="checkbox" name="hero_remove" value="1"> {{ __('شيلها وارجع لصور الوجبات') }}</label>
+                                @endif
+                            </div>
+                        </div>
+                    </fieldset>
+                @endif
+
+                @if(in_array('accent', $options, true))
+                    <fieldset>
+                        <legend><i class="ti ti-palette"></i> {{ __('اللون الأساسي') }}</legend>
+                        <div class="own-colors" data-own-colors>
+                            @foreach($swatches as $swatch)
+                                <button type="button" data-color="{{ $swatch }}" style="--c: {{ $swatch }}" @class(['on' => strtolower($accentNow) === $swatch]) aria-label="{{ $swatch }}"></button>
+                            @endforeach
+                            <label class="own-pick">{{ __('لون ثاني') }} <input type="color" name="accent" value="{{ old('accent', $accentNow) }}"></label>
+                        </div>
+                        <small>{{ __('لون الأزرار والعروض. خليه لون شعارك.') }}</small>
+                    </fieldset>
+                @endif
+
+                @if(in_array('featured', $options, true) && $products->isNotEmpty())
+                    <fieldset>
+                        <legend><i class="ti ti-star"></i> {{ __('وجبات الواجهة') }}</legend>
+                        <small>{{ __('اختار لحد :max وجبات تاخد كل وحدة شاشة لحالها بأول الصفحة. إذا ما اخترت، بنختار إحنا اللي إلها صور.', ['max' => $max]) }}</small>
+                        <div class="own-meals" data-own-meals data-max="{{ $max }}">
+                            @foreach($products as $product)
+                                <label @class(['on' => in_array($product->id, $picked, true)])>
+                                    <input type="checkbox" name="featured[]" value="{{ $product->id }}" @checked(in_array($product->id, $picked, true))>
+                                    @if($product->main_image)<img src="{{ asset($product->main_image) }}" alt="" loading="lazy">@else<i class="ti ti-photo-off"></i>@endif
+                                    <span>{{ $product->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                @endif
+
+                <div class="own-actions">
+                    <button class="btn primary" type="submit"><i class="ti ti-device-floppy"></i> {{ __('احفظ لمساتي') }}</button>
+                    <a class="btn" href="{{ $shop->publicUrl() }}" target="_blank" rel="noopener"><i class="ti ti-external-link"></i> {{ __('شوف صفحتي') }}</a>
+                </div>
+            </form>
+            <script>
+                (() => {
+                    const colors = document.querySelector('[data-own-colors]');
+                    const input = colors?.querySelector('input[type=color]');
+                    colors?.addEventListener('click', (event) => {
+                        const button = event.target.closest('[data-color]');
+                        if (!button) return;
+                        input.value = button.dataset.color;
+                        colors.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b === button));
+                    });
+                    input?.addEventListener('input', () => colors.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === input.value)));
+                    const meals = document.querySelector('[data-own-meals]');
+                    meals?.addEventListener('change', (event) => {
+                        const max = Number(meals.dataset.max) || 4;
+                        const on = [...meals.querySelectorAll('input:checked')];
+                        if (on.length > max) event.target.checked = false;
+                        meals.querySelectorAll('label').forEach((label) => label.classList.toggle('on', label.querySelector('input').checked));
+                    });
+                })();
+            </script>
+        @endif
         <p class="hint">{{ __('المعاينة بتفتح صفحتك بالشكل الجديد بدون ما تغيّر إشي: الزباين بيضلوا يشوفوا الشكل الحالي لحد ما تكبس «استخدم هاد الشكل».') }}</p>
     @endif
 </main>
