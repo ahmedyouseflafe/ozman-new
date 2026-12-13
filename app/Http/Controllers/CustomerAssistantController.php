@@ -70,6 +70,7 @@ class CustomerAssistantController extends Controller
             'page.sheet.name' => ['nullable', 'string', 'max:120'],
             'page.sheet.now' => ['nullable', 'string', 'max:400'],
             'page.sheet.needs' => ['nullable', 'string', 'max:300'],
+            'page.sheet.price' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             // The website reads the answer itself, first sentence first, so the reply doesn't wait for the whole voice.
             'no_audio' => ['nullable', 'boolean'],
         ]);

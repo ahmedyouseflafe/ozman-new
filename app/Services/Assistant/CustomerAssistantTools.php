@@ -819,7 +819,7 @@ class CustomerAssistantTools
 
         return ['set' => array_diff_key($set, ['shop_id' => 1]), 'meal' => $product->name,
             'note' => 'The window opens on their screen and these are ticked as your reply is read. '
-                .($set['add'] ? 'It is added to their order on the page if nothing it needs is missing (the page shows what is missing otherwise). Say you added it, in a few words.'
+                .($set['add'] ? 'It is added to their order on the page if nothing it needs is missing (the page shows what is missing otherwise). Say you added it, in a few words; the only price you may say is the one the page gave for the window as ticked (plus what this call changes), never a guess.'
                     : 'Nothing is added yet. Say in a few words what you set'.($needs ? ', ask about what the meal needs if the page does not show it chosen yet: '.implode('؛ ', $needs) : '').', then ask if they want anything else or to add it.')];
     }
 

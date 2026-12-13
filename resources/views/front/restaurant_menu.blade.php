@@ -816,12 +816,17 @@
                     const groups = [...document.getElementById('mealChoices').children].map((section, i) => {
                         const group = (current.choice_groups || [])[i] || {};
                         const picked = [...section.querySelectorAll('[data-option]')].filter(f => f.type === 'number' ? Number(f.value) > 0 : f.checked).map(f => f.getAttribute('aria-label'));
-                        return { name: group.name, min: Number(group.min) || 0, picked, options: (group.options || []).map(o => o.name) };
+                        const extra = [...section.querySelectorAll('[data-option]')].reduce((sum, f) => sum + (f.type === 'number' ? Number(f.value) || 0 : Number(f.checked))
+                            * (Number((group.options || []).find(o => String(o.id) === f.dataset.option)?.price) || 0), 0);
+                        return { name: group.name, min: Number(group.min) || 0, picked, extra, options: (group.options || []).map(o => o.name) };
                     });
+                    const sizeBox = $('sizes').querySelector(':checked');
+                    const each = (sizeBox ? Number(sizeBox.dataset.price) : Number(current.price)) + [...$('addons').querySelectorAll(':checked')].reduce((sum, box) => sum + Number(box.dataset.price), 0)
+                        + groups.reduce((sum, g) => sum + g.extra, 0);
                     const now = [size ? `size ${size}` : '', ...groups.filter(g => g.picked.length).map(g => `${g.name}: ${g.picked.join(' + ')}`),
                         out.length ? `left out: ${out.join(', ')}` : '', extras.length ? `extras: ${extras.join(', ')}` : '', `qty ${$('qty').value}`].filter(Boolean).join('; ');
                     const needs = groups.filter(g => g.picked.length < g.min).map(g => `${g.name} (${g.options.join(' / ')})`).join('; ');
-                    return { product_id: current.id, name: String(current.name).slice(0, 110), now: now.slice(0, 390), needs: needs.slice(0, 290) };
+                    return { product_id: current.id, name: String(current.name).slice(0, 110), now: now.slice(0, 390), needs: needs.slice(0, 290), price: Math.round(each * (Number($('qty').value) || 1) * 100) / 100 };
                 },
                 // Ticks what was asked in a meal's options window, one thing after the other so the customer sees it;
                 // opens the window first when it is closed or on another meal. "add" presses the add button.

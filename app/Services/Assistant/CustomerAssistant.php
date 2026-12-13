@@ -131,7 +131,7 @@ class CustomerAssistant
         // A meal's options window open on the page: what is ticked in it now, so "شيلي المخلل" needs no question.
         if (is_array($page['sheet'] ?? null) && ! empty($page['sheet']['product_id'])) {
             $lines[] = '- A meal\'s options window is open on their screen: product id '.(int) $page['sheet']['product_id'].' ('.$clean($page['sheet']['name'] ?? '', 80).'). Ticked now: '
-                .$clean($page['sheet']['now'] ?? '', 300).'.'.(filled($page['sheet']['needs'] ?? null) ? ' Still needs: '.$clean($page['sheet']['needs'], 200).'.' : ' Nothing it needs is missing.')
+                .$clean($page['sheet']['now'] ?? '', 300).(isset($page['sheet']['price']) ? '; its price as ticked: '.round((float) $page['sheet']['price'], 2).' ₪' : '').'.'.(filled($page['sheet']['needs'] ?? null) ? ' Still needs: '.$clean($page['sheet']['needs'], 200).'.' : ' Nothing it needs is missing.')
                 .' Change it with fill_meal (this product id); "ضيفه" / "تمام" / "أكّدي" = fill_meal with add: true.';
         }
         $trail = collect($page['trail'] ?? [])->filter(fn ($line) => is_string($line) && $line !== '')->map(fn ($line) => $clean($line, 140))->take(-14);
