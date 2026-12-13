@@ -621,7 +621,7 @@
                 const box = el.getBoundingClientRect();
                 const seen = box.width > 0 && box.height > 0 && getComputedStyle(el).visibility !== 'hidden';
                 // A radio or checkbox drawn by its label still counts when the label is seen.
-                const byLabel = el.closest('label') || (el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+                const byLabel = el.closest('label') || (el.id ? document.querySelector(`label[for="${CSS.escape(el.id)}"]`) : null) || null;
                 if (!seen && !(byLabel && byLabel.getBoundingClientRect().width > 0)) continue;
                 const tag = el.tagName;
                 const kind = tag === 'SELECT' ? 'select' : tag === 'TEXTAREA' ? 'text' : tag === 'INPUT' ? (type === 'radio' ? 'radio' : type === 'checkbox' ? 'checkbox' : ['button', 'submit', 'reset', 'image'].includes(type) ? 'button' : 'text') : tag === 'A' ? 'link' : 'button';
