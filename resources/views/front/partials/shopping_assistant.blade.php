@@ -82,7 +82,7 @@
         micDenied: @json(__('الميكروفون مسكّر لهالموقع. اكبس على القفل جنب عنوان الموقع واسمح بالميكروفون، وبعدين اكبسني.')),
         micMissing: @json(__('ما لقيت ميكروفون على هالجهاز.')),
         micSilent: @json(__('ما عم يوصلني صوت 🎙️ تأكد إن الميكروفون شغال، أو اكتبلي 💬')),
-        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')),
+        notHeard: @json(__('ما سمعتك منيح، احكي كمان مرة.')), stillHere: @json(__('معك وبسمعك. احكيلي شو بدك، أو اكبسني لأسكّر.')), carryOn: @json('(الشاشة تغيّرت بعد اللي كبستيه. كمّلي اللي طلبته منك.)'),
         speechNet: @json(__('التعرّف على الصوت بدّه إنترنت، جرّب كمان مرة.')),
         sleepy: @json(__('رح أستنّاك 😊 اكبسني لما تكون جاهز.')),
         without: @json(__('بدون')), mealBack: @json(__('رجّعت')), mealCore: @json(__('هاد أساسي بالوجبة')), mealHint: @json(__('اكبس على أي مكوّن لتشيله')),
@@ -372,17 +372,18 @@
 
     // robot: spoken in a conversation with Fulla (🤖): a short answer in her voice, and she adds to her basket, opens pages and
     // sends orders herself. Returns where to go next, if she opened a page.
-    async function ask(text, {robot = false} = {}) {
+    async function ask(text, {robot = false, carryOn = 0} = {}) {
         text = String(text ?? input.value).trim();
         if (!text || busy || !state) return null;
         busy = true; send.disabled = true;
         if (log.querySelector('.oz-sa-welcome')) log.innerHTML = '';
         log.querySelector('.oz-sa-error')?.remove();
-        bubble({role: 'user', content: text});
+        // (A step she takes on her own to finish what was asked is not shown as the customer's words.)
+        if (!carryOn) bubble({role: 'user', content: text});
         input.value = '';
         const typing = Object.assign(document.createElement('div'), {className: 'oz-sa-typing', textContent: T.typing}); log.append(typing); scroll();
         window.OzmanAvatar?.set('thinking');
-        let next = null;
+        let next = null, more = false;
         try {
             // The website's basket takes a meal with its size, choices, parts left out and extras.
             const body = {message: text, conversation_id: conversationId, shop_id: shopId, page: pageNow(), meal_changes: true, meal_choices: true};
@@ -411,6 +412,7 @@
                 else if (window.OzmanVoice) { await window.OzmanVoice.speakThen(m.content, voiceLang); while (window.OzmanVoice.busy()) await new Promise((r) => setTimeout(r, 150)); }
                 if (acting) await acting;
                 if (mealPage) next = mealPage;
+                more = !next && !!m.more;
                 if (m.send?.length) await sendKeys(m.send);
                 if (m.open?.page === 'basket') { basketBox.hidden = false; basketBtn.setAttribute('aria-expanded', 'true'); drawBasket(); if (talking) panel.hidden = false; }
                 else if (m.open?.url && !handled && location.href.split('#')[0] !== m.open.url) next = m.open.url;
@@ -428,6 +430,7 @@
                 const mealPage = fillMeal(m.meal);
                 if (mealPage) next = mealPage; else if (m.meal && phone()) minimize();
                 if (m.acts?.length) { showFly(true); await runActs(m.acts); }
+                more = !next && !!m.more;
             }
         } catch (e) {
             const err = Object.assign(document.createElement('div'), {className: 'oz-sa-error', textContent: e.message}); log.append(err); scroll();
@@ -435,6 +438,9 @@
             typing.remove(); busy = false; send.disabled = false; spoken = false; if (!robot) input.focus();
             if (!window.OzmanVoice?.busy()) window.OzmanAvatar?.set('idle');
         }
+        // What she pressed opened something new and the job isn't finished: she looks at the screen again and
+        // carries on by herself (a few times at most), instead of handing the rest to the customer.
+        if (more && carryOn < 3) { await wait(500); return ask(T.carryOn, {robot, carryOn: carryOn + 1}); }
         return next;
     }
 

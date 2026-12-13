@@ -179,6 +179,7 @@ class CustomerAssistantTools
                     'say' => ['type' => 'string', 'maxLength' => 70, 'description' => 'a few words shown beside it as she does it'],
                 ]]],
                 'customer_said_yes' => ['type' => 'boolean', 'description' => 'true only if their latest message says yes to pressing the (ask first) control in these steps'],
+                'more' => ['type' => 'boolean', 'description' => 'true when what they asked is not finished after these steps because the rest is on what these steps open (a window, a form): you are shown the new screen right away and carry on yourself. Say only "لحظة…" then.'],
             ]]]] : [];
 
         return [...$guide, ...$coach, ...$robotTools, ...$sheet, ...$hands,
@@ -806,6 +807,7 @@ class CustomerAssistantTools
             return ['error' => 'Give at least one step.'];
         }
         $cards['acts'] = array_slice([...($cards['acts'] ?? []), ...$steps], 0, 8);
+        $cards['more'] = ($input['more'] ?? false) === true;
 
         return ['doing' => collect($steps)->map(fn ($s) => $s['do'].' '.$this->controls[$s['id']]['label'].($s['value'] !== '' ? ' = '.$s['value'] : ''))->all(),
             'note' => 'It happens on their screen as your reply is read, one step after the other. Say in a few words what you did, and what is next if something is still needed.'];
@@ -1370,7 +1372,7 @@ class CustomerAssistantTools
         $acts = collect($cards['acts'] ?? [])->filter(fn ($s) => is_array($s) && preg_match('/^c\d{1,3}$/', (string) ($s['id'] ?? '')) && in_array($s['do'] ?? '', ['press', 'type', 'choose', 'tick', 'untick'], true))
             ->map(fn ($s) => ['id' => $s['id'], 'do' => $s['do'], 'value' => (string) ($s['value'] ?? ''), 'say' => (string) ($s['say'] ?? '')])->values()->all();
 
-        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach, 'meal' => $meal, 'acts' => $acts];
+        return ['products' => $products->all(), 'shops' => $shops->all(), 'actions' => $actions, 'basket' => $basket, 'guide' => $guide, 'open' => $open, 'send' => $send, 'coach' => $coach, 'meal' => $meal, 'acts' => $acts, 'more' => $acts && ! empty($cards['more'])];
     }
 
     public static function presentAction(AssistantAction $action): array
