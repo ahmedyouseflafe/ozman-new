@@ -54,6 +54,8 @@ class FrontOrder extends Model
         'shop_coupon_id',
         'coupon_code',
         'coupon_discount',
+        'delivery_fee',
+        'delivery_zone',
     ];
 
     protected $casts = [
@@ -66,6 +68,7 @@ class FrontOrder extends Model
         'reward_discount_value' => 'decimal:2',
         'reward_won_at' => 'datetime',
         'coupon_discount' => 'float',
+        'delivery_fee' => 'float',
         'estimated_preparation_minutes' => 'integer',
         'preparation_started_at' => 'datetime',
         'ready_at' => 'datetime',

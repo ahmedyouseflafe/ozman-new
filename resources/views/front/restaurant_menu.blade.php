@@ -490,6 +490,15 @@
                     </div>
                 </div>
                 <div class="cart-items" id="cartItems"></div>
+                @php
+                    $deliveryFees = $table ? null : \App\Support\DeliveryFees::for($shop, $locale);
+                    $deliveryCopy = match ($locale) {
+                        'he' => ['ask' => 'לאן המשלוח?', 'local' => 'בתוך '.($deliveryFees['town'] ?? ''), 'far' => 'מחוץ ל'.($deliveryFees['town'] ?? ''), 'line' => 'משלוח', 'pick' => 'בחרו לאן המשלוח: בתוך '.($deliveryFees['town'] ?? '').' או מחוצה לה.'],
+                        'en' => ['ask' => 'Where is the delivery to?', 'local' => 'Inside '.($deliveryFees['town'] ?? ''), 'far' => 'Outside '.($deliveryFees['town'] ?? ''), 'line' => 'Delivery', 'pick' => 'Choose where the delivery goes: inside '.($deliveryFees['town'] ?? '').' or outside it.'],
+                        default => ['ask' => 'وين التوصيل؟', 'local' => 'داخل '.($deliveryFees['town'] ?? ''), 'far' => 'خارج '.($deliveryFees['town'] ?? ''), 'line' => 'التوصيل', 'pick' => 'اختار وين التوصيل: داخل '.($deliveryFees['town'] ?? '').' أو خارجها.'],
+                    };
+                @endphp
+                @if($deliveryFees)<div class="delivery-fee-line" id="deliveryFeeLine" hidden><span>{{ $deliveryCopy['line'] }} · <b id="deliveryFeeZone"></b></span><span>+<b id="deliveryFeeAmount">0.00</b> ₪</span></div>@endif
                 <div class="cart-total"><span>{{ $copy['total'] }}</span><strong><span id="total">0.00</span> ₪</strong></div>@include('front.partials.loyalty_hint', ['total' => '#total'])
                 @if($hasCustomerWelcome)<p id="signupDiscountLine" hidden style="color:#51e4b0;font-size:12px" aria-live="polite"></p>@endif
                 @if($hasCustomerWelcome)<div id="signupGiftLine" hidden style="color:#51e4b0;padding:12px 0;font-size:13px" aria-live="polite"><img id="signupCartGiftImage" alt="" hidden style="width:64px;height:64px;object-fit:contain;vertical-align:middle;border-radius:10px;background:white;margin-inline-end:10px"><span id="signupCartGiftLabel"></span></div>@endif
@@ -509,6 +518,15 @@
                         placeholder="{{ $table ? $copy['customer_name'] : $copy['name'] }}"><input class="field" id="phone"
                         inputmode="tel" placeholder="{{ $copy['phone'] }}"></div>
                 @unless ($table)
+                    @if($deliveryFees)
+                        {{-- A restaurant that charges for delivery: the customer says whether it is in its town or outside it. --}}
+                        <fieldset class="delivery-zones" id="deliveryZones">
+                            <legend>{{ $deliveryCopy['ask'] }}</legend>
+                            @foreach(['local', 'far'] as $zone)
+                                <label><input type="radio" name="delivery_zone" value="{{ $zone }}" data-fee="{{ $deliveryFees[$zone] }}" data-label="{{ $deliveryCopy[$zone] }}"><span>{{ $deliveryCopy[$zone] }}</span><b>{{ rtrim(rtrim(number_format($deliveryFees[$zone], 2), '0'), '.') }} ₪</b></label>
+                            @endforeach
+                        </fieldset>
+                    @endif
                     <input class="field" id="address" placeholder="{{ $copy['address'] }}">
                     <div class="location-box" id="locationBox"><button class="location-btn" type="button"
                             id="detectLocation"><i class="ti ti-current-location"></i> {{ $copy['locate_me'] }}</button>
@@ -1045,7 +1063,15 @@
                     $('signupCartGiftImage').hidden = !gift?.gift_image;
                     if (gift?.gift_image) {$('signupCartGiftImage').src = gift.gift_image;$('signupCartGiftImage').alt = gift.label;}
                 }
-                $('total').textContent = $('mobileTotal').textContent = Math.max(0, total - signupDiscount).toFixed(2);
+                // Delivery is added on top (after any discount), once the customer has said where it goes.
+                const zone = $('type')?.value === 'delivery' ? document.querySelector('#deliveryZones input:checked') : null;
+                const deliveryFee = cart.length && zone ? Number(zone.dataset.fee) || 0 : 0;
+                if ($('deliveryFeeLine')) {
+                    $('deliveryFeeLine').hidden = !(cart.length && zone);
+                    $('deliveryFeeZone').textContent = zone?.dataset.label || '';
+                    $('deliveryFeeAmount').textContent = deliveryFee.toFixed(2);
+                }
+                $('total').textContent = $('mobileTotal').textContent = (Math.max(0, total - signupDiscount) + deliveryFee).toFixed(2);
                 if ($('signupDiscountLine')) {
                     $('signupDiscountLine').hidden = signupDiscount <= 0;
                     $('signupDiscountLine').textContent = (window.OzmanSignupReward?.discountLabel || '') + ' −' + signupDiscount.toFixed(2) + ' ₪';
@@ -1068,12 +1094,15 @@
             const type = $('type'),
                 address = $('address'),
                 locationBox = $('locationBox');
+            $('deliveryZones')?.addEventListener('change', () => render());
             type?.addEventListener('change', () => {
                 if (address && address.type !== 'hidden') {
                     const delivery = type.value === 'delivery';
                     address.hidden = !delivery;
                     address.required = delivery;
                     if (locationBox) locationBox.hidden = !delivery
+                    if ($('deliveryZones')) $('deliveryZones').hidden = !delivery;
+                    render();
                 }
             });
             type?.dispatchEvent(new Event('change'));
@@ -1187,6 +1216,12 @@
                     message.textContent = ui.add_meal_error;
                     return
                 }
+                if (type.value === 'delivery' && $('deliveryZones') && !document.querySelector('#deliveryZones input:checked')) {
+                    message.classList.add('error');
+                    message.textContent = @json($deliveryCopy['pick']);
+                    $('deliveryZones').scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    return
+                }
                 if (type.value === 'delivery' && !address.value.trim()) {
                     message.classList.add('error');
                     message.textContent = ui.address_required;
@@ -1204,6 +1239,7 @@
                     customer_name: $('name').value,
                     customer_phone: $('phone').value,
                     customer_address: address.value,
+                    delivery_zone: type.value === 'delivery' ? (document.querySelector('#deliveryZones input:checked')?.value || null) : null,
                     latitude: $('latitude').value || null,
                     longitude: $('longitude').value || null,
                     customer_notes: $('orderNotes').value,

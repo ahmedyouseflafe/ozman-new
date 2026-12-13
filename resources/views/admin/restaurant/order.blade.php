@@ -89,6 +89,9 @@
                     <div class="total small"><span>قبل الخصم</span><span>{{ number_format((float) $order->subtotal, 2) }} ₪</span></div>
                     <div class="total small"><span>خصم التسجيل</span><span>−{{ number_format((float) $order->discount, 2) }} ₪</span></div>
                 @endif
+                @if((float) $order->delivery_fee > 0)
+                    <div class="total small"><span>التوصيل · {{ \App\Support\DeliveryFees::label($order->shop, $order->delivery_zone, 'ar') ?? 'توصيل' }}</span><span>+{{ number_format((float) $order->delivery_fee, 2) }} ₪</span></div>
+                @endif
                 <div class="total"><span>المجموع</span><strong>{{ number_format((float) $order->total, 2) }} ₪</strong></div>
             </section>
         </div>

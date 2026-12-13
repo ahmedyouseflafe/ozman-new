@@ -40,6 +40,7 @@
                 <span class="oc-dot">·</span>
                 <span title="{{ $order->created_at?->format('Y-m-d H:i') }}">{{ $order->created_at?->format('h:i A') }}</span>
                 <b class="oc-total order-total">{{ number_format((float) $order->total, 2) }} ₪</b>
+                @if((float) $order->delivery_fee > 0)<small class="oc-delivery-fee">{{ \App\Support\DeliveryFees::label($order->shop, $order->delivery_zone, 'ar') ?? 'توصيل' }} · {{ number_format((float) $order->delivery_fee, 0) }} ₪ توصيل</small>@endif
                 <i class="ti ti-chevron-left oc-chevron" aria-hidden="true"></i>
             </div>
         </a>
