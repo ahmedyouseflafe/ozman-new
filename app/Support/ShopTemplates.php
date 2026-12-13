@@ -77,9 +77,11 @@ class ShopTemplates
      *
      * @return array{accent: ?string, on_accent: ?string, title: ?array{0: string, 1: string}, tagline: ?string, hero: ?array{type: string, url: string}}
      */
-    public static function look(Shop $shop): array
+    public static function look(Shop $shop, ?string $locale = null): array
     {
         $options = (array) $shop->template_options;
+        // The shop's words in the visitor's language when it wrote them, else the words it wrote first.
+        $words = fn (string $key) => trim((string) (($locale && filled($options[$key.'_'.$locale] ?? null)) ? $options[$key.'_'.$locale] : ($options[$key] ?? '')));
         $accent = is_string($options['accent'] ?? null) && preg_match('/^#[0-9a-f]{6}$/i', $options['accent']) ? strtolower($options['accent']) : null;
         $onAccent = null;
         if ($accent) {
@@ -87,17 +89,33 @@ class ShopTemplates
             // Dark words on a light colour, light words on a dark one.
             $onAccent = (0.2126 * $r + 0.7152 * $g + 0.0722 * $b) > 0.6 ? '#1d1712' : '#fbf6ec';
         }
-        $title = trim((string) ($options['title'] ?? ''));
+        $title = $words('title');
         $hero = $options['hero'] ?? null;
 
         return [
             'accent' => $accent,
             'on_accent' => $onAccent,
             'title' => $title !== '' ? self::twoLines($title) : null,
-            'tagline' => filled($options['tagline'] ?? null) ? trim((string) $options['tagline']) : null,
+            'tagline' => $words('tagline') !== '' ? $words('tagline') : null,
             'hero' => is_array($hero) && filled($hero['src'] ?? null) && in_array($hero['type'] ?? '', ['image', 'video'], true)
                 ? ['type' => $hero['type'], 'url' => asset($hero['src'])] : null,
         ];
+    }
+
+    /** The largest file (in KB) the front picture or video can be: 20 MB, or less where the server takes less. */
+    public static function heroLimitKb(): int
+    {
+        $bytes = function (string $value): int {
+            $value = trim($value);
+            $number = (float) $value;
+
+            return (int) match (strtolower(substr($value, -1))) { 'g' => $number * 1024 ** 3, 'm' => $number * 1024 ** 2, 'k' => $number * 1024, default => $number };
+        };
+        $limits = array_filter([$bytes((string) ini_get('upload_max_filesize')), $bytes((string) ini_get('post_max_size'))], fn ($b) => $b > 0);
+        // A little under the server's own limit: the form carries other fields too.
+        $server = $limits ? (int) floor(min($limits) * 0.95 / 1024) : 20480;
+
+        return max(1024, min(20480, $server));
     }
 
     /** A headline over two lines of about the same length, broken at a space. One word stays on one line. */

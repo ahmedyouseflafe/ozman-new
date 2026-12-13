@@ -2030,5 +2030,10 @@
   "انحفظت لمساتك على الشكل.": "Your touches are saved.",
   "الصورة أو الفيديو أكبر من 20 ميغا.": "The picture or video is over 20 MB.",
   "ارفع صورة (JPG, PNG, WebP) أو فيديو (MP4, WebM).": "Upload a picture (JPG, PNG, WebP) or a video (MP4, WebM).",
-  "اختار لحد :max وجبات للواجهة.": "Pick up to :max meals for the front."
+  "اختار لحد :max وجبات للواجهة.": "Pick up to :max meals for the front.",
+  "بالعبري والإنجليزي (اختياري)": "In Hebrew and English (optional)",
+  "الزبون اللي بيفتح صفحتك بلغة ثانية بيشوف كلامك بلغته. إذا تركتها فاضية بيشوف نفس الكلام اللي فوق.": "A customer who opens your page in another language sees your words in it. Left empty, they see the words above.",
+  "صورة لمحلك أو لأطيب صحن عندك، أو فيديو قصير بدون صوت. الطولي أحلى من العرضي. لحد :max ميغا.": "A picture of your place or your best dish, or a short silent video. Tall works better than wide. Up to :max MB.",
+  "الصورة أو الفيديو أكبر من :max ميغا.": "The picture or video is over :max MB.",
+  "الملف أكبر من :max ميغا. اختار ملف أصغر.": "The file is over :max MB. Pick a smaller one."
 }

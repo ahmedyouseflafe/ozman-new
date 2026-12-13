@@ -58,3 +58,9 @@ body { margin: 0; background: radial-gradient(circle at 85% 0, rgba(255, 180, 92
 .own-meals span { line-height: 1.4; overflow-wrap: anywhere; }
 .own-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 @media (max-width: 560px) { .own-hero { grid-template-columns: 1fr; } .own-hero-now { width: 150px; } }
+.own-langs { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 10px; }
+.own-langs summary { cursor: pointer; font-weight: 800; font-size: 14px; color: var(--muted); }
+.own-langs summary:hover { color: var(--warm); }
+.own-langs p { margin: 8px 0 0; }
+.own-lang { display: grid; gap: 8px; margin-top: 10px; }
+.own-lang b { font-size: 13px; color: var(--warm); }

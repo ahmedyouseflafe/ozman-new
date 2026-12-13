@@ -22,6 +22,7 @@ class ShopTemplateController extends Controller
             'current' => ShopTemplates::active($shop),
             'options' => ShopTemplates::options($shop, ShopTemplates::active($shop)),
             'look' => ShopTemplates::look($shop),
+            'heroLimitMb' => (int) floor(ShopTemplates::heroLimitKb() / 1024),
             'saved' => (array) $shop->template_options,
             'products' => $shop->products()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'main_image']),
         ]);
@@ -53,18 +54,21 @@ class ShopTemplateController extends Controller
             'tagline' => ['nullable', 'string', 'max:180'],
             'accent' => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'accent_default' => ['nullable', 'boolean'],
-            'hero' => ['nullable', 'file', 'max:20480', 'mimes:jpg,jpeg,png,webp,mp4,webm'],
+            'title_he' => ['nullable', 'string', 'max:60'], 'title_en' => ['nullable', 'string', 'max:60'],
+            'tagline_he' => ['nullable', 'string', 'max:180'], 'tagline_en' => ['nullable', 'string', 'max:180'],
+            'hero' => ['nullable', 'file', 'max:'.ShopTemplates::heroLimitKb(), 'mimes:jpg,jpeg,png,webp,mp4,webm'],
             'hero_remove' => ['nullable', 'boolean'],
             'featured' => ['nullable', 'array', 'max:'.(int) (ShopTemplates::for($shop)[ShopTemplates::active($shop)]['showcase'] ?? 4)],
             'featured.*' => ['integer', Rule::exists('products', 'id')->where('shop_id', $shop->id)],
         ], [
-            'hero.max' => __('الصورة أو الفيديو أكبر من 20 ميغا.'),
+            'hero.max' => __('الصورة أو الفيديو أكبر من :max ميغا.', ['max' => (int) floor(ShopTemplates::heroLimitKb() / 1024)]),
+            'hero.uploaded' => __('الصورة أو الفيديو أكبر من :max ميغا.', ['max' => (int) floor(ShopTemplates::heroLimitKb() / 1024)]),
             'hero.mimes' => __('ارفع صورة (JPG, PNG, WebP) أو فيديو (MP4, WebM).'),
             'featured.max' => __('اختار لحد :max وجبات للواجهة.'),
         ]);
 
         $options = (array) $shop->template_options;
-        $set = function (string $key, mixed $value) use (&$options, $allowed) {
+        $set = function (string $key, mixed $value) use (&$options, &$allowed) {
             if (! in_array($key, $allowed, true)) {
                 return;
             }
@@ -76,6 +80,13 @@ class ShopTemplateController extends Controller
         };
         $set('title', trim((string) ($data['title'] ?? '')));
         $set('tagline', trim((string) ($data['tagline'] ?? '')));
+        foreach (['he', 'en'] as $language) {
+            // Stored beside the main words, under the same permission as them.
+            if (in_array('title', $allowed, true)) { $allowed[] = 'title_'.$language; }
+            if (in_array('tagline', $allowed, true)) { $allowed[] = 'tagline_'.$language; }
+            $set('title_'.$language, trim((string) ($data['title_'.$language] ?? '')));
+            $set('tagline_'.$language, trim((string) ($data['tagline_'.$language] ?? '')));
+        }
         // The look's own colour is stored as "none picked", so the shop keeps following the look if it changes.
         $accent = strtolower((string) ($data['accent'] ?? ''));
         $set('accent', $accent === strtolower((string) (ShopTemplates::for($shop)[ShopTemplates::active($shop)]['accent'] ?? '')) ? null : $accent);

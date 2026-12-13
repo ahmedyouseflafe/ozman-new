@@ -179,7 +179,15 @@
         });
     }
     // A moment after the page settles, so it doesn't jump at people mid-load.
-    const start = () => setTimeout(open, 900);
+    const start = () => {
+        // A look with a showcase at the top (templates/noir) is seen first: she says hello once the visitor is past
+        // it, and after the restaurant's own welcome form if that one is up.
+        if (!document.getElementById('nxShow') || window.OzmanShowcasePassed) return setTimeout(open, 900);
+        window.addEventListener('ozman:showcase-passed', () => setTimeout(() => {
+            if (document.getElementById('bankaiWelcome')?.open) document.addEventListener('restaurant:registered', () => setTimeout(open, 900), { once: true });
+            else open();
+        }, 1200), { once: true });
+    };
     document.readyState === 'complete' ? start() : window.addEventListener('load', start, { once: true });
 })();
 </script>

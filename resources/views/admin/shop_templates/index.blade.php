@@ -83,6 +83,17 @@
                                 <small>{{ __('سطر أو سطرين تحت العنوان.') }}</small>
                             </label>
                         @endif
+                        <details class="own-langs" @if(collect(['title_he', 'title_en', 'tagline_he', 'tagline_en'])->contains(fn ($k) => filled($saved[$k] ?? null))) open @endif>
+                            <summary>{{ __('بالعبري والإنجليزي (اختياري)') }}</summary>
+                            <p><small>{{ __('الزبون اللي بيفتح صفحتك بلغة ثانية بيشوف كلامك بلغته. إذا تركتها فاضية بيشوف نفس الكلام اللي فوق.') }}</small></p>
+                            @foreach(['he' => 'עברית', 'en' => 'English'] as $code => $language)
+                                <div class="own-lang" dir="{{ $code === 'en' ? 'ltr' : 'rtl' }}" lang="{{ $code }}">
+                                    <b>{{ $language }}</b>
+                                    @if(in_array('title', $options, true))<input type="text" name="title_{{ $code }}" maxlength="60" value="{{ old('title_'.$code, $saved['title_'.$code] ?? '') }}" aria-label="{{ __('العنوان الكبير') }} ({{ $language }})" placeholder="{{ $code === 'en' ? 'Big headline' : 'הכותרת הגדולה' }}">@endif
+                                    @if(in_array('tagline', $options, true))<textarea name="tagline_{{ $code }}" maxlength="180" rows="2" aria-label="{{ __('الجملة الترحيبية') }} ({{ $language }})" placeholder="{{ $code === 'en' ? 'Welcome sentence' : 'משפט הפתיחה' }}">{{ old('tagline_'.$code, $saved['tagline_'.$code] ?? '') }}</textarea>@endif
+                                </div>
+                            @endforeach
+                        </details>
                     </fieldset>
                 @endif
 
@@ -103,8 +114,8 @@
                             </div>
                             <div class="own-hero-fields">
                                 <label>{{ $look['hero'] ? __('بدّلها') : __('ارفع صورة أو فيديو') }}
-                                    <input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm">
-                                    <small>{{ __('صورة لمحلك أو لأطيب صحن عندك، أو فيديو قصير بدون صوت. الطولي أحلى من العرضي. لحد 20 ميغا.') }}</small>
+                                    <input type="file" name="hero" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" data-own-hero data-max-mb="{{ $heroLimitMb }}" data-too-big="{{ __('الملف أكبر من :max ميغا. اختار ملف أصغر.', ['max' => $heroLimitMb]) }}">
+                                    <small>{{ __('صورة لمحلك أو لأطيب صحن عندك، أو فيديو قصير بدون صوت. الطولي أحلى من العرضي. لحد :max ميغا.', ['max' => $heroLimitMb]) }}</small>
                                 </label>
                                 @if($look['hero'])
                                     <label class="check"><input type="checkbox" name="hero_remove" value="1"> {{ __('شيلها وارجع لصور الوجبات') }}</label>
@@ -159,6 +170,14 @@
                         colors.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b === button));
                     });
                     input?.addEventListener('input', () => colors.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === input.value)));
+                    // A file over the limit is refused here, before a long upload that the server would throw away.
+                    const hero = document.querySelector('[data-own-hero]');
+                    hero?.addEventListener('change', () => {
+                        const file = hero.files[0];
+                        const tooBig = file && file.size > Number(hero.dataset.maxMb) * 1024 * 1024;
+                        hero.setCustomValidity(tooBig ? hero.dataset.tooBig : '');
+                        if (tooBig) hero.reportValidity();
+                    });
                     const meals = document.querySelector('[data-own-meals]');
                     meals?.addEventListener('change', (event) => {
                         const max = Number(meals.dataset.max) || 4;

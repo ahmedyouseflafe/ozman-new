@@ -13,7 +13,7 @@
         default => ['menu' => 'المنيو', 'about' => 'عن المطعم', 'scroll' => 'انزل لتحت', 'skip' => 'المنيو كامل', 'offer' => 'عرض', 'open' => 'مفتوح', 'closed' => 'مسكّر', 'order' => 'طلبك', 'welcome' => ['أهلاً', 'وسهلاً.'], 'inside' => 'شو جوّاها', 'best' => 'الأطيب عنا'],
     };
     // The shop's own touches: its welcome words and the picture or video of its front (else its meals' photos).
-    $nxLook = \App\Support\ShopTemplates::look($shop);
+    $nxLook = \App\Support\ShopTemplates::look($shop, $locale);
     $nxTitle = $nxLook['title'] ?? $nxCopy['welcome'];
     $nxTagline = $nxLook['tagline'] ?? (filled($shop->description) ? \Illuminate\Support\Str::limit($shop->description, 150) : null);
     $nxPlates = $showcase->filter(fn ($p) => filled($p->main_image))->take(3)->values();

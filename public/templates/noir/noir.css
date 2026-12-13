@@ -293,7 +293,8 @@ html[lang="he"] .nx-front .nx-title { font-size: clamp(44px, 5.8vw, 88px); }
 .nx-plates.n1 img { width: 84%; inset-inline-start: 8%; top: 8%; }
 .nx-plates.n2 img:nth-child(1) { inset-inline-start: 6%; }
 /* While the showcase is on screen, the page's helper keeps small and out of the way. */
-body.nx-in-show .oz-sa-fab { transform: scale(0.62); transform-origin: bottom left; opacity: 0.9; }
+#ozFly { transition: scale 0.35s ease; transform-origin: 0 100%; }
+body.nx-in-show #ozFly { scale: 0.6; }
 @media (max-width: 860px) {
     .nx-front .nx-title { font-size: clamp(40px, 12vw, 62px); }
     .nx-lead { margin-top: 12px; font-size: 14px; line-height: 1.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

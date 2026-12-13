@@ -185,6 +185,29 @@ class ShopTemplatesTest extends TestCase
         $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['title' => 'x'])->assertNotFound();
     }
 
+    public function test_the_shops_words_are_shown_in_the_visitors_language_when_it_wrote_them(): void
+    {
+        [$shop, $owner] = $this->restaurant();
+        $shop->update(['template' => 'noir']);
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), [
+            'title' => 'أطيب برغر بالبلد', 'tagline' => 'لحمة طازة كل يوم.', 'title_en' => 'Best burger in town', 'tagline_he' => 'בשר טרי כל יום.', 'accent' => '#1d1712',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame(['title', 'tagline', 'tagline_he', 'title_en'], array_keys($shop->fresh()->template_options));
+
+        $this->assertSame(['Best burger', 'in town'], ShopTemplates::look($shop->fresh(), 'en')['title']);
+        // What it did not write in a language falls back to its first words.
+        $this->assertSame('لحمة طازة كل يوم.', ShopTemplates::look($shop->fresh(), 'en')['tagline']);
+        $this->assertSame('בשר טרי כל יום.', ShopTemplates::look($shop->fresh(), 'he')['tagline']);
+        $this->assertSame(['أطيب برغر', 'بالبلد'], ShopTemplates::look($shop->fresh(), 'he')['title']);
+        $this->actingAs($owner)->get(route('shop-templates.index', $shop))->assertOk()->assertSee('value="Best burger in town"', false);
+    }
+
+    public function test_the_front_file_limit_follows_the_server(): void
+    {
+        $this->assertGreaterThanOrEqual(1024, ShopTemplates::heroLimitKb());
+        $this->assertLessThanOrEqual(20480, ShopTemplates::heroLimitKb());
+    }
+
     public function test_a_headline_is_split_over_two_even_lines(): void
     {
         $this->assertSame(['أطيب برغر', 'بالبلد'], ShopTemplates::twoLines('أطيب برغر بالبلد'));
