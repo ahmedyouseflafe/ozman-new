@@ -284,13 +284,17 @@
         };
         // The viewer's own "loaded" event can belong to a model the customer has already scrolled past, and after quick
         // changes it may not come at all; so the stage is checked a few times a second until the piece on it is this one.
-        let steady = 0, askedFor = '';
+        // It is also checked after that: the viewer can say "loaded" a moment before the new model's size is in, so when
+        // the size on the stage changes, the piece is settled again (distance, measures) from the size that is really there.
+        let steady = 0, askedFor = '', settledSize = '';
+        const sizeNow = () => { const d = viewer.getDimensions(); return [d.x, d.y, d.z].map((n) => n.toFixed(3)).join('|'); };
         setInterval(() => {
-            if (ready) return;
             const piece = pieceAt(shown);
-            steady = viewer.loaded && viewer.src === piece.model && askedFor === piece.model ? steady + 1 : 0;
+            const there = viewer.loaded && viewer.src === piece.model && askedFor === piece.model;
             askedFor = piece.model;
-            if (steady >= 2) settle();
+            if (!there) { steady = 0; return; }
+            if (!ready) { if (++steady >= 2) { settle(); settledSize = sizeNow(); } return; }
+            if (sizeNow() !== settledSize) { const measuring = drawn?.on; drawn?.show(false); settle(); settledSize = sizeNow(); if (measuring) tick(); }
         }, 220);
         const tick = () => {
             queued = false;
