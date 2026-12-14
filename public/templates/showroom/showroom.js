@@ -29,12 +29,19 @@
 
     /* A model made from a photo has no real size: scale it so it matches the size the shop wrote. */
     const fitSize = (viewer, size) => {
-        if (!size) return;
+        // The viewer keeps the scale of the model before: work from this model's own size, whatever scale is on it now.
+        const now = Number(String(viewer.scale || '1').split(' ')[0]) || 1;
         const box = viewer.getDimensions();
-        const ratios = [[size.w, box.x], [size.d, box.z], [size.h, box.y]].filter(([cm, m]) => cm && m > 0).map(([cm, m]) => cm / 100 / m);
-        if (!ratios.length) return;
-        const scale = ratios.reduce((a, b) => a + b, 0) / ratios.length;
-        if (Math.abs(scale - 1) > 0.02) { viewer.scale = `${scale} ${scale} ${scale}`; viewer.updateFraming?.(); }
+        const ratios = size ? [[size.w, box.x], [size.d, box.z], [size.h, box.y]].filter(([cm, m]) => cm && m > 0).map(([cm, m]) => cm / 100 / (m / now)) : [];
+        const wanted = ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : 1;
+        const scale = Math.abs(wanted - 1) > 0.02 ? wanted : 1;
+        if (Math.abs(scale - now) > 0.001) { viewer.scale = `${scale} ${scale} ${scale}`; viewer.updateFraming?.(); }
+    };
+    // True when the model that has just finished loading is this piece's (a model can finish after the customer moved on).
+    const isLoaded = (event, piece) => {
+        const url = event?.detail?.url;
+        if (!url) return true;
+        try { return new URL(url, location.href).href === new URL(piece.model, location.href).href; } catch (_) { return true; }
     };
 
     /* The piece's width, depth and height drawn on the piece itself, following it as it turns. */
@@ -167,8 +174,8 @@
     /* ---- one piece up close ---- */
     const sheet = $('srSheet'), sheetViewer = $('srSheetModel'), sheetLines = sheet.querySelector('.sr-lines'), sheetPhoto = $('srSheetPhoto');
     let sheetPiece = null, sheetMeasures = null;
-    sheetViewer.addEventListener('load', () => {
-        if (!sheetPiece) return;
+    sheetViewer.addEventListener('load', (event) => {
+        if (!sheetPiece || !isLoaded(event, sheetPiece)) return;
         fitSize(sheetViewer, sheetPiece.size);
         const colour = colourOf(sheetPiece);
         if (colour) sheetViewer.variantName = colour.variant;
@@ -260,10 +267,9 @@
             clearDots(viewer);
             viewer.src = piece.model;
         };
-        viewer.addEventListener('load', () => {
+        // The piece on the stage is ready: its size, colour, measures and the camera's distance are set from it.
+        const settle = () => {
             const piece = pieceAt(shown);
-            // A model that finished loading after the customer had already scrolled on to another piece: not this one's turn.
-            if (viewer.src !== piece.model) return;
             fitSize(viewer, piece.size);
             const colour = colourOf(piece);
             if (colour) viewer.variantName = colour.variant;
@@ -275,7 +281,17 @@
             // The next piece's model, fetched ahead so the change is not a wait.
             const next = pieceAt(shown + 1);
             if (next && !document.querySelector(`link[href="${next.model}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: next.model, as: 'fetch', crossOrigin: 'anonymous' }));
-        });
+        };
+        // The viewer's own "loaded" event can belong to a model the customer has already scrolled past, and after quick
+        // changes it may not come at all; so the stage is checked a few times a second until the piece on it is this one.
+        let steady = 0, askedFor = '';
+        setInterval(() => {
+            if (ready) return;
+            const piece = pieceAt(shown);
+            steady = viewer.loaded && viewer.src === piece.model && askedFor === piece.model ? steady + 1 : 0;
+            askedFor = piece.model;
+            if (steady >= 2) settle();
+        }, 220);
         const tick = () => {
             queued = false;
             const rect = show.getBoundingClientRect(), room = rect.height - window.innerHeight;
