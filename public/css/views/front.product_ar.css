@@ -2,7 +2,7 @@
 @font-face { font-family: "Ar Display"; font-weight: 700 900; font-display: swap; src: url("../../vendor/fonts/markazi-text-arabic-700-normal.woff2") format("woff2"); unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
 @font-face { font-family: "Ar Display"; font-weight: 700 900; font-display: swap; src: url("../../vendor/fonts/frank-ruhl-libre-hebrew-800-normal.woff2") format("woff2"); unicode-range: U+0590-05FF, U+20AA, U+FB1D-FB4F; }
 @font-face { font-family: "Ar Display"; font-weight: 700 900; font-display: swap; src: url("../../vendor/fonts/playfair-display-latin-800-normal.woff2") format("woff2"); unicode-range: U+0000-00FF; }
-:root { --bg: #ebe5db; --paper: #f7f3ec; --ink: #1d1a16; --soft: #6d655a; --line: rgba(29, 26, 22, .14); --accent: #a8502c; --on-accent: #fbf6ec; }
+:root { color-scheme: only light; --bg: #ebe5db; --paper: #f7f3ec; --ink: #1d1a16; --soft: #6d655a; --line: rgba(29, 26, 22, .14); --accent: #a8502c; --on-accent: #fbf6ec; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: Cairo, system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
 .wrap { display: flex; flex-direction: column; min-height: 100%; max-width: 860px; margin: 0 auto; padding: 16px 16px 24px; gap: 14px; }

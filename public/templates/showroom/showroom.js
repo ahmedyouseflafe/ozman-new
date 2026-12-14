@@ -44,15 +44,18 @@
         const c = viewer.getBoundingBoxCenter(), s = viewer.getDimensions();
         const x = s.x / 2, y = s.y / 2, z = s.z / 2;
         const corners = { a: [c.x - x, c.y - y, c.z + z], b: [c.x + x, c.y - y, c.z + z], c: [c.x + x, c.y - y, c.z - z], d: [c.x + x, c.y + y, c.z - z] };
-        // Fresh dots for every model: the viewer trips over dots left from the model before when its scene changes.
-        clearDots(viewer);
-        Object.entries(corners).forEach(([name, at]) => {
-            const dot = document.createElement('span');
-            dot.slot = 'hotspot-sr-' + name;
-            dot.dataset.position = at.join(' ');
-            dot.dataset.normal = '0 1 0';
-            viewer.appendChild(dot);
-        });
+        // The dots the lines hang on live in the viewer only while the measures are on screen: the viewer trips over
+        // dots left in it when its model changes.
+        const placeDots = () => {
+            clearDots(viewer);
+            Object.entries(corners).forEach(([name, at]) => {
+                const dot = document.createElement('span');
+                dot.slot = 'hotspot-sr-' + name;
+                dot.dataset.position = at.join(' ');
+                dot.dataset.normal = '0 1 0';
+                viewer.appendChild(dot);
+            });
+        };
         const size = piece.size || {};
         const lines = [['a', 'b', T.w, size.w || s.x * 100], ['b', 'c', T.d, size.d || s.z * 100], ['c', 'd', T.h, size.h || s.y * 100]];
         svg.replaceChildren();
@@ -83,7 +86,7 @@
                 on = want;
                 svg.classList.toggle('on', on);
                 cancelAnimationFrame(frame);
-                if (on) draw();
+                if (on) { placeDots(); draw(); } else clearDots(viewer);
             },
             get on() { return on; },
         };
@@ -259,6 +262,8 @@
         };
         viewer.addEventListener('load', () => {
             const piece = pieceAt(shown);
+            // A model that finished loading after the customer had already scrolled on to another piece: not this one's turn.
+            if (viewer.src !== piece.model) return;
             fitSize(viewer, piece.size);
             const colour = colourOf(piece);
             if (colour) viewer.variantName = colour.variant;
@@ -290,7 +295,13 @@
             viewer.cameraOrbit = `${-35 - turn}deg 72deg ${distance}m`;
             if (ready) drawn?.show(measuring);
             show.classList.toggle('is-moving', progress > 0.04);
-            document.body.classList.toggle('sr-in-show', rect.bottom > window.innerHeight * 0.6);
+            const inShow = rect.bottom > window.innerHeight * 0.6;
+            if (inShow !== document.body.classList.contains('sr-in-show')) {
+                document.body.classList.toggle('sr-in-show', inShow);
+                // On a phone the assistant's robot rests beside the piece, not on the words; back in its corner after the show.
+                if (inShow) document.body.dataset.flyPhoneTop = '0.34'; else delete document.body.dataset.flyPhoneTop;
+                window.dispatchEvent(new Event('resize'));
+            }
         };
         const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
         window.addEventListener('scroll', onScroll, { passive: true });

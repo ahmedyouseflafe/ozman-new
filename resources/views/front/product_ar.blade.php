@@ -2,6 +2,10 @@
 <html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'en' ? 'ltr' : 'rtl' }}">
 <head>
     <meta charset="utf-8">
+    {{-- This page is light by design: say so, so a phone browser's own "dark mode" does not repaint it dark. --}}
+    <meta name="color-scheme" content="light only">
+    <meta name="supported-color-schemes" content="light dark">
+    <meta name="theme-color" content="#ebe5db">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800&display=swap" rel="stylesheet">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

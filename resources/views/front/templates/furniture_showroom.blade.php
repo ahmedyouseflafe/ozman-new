@@ -49,6 +49,10 @@
 <html lang="{{ $locale }}" dir="{{ $locale === 'en' ? 'ltr' : 'rtl' }}">
 <head>
     <meta charset="utf-8">
+    {{-- This page is light by design: say so, so a phone browser's own "dark mode" does not repaint it dark. --}}
+    <meta name="color-scheme" content="light only">
+    <meta name="supported-color-schemes" content="light dark">
+    <meta name="theme-color" content="#ebe5db">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     @include('front.partials.merchant_pwa_head', ['pwaShop' => $shop])
     @include('front.partials.seo', [
