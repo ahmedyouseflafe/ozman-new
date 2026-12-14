@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Shop;
+use App\Support\ShopTemplates;
 use Illuminate\View\View;
 
 class FurnitureStoreController extends Controller
@@ -43,6 +44,14 @@ class FurnitureStoreController extends Controller
             ->orderBy('sort_order')
             ->latest()
             ->get();
+
+        $template = ShopTemplates::active($shop, request());
+        if ($template === 'showroom') {
+            $products = $categories->flatMap(fn ($category) => $category->products)->merge($uncategorizedProducts)->unique('id')->values();
+            $showcase = ShopTemplates::pieces($shop, $products, (int) config('shop_templates.furniture_appliances.showroom.showcase', 3));
+
+            return view('front.templates.furniture_showroom', compact('shop', 'categories', 'uncategorizedProducts', 'products', 'showcase'));
+        }
 
         return view('front.furniture_store', compact(
             'shop', 'categories', 'uncategorizedProducts', 'showroomProducts', 'displayItems'

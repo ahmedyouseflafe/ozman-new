@@ -24,4 +24,21 @@ return [
             'options' => ['title', 'tagline', 'hero', 'accent', 'featured'],
         ],
     ],
+    'furniture_appliances' => [
+        'classic' => [
+            'name' => 'الكلاسيكي',
+            'blurb' => 'صفحة الأثاث المعروفة: صور العرض فوق، والقطع حسب الغرفة بكروت.',
+            'accent' => '#b98b5e',
+            'ground' => '#f5efe6',
+        ],
+        'showroom' => [
+            'name' => 'المعرض',
+            'blurb' => 'القطعة قدام الزبون مجسّمة: بيلفّها بالسكرول، بيغيّر لونها، بيشوف مقاساتها، وبكبسة بيحطها بغرفته بالكاميرا.',
+            'accent' => '#a8502c',
+            'ground' => '#ebe5db',
+            // How many pieces get a screen of their own at the top (the ones with a 3D model).
+            'showcase' => 3,
+            'options' => ['title', 'tagline', 'accent', 'featured'],
+        ],
+    ],
 ];

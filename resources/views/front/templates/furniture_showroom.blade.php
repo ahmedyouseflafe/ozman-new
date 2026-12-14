@@ -1,0 +1,260 @@
+{{--
+    The "showroom" look of a furniture shop's page: the piece itself, in 3D, is the page. At the top each chosen piece
+    gets a screen of its own and turns as the customer scrolls, with its real measures drawn on it and its colours to
+    try; one press puts it in the customer's room through the phone's camera (on a computer: a code to scan). Under it
+    the whole catalogue by room, and the same basket and order as the classic page.
+    Needs $shop, $categories, $uncategorizedProducts, $products, $showcase.
+--}}
+@php
+    $locale = app()->getLocale();
+    $t = match ($locale) {
+        'he' => ['pieces' => 'הפריטים', 'how' => 'איך זה עובד', 'welcome' => ['הבית שלך,', 'בגודל אמיתי.'], 'lead' => 'סובבו כל פריט, החליפו צבע, ובלחיצה אחת הציבו אותו בחדר שלכם דרך המצלמה.', 'browse' => 'לכל הפריטים', 'room' => 'ראו בחדר שלכם', 'add' => 'הוסיפו לסל', 'spin' => 'סובבו ביד', 'scroll' => 'גללו כדי לסובב', 'w' => 'רוחב', 'd' => 'עומק', 'h' => 'גובה', 'cm' => 'ס״מ', 'colour' => 'צבע', 'offer' => 'מבצע', 'all' => 'הכול', 'catalogue' => 'כל הפריטים, לפי חדר', 'in3d' => 'תלת־ממד', 'fitTitle' => 'ייכנס אצלי?', 'fitHint' => 'רוחב הקיר או הפינה בס״מ', 'fitYes' => 'נכנס, ונשארים :n ס״מ.', 'fitNo' => 'לא נכנס: חסרים :n ס״מ.', 'measures' => 'מידות', 'qrTitle' => 'סרקו בטלפון', 'qrText' => 'כוונו את מצלמת הטלפון לקוד, והפריט יופיע בחדר שלכם בגודל אמיתי.', 'basket' => 'הסל', 'empty' => 'הסל ריק. בחרו פריט שאהבתם.', 'total' => 'סה״כ', 'name' => 'השם שלך', 'phone' => 'טלפון או ווטסאפ', 'send' => 'שלחו הזמנה בווטסאפ', 'need' => 'כתבו שם וטלפון קודם.', 'close' => 'סגירה', 'added' => 'נוסף לסל', 'steps' => [['בחרו פריט', 'כל פריט עם הסימן תלת־ממד אפשר לסובב ולראות מכל צד.'], ['כוונו את המצלמה לרצפה', 'לחצו «ראו בחדר שלכם» והזיזו מעט את הטלפון.'], ['הפריט אצלכם, בגודל אמיתי', 'הסתובבו סביבו, בדקו שהוא נכנס, ואז הזמינו.']], 'howTitle' => 'ראו אותו בבית לפני שקונים', 'material' => 'חומר', 'promise' => ['מידות אמיתיות על הפריט', 'החלפת צבע בלחיצה', 'בחדר שלכם דרך המצלמה'], 'stores' => 'כל החנויות'],
+        'en' => ['pieces' => 'Pieces', 'how' => 'How it works', 'welcome' => ['Your home,', 'at real size.'], 'lead' => 'Turn every piece, change its colour, and with one tap place it in your own room through the camera.', 'browse' => 'All pieces', 'room' => 'See it in your room', 'add' => 'Add to basket', 'spin' => 'Turn it by hand', 'scroll' => 'Scroll to turn', 'w' => 'Width', 'd' => 'Depth', 'h' => 'Height', 'cm' => 'cm', 'colour' => 'Colour', 'offer' => 'Offer', 'all' => 'All', 'catalogue' => 'Every piece, by room', 'in3d' => '3D', 'fitTitle' => 'Will it fit?', 'fitHint' => 'Width of your wall or corner, in cm', 'fitYes' => 'It fits, with :n cm to spare.', 'fitNo' => 'It does not fit: :n cm short.', 'measures' => 'Measures', 'qrTitle' => 'Scan with your phone', 'qrText' => 'Point your phone camera at the code and the piece appears in your room at real size.', 'basket' => 'Basket', 'empty' => 'Your basket is empty. Pick a piece you like.', 'total' => 'Total', 'name' => 'Your name', 'phone' => 'Phone or WhatsApp', 'send' => 'Send the order on WhatsApp', 'need' => 'Write your name and phone first.', 'close' => 'Close', 'added' => 'Added', 'steps' => [['Pick a piece', 'Any piece marked 3D can be turned and seen from every side.'], ['Point the camera at the floor', 'Tap "See it in your room" and move the phone a little.'], ['It stands in your room, at real size', 'Walk around it, check that it fits, then order.']], 'howTitle' => 'See it at home before you buy', 'material' => 'Material', 'promise' => ['Real measures on the piece', 'Change colour with a tap', 'In your room through the camera'], 'stores' => 'All shops'],
+        default => ['pieces' => 'القطع', 'how' => 'كيف بتشتغل', 'welcome' => ['بيتك،', 'بالحجم الحقيقي.'], 'lead' => 'لفّ كل قطعة، غيّر لونها، وبكبسة وحدة حطها بغرفتك من كاميرا تلفونك.', 'browse' => 'كل القطع', 'room' => 'شوفها بغرفتك', 'add' => 'ضيفها للسلة', 'spin' => 'لفّها بإيدك', 'scroll' => 'انزل والقطعة بتلف', 'w' => 'عرض', 'd' => 'عمق', 'h' => 'ارتفاع', 'cm' => 'سم', 'colour' => 'اللون', 'offer' => 'عرض', 'all' => 'الكل', 'catalogue' => 'كل القطع، حسب الغرفة', 'in3d' => 'مجسّمة', 'fitTitle' => 'بتركب عندي؟', 'fitHint' => 'عرض الحيط أو الزاوية بالسنتي', 'fitYes' => 'بتركب، وبيضل :n سم.', 'fitNo' => 'ما بتركب: ناقص :n سم.', 'measures' => 'المقاسات', 'qrTitle' => 'صوّر الكود بتلفونك', 'qrText' => 'وجّه كاميرا التلفون عالكود، والقطعة بتطلع بغرفتك بحجمها الحقيقي.', 'basket' => 'السلة', 'empty' => 'السلة فاضية. اختار قطعة عجبتك.', 'total' => 'المجموع', 'name' => 'اسمك', 'phone' => 'رقم الجوال أو واتساب', 'send' => 'ابعت الطلب عالواتساب', 'need' => 'اكتب الاسم ورقم الجوال أول.', 'close' => 'إغلاق', 'added' => 'انضافت', 'steps' => [['اختار قطعة', 'كل قطعة عليها «مجسّمة» بتقدر تلفها وتشوفها من كل الجهات.'], ['وجّه الكاميرا عالأرض', 'اكبس «شوفها بغرفتك» وحرّك التلفون شوي.'], ['القطعة عندك، بحجمها الحقيقي', 'لفّ حواليها، تأكد إنها بتركب، وبعدها اطلب.']], 'howTitle' => 'شوفها ببيتك قبل ما تشتري', 'material' => 'الخامة', 'promise' => ['المقاسات الحقيقية عالقطعة', 'غيّر اللون بكبسة', 'بغرفتك من الكاميرا'], 'stores' => 'كل المحلات'],
+    };
+    $look = \App\Support\ShopTemplates::look($shop, $locale);
+    $title = $look['title'] ?? $t['welcome'];
+    $tagline = $look['tagline'] ?? $t['lead'];
+    $media = fn ($path) => filled($path) ? (\Illuminate\Support\Str::startsWith($path, ['http://', 'https://', 'storage/']) ? asset($path) : asset('storage/'.$path)) : null;
+    $money = fn ($value) => rtrim(rtrim(number_format((float) $value, 2), '0'), '.');
+    $qr = function (string $url) {
+        $writer = new \BaconQrCode\Writer(new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(220, 1), new \BaconQrCode\Renderer\Image\SvgImageBackEnd));
+
+        return preg_replace('/^<\?xml[^>]*>\s*/', '', $writer->writeString($url));
+    };
+    // Everything the page's script needs about a piece. Pieces with a model lead.
+    $pieces = $products->sortByDesc(fn ($p) => filled($p->model_3d) ? 1 : 0)->values()->map(function ($p) use ($media) {
+        $attrs = (array) $p->catalog_attributes;
+        $size = array_filter((array) $p->model_3d_size);
+
+        return [
+            'id' => $p->id, 'name' => $p->localized('name'), 'words' => $p->localized('description'),
+            'price' => (float) ($p->discount_price ?: $p->price), 'was' => $p->discount_price ? (float) $p->price : null,
+            'image' => $media($p->main_image), 'model' => $p->model_3d ? asset('storage/'.$p->model_3d) : null,
+            'size' => $size ?: null, 'material' => $attrs['material'] ?? null,
+            'colours' => array_values(array_filter((array) ($attrs['model_colors'] ?? []), fn ($c) => is_array($c) && filled($c['variant'] ?? null))),
+            'ar' => $p->model_3d ? route('products.ar', $p) : null, 'room' => $p->category_id ?: 0,
+        ];
+    });
+    $byId = $pieces->keyBy('id');
+    $stage = $showcase->map(fn ($p) => $byId[$p->id])->values();
+    $rooms = $categories->filter(fn ($c) => $c->products->isNotEmpty());
+    $accent = $look['accent'] ?? config('shop_templates.furniture_appliances.showroom.accent');
+    $onAccent = $look['on_accent'] ?? '#fbf6ec';
+    $css = 'templates/showroom/showroom.css';
+    $js = 'templates/showroom/showroom.js';
+    $whatsapp = preg_replace('/\D+/', '', (string) ($shop->whatsapp ?: $shop->phone));
+@endphp
+<!doctype html>
+<html lang="{{ $locale }}" dir="{{ $locale === 'en' ? 'ltr' : 'rtl' }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    @include('front.partials.merchant_pwa_head', ['pwaShop' => $shop])
+    @include('front.partials.seo', [
+        'title' => $shop->name,
+        'description' => $shop->description ?: $tagline,
+        'canonical' => route('furniture.store', $shop),
+        'image' => $stage->first()['image'] ?? $media($shop->banner ?: $shop->logo),
+        'schema' => ['@context' => 'https://schema.org', '@type' => 'FurnitureStore', 'name' => $shop->name, 'url' => route('furniture.store', $shop), 'telephone' => $shop->phone],
+    ])
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ asset($css).'?v='.filemtime(public_path($css)) }}">
+    @include('front.partials.catalog_checkout')
+</head>
+<body class="sr" data-template="showroom" style="--sr-accent: {{ $accent }}; --sr-on-accent: {{ $onAccent }};">
+<header class="sr-bar" id="srBar">
+    <a class="sr-brand" href="{{ $shop->publicUrl() }}">@if($shop->logo)<img src="{{ $media($shop->logo) }}" alt="">@endif<span>{{ $shop->name }}</span></a>
+    <nav class="sr-nav"><a href="#srCatalog">{{ $t['pieces'] }}</a>@if($stage->isNotEmpty())<a href="#srHow">{{ $t['how'] }}</a>@endif</nav>
+    <div class="sr-tools">
+        <div class="sr-lang">
+            @foreach(['ar' => 'ع', 'he' => 'ע', 'en' => 'EN'] as $code => $short)
+                <a href="{{ route('lang.switch', ['locale' => $code, 'return_to' => request()->getRequestUri()]) }}" lang="{{ $code }}" hreflang="{{ $code }}" @class(['on' => $locale === $code])>{{ $short }}</a>
+            @endforeach
+        </div>
+        <button class="sr-basket" id="cartButton" type="button" aria-label="{{ $t['basket'] }}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><b id="cartCount">0</b></button>
+    </div>
+</header>
+
+<main>
+@if($stage->isNotEmpty())
+    <section class="sr-show" id="srShow" style="--sr-n: {{ $stage->count() + 1 }}" aria-label="{{ $shop->name }}">
+        <div class="sr-pin">
+            <div class="sr-ring" aria-hidden="true"></div>
+            <div class="sr-stage">
+                <model-viewer id="srModel" src="{{ $stage[0]['model'] }}" poster="{{ $stage[0]['image'] }}" alt="{{ $stage[0]['name'] }}"
+                    ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" loading="eager" reveal="auto"
+                    camera-orbit="-35deg 76deg 105%" field-of-view="26deg" interpolation-decay="90" shadow-intensity="1.1" shadow-softness=".9"
+                    environment-image="neutral" interaction-prompt="none" disable-zoom>
+                    <span slot="ar-button"></span>
+                    <span slot="progress-bar"></span>
+                </model-viewer>
+                <img class="sr-wait" id="srWait" src="{{ $stage[0]['image'] }}" alt="" aria-hidden="true">
+                <svg class="sr-lines" aria-hidden="true"></svg>
+            </div>
+            <div class="sr-words">
+                <article class="sr-chapter sr-front on" data-chapter="0">
+                    <p class="sr-kicker">{{ $shop->city ?: $shop->name }}</p>
+                    <h1><span>{{ $title[0] }}</span>@if($title[1] !== '')<span>{{ $title[1] }}</span>@endif</h1>
+                    <p class="sr-lead">{{ $tagline }}</p>
+                    <div class="sr-actions">
+                        <button class="sr-btn" type="button" data-ar="{{ $stage[0]['id'] }}"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
+                        <a class="sr-btn sr-ghost" href="#srCatalog">{{ $t['browse'] }}</a>
+                    </div>
+                </article>
+                @foreach($stage as $i => $piece)
+                    <article class="sr-chapter" data-chapter="{{ $i + 1 }}" data-piece="{{ $piece['id'] }}">
+                        <p class="sr-kicker"><b>{{ str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT) }}</b> / {{ str_pad((string) $stage->count(), 2, '0', STR_PAD_LEFT) }}@if($piece['was'])<em>{{ $t['offer'] }}</em>@endif</p>
+                        <h2>{{ $piece['name'] }}</h2>
+                        @if($piece['words'])<p class="sr-lead">{{ $piece['words'] }}</p>@endif
+                        <p class="sr-price">{{ $money($piece['price']) }} <small>₪</small>@if($piece['was'])<s>{{ $money($piece['was']) }}</s>@endif</p>
+                        @if($piece['colours'])
+                            <div class="sr-swatches" role="group" aria-label="{{ $t['colour'] }}">
+                                @foreach($piece['colours'] as $n => $colour)
+                                    <button type="button" data-colour="{{ $colour['variant'] }}" data-colour-name="{{ $colour['name'] ?? $colour['variant'] }}" style="--c: {{ $colour['hex'] ?? '#999' }}" @class(['on' => $n === 0]) aria-label="{{ $colour['name'] ?? $colour['variant'] }}"></button>
+                                @endforeach
+                                <span data-colour-label>{{ $piece['colours'][0]['name'] ?? '' }}</span>
+                            </div>
+                        @endif
+                        <div class="sr-actions">
+                            <button class="sr-btn" type="button" data-ar="{{ $piece['id'] }}"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
+                            <button class="sr-btn sr-ghost" type="button" data-add="{{ $piece['id'] }}">{{ $t['add'] }}</button>
+                            <button class="sr-link" type="button" data-open="{{ $piece['id'] }}">{{ $t['spin'] }}</button>
+                        </div>
+                    </article>
+                @endforeach
+            </div>
+            <ol class="sr-dots" aria-hidden="true">@for($i = 0; $i <= $stage->count(); $i++)<li @class(['on' => $i === 0])></li>@endfor</ol>
+            <p class="sr-hint" aria-hidden="true"><i></i>{{ $t['scroll'] }}</p>
+        </div>
+    </section>
+    <section class="sr-promise" aria-hidden="true">@foreach($t['promise'] as $line)<span>{{ $line }}</span>@endforeach</section>
+@else
+    <section class="sr-plain">
+        <p class="sr-kicker">{{ $shop->city ?: $shop->name }}</p>
+        <h1><span>{{ $title[0] }}</span>@if($title[1] !== '')<span>{{ $title[1] }}</span>@endif</h1>
+        <p class="sr-lead">{{ $look['tagline'] ?? $shop->description }}</p>
+    </section>
+@endif
+
+    <section class="sr-catalog" id="srCatalog">
+        <header class="sr-head">
+            <h2>{{ $t['catalogue'] }}</h2>
+            @if($rooms->count() > 1)
+                <div class="sr-rooms" role="tablist">
+                    <button type="button" class="on" data-room="all">{{ $t['all'] }}</button>
+                    @foreach($rooms as $room)<button type="button" data-room="{{ $room->id }}">{{ $room->localized('name') }}</button>@endforeach
+                </div>
+            @endif
+        </header>
+        <div class="sr-grid">
+            @foreach($pieces as $piece)
+                <article class="sr-card" data-room="{{ $piece['room'] }}">
+                    <button class="sr-card-shot" type="button" data-open="{{ $piece['id'] }}" aria-label="{{ $piece['name'] }}">
+                        @if($piece['image'])<img src="{{ $piece['image'] }}" alt="" loading="lazy">@else<span class="sr-noshot" aria-hidden="true">{{ mb_substr($piece['name'], 0, 1) }}</span>@endif
+                        @if($piece['model'])<span class="sr-tag"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['in3d'] }}</span>@endif
+                        @if($piece['was'])<span class="sr-tag sr-tag-offer">{{ $t['offer'] }}</span>@endif
+                    </button>
+                    <div class="sr-card-body">
+                        <h3>{{ $piece['name'] }}</h3>
+                        <p>@if($piece['size']){{ collect(['w', 'd', 'h'])->map(fn ($k) => isset($piece['size'][$k]) ? $money($piece['size'][$k]) : null)->filter()->implode(' × ') }} {{ $t['cm'] }}@elseif($piece['material']){{ $piece['material'] }}@endif</p>
+                        <div class="sr-card-foot">
+                            <strong>{{ $money($piece['price']) }} <small>₪</small>@if($piece['was'])<s>{{ $money($piece['was']) }}</s>@endif</strong>
+                            <button type="button" class="sr-plus" data-add="{{ $piece['id'] }}" aria-label="{{ $t['add'] }}: {{ $piece['name'] }}">+</button>
+                        </div>
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
+@if($stage->isNotEmpty())
+    <section class="sr-how" id="srHow">
+        <div class="sr-how-words">
+            <h2>{{ $t['howTitle'] }}</h2>
+            <ol>@foreach($t['steps'] as $step)<li><b>{{ $step[0] }}</b><span>{{ $step[1] }}</span></li>@endforeach</ol>
+        </div>
+        <div class="sr-how-code">
+            <div class="sr-code">{!! $qr($stage[0]['ar']) !!}</div>
+            <p><b>{{ $t['qrTitle'] }}</b>{{ $stage[0]['name'] }}</p>
+        </div>
+    </section>
+@endif
+</main>
+
+<footer class="sr-foot">
+    <strong>{{ $shop->name }}</strong>
+    <span>{{ collect([$shop->city, $shop->address])->filter()->implode(' · ') }}</span>
+    @if($whatsapp)<a href="https://wa.me/{{ $whatsapp }}" rel="noopener">WhatsApp</a>@endif
+    <a href="{{ route('home') }}">{{ $t['stores'] }}</a>
+</footer>
+
+{{-- One piece, up close: turn it by hand, its colours, its measures, "will it fit", the room view. --}}
+<div class="sr-layer" id="srSheet" hidden>
+    <section class="sr-sheet" role="dialog" aria-modal="true" aria-labelledby="srSheetName">
+        <button class="sr-close" type="button" data-close aria-label="{{ $t['close'] }}">×</button>
+        <div class="sr-sheet-view">
+            <model-viewer id="srSheetModel" ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" camera-controls touch-action="pan-y"
+                camera-orbit="-35deg 76deg 105%" field-of-view="26deg" shadow-intensity="1.1" shadow-softness=".9" environment-image="neutral" interaction-prompt="auto" hidden>
+                <span slot="ar-button"></span>
+            </model-viewer>
+            <svg class="sr-lines" aria-hidden="true"></svg>
+            <img id="srSheetPhoto" alt="" hidden>
+            <button class="sr-chip" type="button" id="srSheetMeasures" hidden>{{ $t['measures'] }}</button>
+        </div>
+        <div class="sr-sheet-words">
+            <h2 id="srSheetName"></h2>
+            <p class="sr-price" id="srSheetPrice"></p>
+            <p class="sr-lead" id="srSheetWords"></p>
+            <dl class="sr-facts" id="srSheetFacts"></dl>
+            <div class="sr-swatches" id="srSheetColours" role="group" aria-label="{{ $t['colour'] }}" hidden></div>
+            <form class="sr-fit" id="srFit" hidden>
+                <label for="srFitInput">{{ $t['fitTitle'] }}</label>
+                <div><input id="srFitInput" type="number" inputmode="numeric" min="1" max="2000" placeholder="{{ $t['fitHint'] }}"><span>{{ $t['cm'] }}</span></div>
+                <p id="srFitResult" role="status" aria-live="polite"></p>
+            </form>
+            <div class="sr-actions">
+                <button class="sr-btn" type="button" id="srSheetAr" hidden><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
+                <button class="sr-btn sr-ghost" type="button" id="srSheetAdd">{{ $t['add'] }}</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+{{-- On a computer there is no camera to walk around with: the room view is a code to scan with the phone. --}}
+<div class="sr-layer" id="srQr" hidden>
+    <section class="sr-qr" role="dialog" aria-modal="true" aria-labelledby="srQrTitle">
+        <button class="sr-close" type="button" data-close aria-label="{{ $t['close'] }}">×</button>
+        <div class="sr-code" id="srQrCode"></div>
+        <h2 id="srQrTitle">{{ $t['qrTitle'] }}</h2>
+        <p>{{ $t['qrText'] }}</p>
+        <strong id="srQrName"></strong>
+        <a class="sr-link" id="srQrLink" href="#">{{ $t['room'] }} ↗</a>
+    </section>
+</div>
+
+<div class="sr-layer" id="cartLayer" hidden>
+    <section class="sr-cart" role="dialog" aria-modal="true" aria-labelledby="srCartTitle">
+        <button class="sr-close" type="button" data-close aria-label="{{ $t['close'] }}">×</button>
+        <h2 id="srCartTitle">{{ $t['basket'] }}</h2>
+        <div class="sr-cart-items" id="cartItems"></div>
+        <div class="sr-cart-total"><span>{{ $t['total'] }}</span><b id="sheetTotal">0 ₪</b></div>
+        @include('front.partials.loyalty_hint', ['total' => '#sheetTotal'])
+        <div class="sr-cart-fields"><input id="customerName" autocomplete="name" placeholder="{{ $t['name'] }}"><input id="customerPhone" inputmode="tel" autocomplete="tel" placeholder="{{ $t['phone'] }}"></div>
+        <button class="sr-btn sr-send" id="sendOrder" type="button">{{ $t['send'] }}</button>
+    </section>
+</div>
+<div class="sr-toast" id="srToast" role="status" aria-live="polite"></div>
+
+<script type="application/json" id="srData">{!! json_encode([
+    'pieces' => $pieces->map(fn ($p) => $p + ['qr' => $p['ar'] ? $qr($p['ar']) : null])->keyBy('id'),
+    'stage' => $stage->pluck('id'),
+    't' => collect($t)->only(['w', 'd', 'h', 'cm', 'fitYes', 'fitNo', 'empty', 'need', 'added', 'material', 'measures', 'colour']),
+], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
+<script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
+<script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
+@include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
+</body>
+</html>

@@ -27,7 +27,8 @@
             @foreach($templates as $key => $template)
                 @php
                     $previewUrl = $shop->publicUrl().(str_contains($shop->publicUrl(), '?') ? '&' : '?').'template='.$key;
-                    $shot = 'templates/'.$key.'/preview.jpg';
+                    // A look shared by several kinds of shop has a picture per kind (preview-furniture_appliances.jpg), else its own.
+                    $shot = is_file(public_path('templates/'.$key.'/preview-'.$shop->catalog_type.'.jpg')) ? 'templates/'.$key.'/preview-'.$shop->catalog_type.'.jpg' : 'templates/'.$key.'/preview.jpg';
                 @endphp
                 <article @class(['tpl', 'on' => $current === $key])>
                     <a class="tpl-shot" href="{{ $previewUrl }}" target="_blank" rel="noopener" style="--ground: {{ $template['ground'] ?? '#0b1218' }}" aria-label="{{ __('عاين :name على محلك', ['name' => __($template['name'])]) }}">
@@ -140,8 +141,13 @@
 
                 @if(in_array('featured', $options, true) && $products->isNotEmpty())
                     <fieldset>
-                        <legend><i class="ti ti-star"></i> {{ __('وجبات الواجهة') }}</legend>
+                        @if($shop->catalog_type === 'furniture_appliances')
+                            <legend><i class="ti ti-star"></i> {{ __('قطع الواجهة') }}</legend>
+                            <small>{{ __('اختار لحد :max قطع تاخد كل وحدة شاشة لحالها بأول الصفحة. بتنعرض القطع اللي إلها مجسّم 3D بس. إذا ما اخترت، بنختار إحنا.', ['max' => $max]) }}</small>
+                        @else
+                            <legend><i class="ti ti-star"></i> {{ __('وجبات الواجهة') }}</legend>
                         <small>{{ __('اختار لحد :max وجبات تاخد كل وحدة شاشة لحالها بأول الصفحة. إذا ما اخترت، بنختار إحنا اللي إلها صور.', ['max' => $max]) }}</small>
+                        @endif
                         <div class="own-meals" data-own-meals data-max="{{ $max }}">
                             @foreach($products as $product)
                                 <label @class(['on' => in_array($product->id, $picked, true)])>

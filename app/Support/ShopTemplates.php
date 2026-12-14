@@ -65,6 +65,26 @@ class ShopTemplates
         return $first->concat($rest)->take($count)->values();
     }
 
+    /**
+     * The pieces that get a screen of their own in a furniture showcase: the ones the shop picked, else the ones with a
+     * 3D model (offers first). Only pieces with a model are taken: the screen is the model itself.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return Collection<int, Product>
+     */
+    public static function pieces(Shop $shop, Collection $products, int $count = 3): Collection
+    {
+        $with = $products->filter(fn (Product $p) => filled($p->model_3d))->values();
+        $picked = collect((array) data_get($shop->template_options, 'featured', []))->map(fn ($id) => (int) $id);
+        $chosen = $picked->map(fn ($id) => $with->firstWhere('id', $id))->filter()->values();
+        if ($chosen->isNotEmpty()) {
+            return $chosen->take($count);
+        }
+
+        // A piece whose colours can be tried shows the most, so it opens the page.
+        return $with->sortByDesc(fn (Product $p) => 4 * count((array) ($p->catalog_attributes['model_colors'] ?? [])) + ($p->is_featured ? 2 : 0) + ($p->discount_price ? 1 : 0))->take($count)->values();
+    }
+
     /** What the shop can make its own in the look it wears now: the option names of config/shop_templates.php. */
     public static function options(Shop $shop, ?string $template = null): array
     {

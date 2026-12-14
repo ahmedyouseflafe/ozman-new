@@ -34,6 +34,9 @@
 (() => {
     const size = @json($size);
     const viewer = document.getElementById('model');
+    // The colour the customer picked on the shop's page (?color=), when the model has it.
+    const colour = new URLSearchParams(location.search).get('color');
+    if (colour) viewer.addEventListener('load', () => { if ((viewer.availableVariants || []).includes(colour)) viewer.variantName = colour; }, {once: true});
     if (!size || !(size.w || size.d || size.h)) return;
     viewer.addEventListener('load', () => {
         const box = viewer.getDimensions(); // metres

@@ -1,0 +1,318 @@
+/* The "showroom" look of a furniture shop's page: the piece turns with the scroll, its measures are drawn on it,
+   its colours can be tried, and one press puts it in the customer's room (or shows a code to scan on a computer). */
+(() => {
+    const store = document.getElementById('srData');
+    if (!store) return;
+    const { pieces: P, stage, t: T } = JSON.parse(store.textContent);
+    const $ = (id) => document.getElementById(id);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const num = (v) => String(Math.round(Number(v) * 100) / 100);
+    const money = (v) => num(v) + ' ₪';
+    const chosen = {}; // piece id -> the colour the customer picked {variant, name}
+    const colourOf = (piece) => chosen[piece.id] || piece.colours[0] || null;
+
+    /* ---- small helpers ---- */
+    let toastTimer;
+    const toast = (text) => {
+        const el = $('srToast');
+        el.textContent = text;
+        el.classList.add('on');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('on'), 1900);
+    };
+    const layers = [...document.querySelectorAll('.sr-layer')];
+    const lock = () => document.body.classList.toggle('sr-locked', layers.some((l) => !l.hidden));
+    const open = (layer) => { layer.hidden = false; lock(); layer.querySelector('.sr-close')?.focus({ preventScroll: true }); };
+    const close = (layer) => { layer.hidden = true; lock(); };
+    layers.forEach((layer) => layer.addEventListener('click', (e) => { if (e.target === layer || e.target.closest('[data-close]')) close(layer); }));
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') layers.filter((l) => !l.hidden).slice(-1).forEach(close); });
+
+    /* A model made from a photo has no real size: scale it so it matches the size the shop wrote. */
+    const fitSize = (viewer, size) => {
+        if (!size) return;
+        const box = viewer.getDimensions();
+        const ratios = [[size.w, box.x], [size.d, box.z], [size.h, box.y]].filter(([cm, m]) => cm && m > 0).map(([cm, m]) => cm / 100 / m);
+        if (!ratios.length) return;
+        const scale = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+        if (Math.abs(scale - 1) > 0.02) { viewer.scale = `${scale} ${scale} ${scale}`; viewer.updateFraming?.(); }
+    };
+
+    /* The piece's width, depth and height drawn on the piece itself, following it as it turns. */
+    const NS = 'http://www.w3.org/2000/svg';
+    const measures = (viewer, svg, piece) => {
+        const c = viewer.getBoundingBoxCenter(), s = viewer.getDimensions();
+        const x = s.x / 2, y = s.y / 2, z = s.z / 2;
+        const corners = { a: [c.x - x, c.y - y, c.z + z], b: [c.x + x, c.y - y, c.z + z], c: [c.x + x, c.y - y, c.z - z], d: [c.x + x, c.y + y, c.z - z] };
+        Object.entries(corners).forEach(([name, at]) => {
+            const slot = 'hotspot-sr-' + name;
+            if (!viewer.querySelector(`[slot="${slot}"]`)) {
+                const dot = document.createElement('span');
+                dot.slot = slot;
+                dot.dataset.position = at.join(' ');
+                dot.dataset.normal = '0 1 0';
+                viewer.appendChild(dot);
+            } else {
+                viewer.updateHotspot({ name: slot, position: at.join(' ') });
+            }
+        });
+        const size = piece.size || {};
+        const lines = [['a', 'b', T.w, size.w || s.x * 100], ['b', 'c', T.d, size.d || s.z * 100], ['c', 'd', T.h, size.h || s.y * 100]];
+        svg.replaceChildren();
+        const parts = lines.map(([from, to, label, cm]) => {
+            const line = document.createElementNS(NS, 'line'), box = document.createElementNS(NS, 'rect'), text = document.createElementNS(NS, 'text');
+            text.textContent = `${label} ${Math.round(cm)} ${T.cm}`;
+            svg.append(line, box, text);
+            return { from, to, line, box, text };
+        });
+        const dots = Object.keys(corners).map((name) => { const dot = document.createElementNS(NS, 'circle'); dot.setAttribute('r', 4); svg.append(dot); return { name, dot }; });
+        let on = false, frame = 0;
+        const at = (name) => viewer.queryHotspot('hotspot-sr-' + name)?.canvasPosition;
+        const draw = () => {
+            parts.forEach(({ from, to, line, box, text }) => {
+                const p = at(from), q = at(to);
+                if (!p || !q) return;
+                line.setAttribute('x1', p.x); line.setAttribute('y1', p.y); line.setAttribute('x2', q.x); line.setAttribute('y2', q.y);
+                const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2, w = text.getComputedTextLength() + 20;
+                text.setAttribute('x', mx); text.setAttribute('y', my);
+                box.setAttribute('x', mx - w / 2); box.setAttribute('y', my - 12); box.setAttribute('width', w); box.setAttribute('height', 24); box.setAttribute('rx', 12);
+            });
+            dots.forEach(({ name, dot }) => { const p = at(name); if (p) { dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y); } });
+            if (on) frame = requestAnimationFrame(draw);
+        };
+        return {
+            show(want) {
+                if (want === on) return;
+                on = want;
+                svg.classList.toggle('on', on);
+                cancelAnimationFrame(frame);
+                if (on) draw();
+            },
+            get on() { return on; },
+        };
+    };
+
+    /* ---- the room view: the camera on a phone, a code to scan on a computer ---- */
+    const roomView = (piece, viewer) => {
+        if (viewer && viewer.canActivateAR) { viewer.activateAR(); return; }
+        const colour = colourOf(piece);
+        $('srQrCode').innerHTML = piece.qr || '';
+        $('srQrName').textContent = piece.name;
+        $('srQrLink').href = piece.ar + (colour ? '?color=' + encodeURIComponent(colour.variant) : '');
+        open($('srQr'));
+    };
+
+    /* ---- basket ---- */
+    const cart = [];
+    const renderCart = () => {
+        const total = cart.reduce((sum, x) => sum + x.price * x.qty, 0);
+        $('cartCount').textContent = cart.reduce((sum, x) => sum + x.qty, 0);
+        $('sheetTotal').textContent = money(total);
+        const list = $('cartItems');
+        list.replaceChildren();
+        if (!cart.length) { const empty = document.createElement('p'); empty.className = 'sr-empty'; empty.textContent = T.empty; list.append(empty); return; }
+        cart.forEach((line, index) => {
+            const row = document.createElement('div');
+            row.className = 'sr-row';
+            const shot = line.image ? Object.assign(document.createElement('img'), { src: line.image, alt: '' }) : Object.assign(document.createElement('span'), { className: 'sr-noshot', textContent: line.name.slice(0, 1) });
+            const words = document.createElement('div');
+            const name = document.createElement('b'); name.textContent = line.name;
+            const small = document.createElement('small'); small.textContent = [line.color, money(line.price)].filter(Boolean).join(' · ');
+            words.append(name, small);
+            const qty = document.createElement('div'); qty.className = 'sr-qty';
+            const less = Object.assign(document.createElement('button'), { type: 'button', textContent: '−' }), more = Object.assign(document.createElement('button'), { type: 'button', textContent: '+' });
+            const count = document.createElement('span'); count.textContent = line.qty;
+            less.onclick = () => { line.qty -= 1; if (line.qty < 1) cart.splice(index, 1); renderCart(); };
+            more.onclick = () => { line.qty += 1; renderCart(); };
+            qty.append(less, count, more);
+            row.append(shot, words, qty);
+            list.append(row);
+        });
+    };
+    const add = (piece) => {
+        const colour = colourOf(piece)?.name || null;
+        const old = cart.find((x) => x.id === piece.id && x.color === colour);
+        if (old) old.qty += 1;
+        else cart.push({ id: piece.id, name: piece.name, price: piece.price, qty: 1, color: colour, image: piece.image });
+        renderCart();
+        const button = $('cartButton');
+        button.classList.remove('pop'); void button.offsetWidth; button.classList.add('pop');
+        toast(`${T.added}: ${piece.name}`);
+    };
+    $('cartButton').onclick = () => { renderCart(); open($('cartLayer')); };
+    $('sendOrder').onclick = () => {
+        if (!cart.length) return;
+        const name = $('customerName').value.trim(), phone = $('customerPhone').value.trim();
+        if (!name || !phone) { toast(T.need); (name ? $('customerPhone') : $('customerName')).focus(); return; }
+        window.OzmanSaveCatalogOrder?.(cart, name, phone, $('sendOrder'));
+    };
+
+    /* ---- colours ---- */
+    const paintSwatches = (group, piece, viewer) => {
+        group.querySelectorAll('[data-colour]').forEach((button) => {
+            button.onclick = () => {
+                chosen[piece.id] = { variant: button.dataset.colour, name: button.dataset.colourName };
+                document.querySelectorAll(`[data-piece="${piece.id}"] [data-colour], #srSheetColours [data-colour]`).forEach((b) => {
+                    if (b.closest('#srSheetColours') && sheetPiece !== piece) return;
+                    b.classList.toggle('on', b.dataset.colour === button.dataset.colour);
+                });
+                document.querySelectorAll(`[data-piece="${piece.id}"] [data-colour-label]`).forEach((l) => { l.textContent = button.dataset.colourName; });
+                if (group.id === 'srSheetColours') group.querySelector('span').textContent = button.dataset.colourName;
+                const target = viewer();
+                if (target) target.variantName = button.dataset.colour;
+            };
+        });
+    };
+
+    /* ---- one piece up close ---- */
+    const sheet = $('srSheet'), sheetViewer = $('srSheetModel'), sheetLines = sheet.querySelector('.sr-lines'), sheetPhoto = $('srSheetPhoto');
+    let sheetPiece = null, sheetMeasures = null;
+    sheetViewer.addEventListener('load', () => {
+        if (!sheetPiece) return;
+        fitSize(sheetViewer, sheetPiece.size);
+        const colour = colourOf(sheetPiece);
+        if (colour) sheetViewer.variantName = colour.variant;
+        sheetMeasures = measures(sheetViewer, sheetLines, sheetPiece);
+        $('srSheetMeasures').hidden = false;
+    });
+    $('srSheetMeasures').onclick = () => {
+        if (!sheetMeasures) return;
+        sheetMeasures.show(!sheetMeasures.on);
+        $('srSheetMeasures').classList.toggle('on', sheetMeasures.on);
+        // Step back while the measures are drawn, so the whole box of the piece is in view.
+        const orbit = sheetViewer.getCameraOrbit();
+        sheetViewer.cameraOrbit = `${orbit.theta}rad ${orbit.phi}rad ${sheetMeasures.on ? 140 : 105}%`;
+    };
+    const openPiece = (piece) => {
+        sheetPiece = piece;
+        sheetMeasures?.show(false);
+        sheetMeasures = null;
+        $('srSheetMeasures').hidden = true; $('srSheetMeasures').classList.remove('on');
+        $('srSheetName').textContent = piece.name;
+        $('srSheetPrice').innerHTML = '';
+        $('srSheetPrice').append(num(piece.price) + ' ', Object.assign(document.createElement('small'), { textContent: '₪' }));
+        if (piece.was) $('srSheetPrice').append(Object.assign(document.createElement('s'), { textContent: num(piece.was) }));
+        $('srSheetWords').textContent = piece.words || '';
+        const facts = $('srSheetFacts');
+        facts.replaceChildren();
+        const fact = (label, value) => { const wrap = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = label; dd.textContent = value; wrap.append(dt, dd); facts.append(wrap); };
+        if (piece.size) [['w', T.w], ['d', T.d], ['h', T.h]].forEach(([key, label]) => { if (piece.size[key]) fact(label, `${num(piece.size[key])} ${T.cm}`); });
+        if (piece.material) fact(T.material, piece.material);
+        const colours = $('srSheetColours');
+        colours.replaceChildren();
+        colours.hidden = !piece.colours.length;
+        if (piece.colours.length) {
+            const now = colourOf(piece);
+            piece.colours.forEach((c) => {
+                const b = Object.assign(document.createElement('button'), { type: 'button' });
+                b.dataset.colour = c.variant; b.dataset.colourName = c.name || c.variant; b.style.setProperty('--c', c.hex || '#999'); b.setAttribute('aria-label', c.name || c.variant);
+                b.classList.toggle('on', c.variant === now.variant);
+                colours.append(b);
+            });
+            colours.append(Object.assign(document.createElement('span'), { textContent: now.name || now.variant }));
+            paintSwatches(colours, piece, () => sheetViewer);
+        }
+        $('srFit').hidden = !(piece.size && piece.size.w);
+        $('srFitInput').value = ''; $('srFitResult').textContent = ''; $('srFitResult').className = '';
+        $('srSheetAr').hidden = !piece.model;
+        sheetViewer.hidden = !piece.model;
+        sheetPhoto.hidden = !!piece.model || !piece.image;
+        if (piece.model) { sheetViewer.poster = piece.image || ''; if (sheetViewer.src !== piece.model) sheetViewer.src = piece.model; else sheetViewer.dispatchEvent(new Event('load')); }
+        else if (piece.image) sheetPhoto.src = piece.image;
+        open(sheet);
+    };
+    $('srSheetAr').onclick = () => sheetPiece && roomView(sheetPiece, sheetViewer);
+    $('srSheetAdd').onclick = () => { if (sheetPiece) { add(sheetPiece); close(sheet); } };
+    $('srFit').addEventListener('submit', (e) => e.preventDefault());
+    $('srFitInput').addEventListener('input', () => {
+        const wall = Number($('srFitInput').value), out = $('srFitResult');
+        if (!sheetPiece || !wall) { out.textContent = ''; out.className = ''; return; }
+        const spare = Math.round(wall - sheetPiece.size.w);
+        out.textContent = (spare >= 0 ? T.fitYes : T.fitNo).replace(':n', Math.abs(spare));
+        out.className = spare >= 0 ? 'yes' : 'no';
+    });
+
+    /* ---- the show ---- */
+    const show = $('srShow');
+    let showViewer = null;
+    if (show && !reduced) {
+        const viewer = showViewer = $('srModel'), svg = show.querySelector('.sr-lines');
+        const chapters = [...show.querySelectorAll('.sr-chapter')], dots = [...show.querySelectorAll('.sr-dots li')];
+        let chapter = 0, shown = 0, drawn = null, ready = false, queued = false;
+        const wait = $('srWait');
+        const pieceAt = (i) => P[stage[i]];
+        const setPiece = (i) => {
+            if (i === shown) return;
+            shown = i; ready = false;
+            drawn?.show(false);
+            const piece = pieceAt(i);
+            if (piece.image) { wait.src = piece.image; viewer.parentElement.classList.add('is-waiting'); }
+            viewer.alt = piece.name;
+            viewer.src = piece.model;
+        };
+        viewer.addEventListener('load', () => {
+            const piece = pieceAt(shown);
+            fitSize(viewer, piece.size);
+            const colour = colourOf(piece);
+            if (colour) viewer.variantName = colour.variant;
+            drawn = measures(viewer, svg, piece);
+            ready = true;
+            viewer.parentElement.classList.remove('is-waiting');
+            tick();
+            // The next piece's model, fetched ahead so the change is not a wait.
+            const next = pieceAt(shown + 1);
+            if (next && !document.querySelector(`link[href="${next.model}"]`)) document.head.append(Object.assign(document.createElement('link'), { rel: 'prefetch', href: next.model, as: 'fetch', crossOrigin: 'anonymous' }));
+        });
+        const tick = () => {
+            queued = false;
+            const rect = show.getBoundingClientRect(), room = rect.height - window.innerHeight;
+            const progress = Math.min(Math.max(-rect.top / room, 0), 1) * chapters.length;
+            const index = Math.min(chapters.length - 1, Math.floor(progress)), within = progress - index;
+            if (index !== chapter) {
+                chapter = index;
+                chapters.forEach((c, i) => c.classList.toggle('on', i === index));
+                dots.forEach((d, i) => d.classList.toggle('on', i === index));
+                setPiece(Math.max(0, index - 1));
+            }
+            const measuring = index > 0 && within > 0.34 && within < 0.86;
+            // The front turns a little; then every piece makes one full turn over its screen, and holds still, seen from
+            // its front corner and a little from above, while its measures are drawn.
+            const turn = index === 0 ? within * 55 : 55 + (index - 1) * 360 + (within < 0.34 ? within / 0.34 * 235 : within > 0.86 ? 235 + (within - 0.86) / 0.14 * 125 : 235);
+            viewer.cameraOrbit = `${-35 - turn}deg ${measuring ? 68 : 76}deg ${index === 0 ? 100 : measuring ? (window.innerWidth < 860 ? 140 : 122) : 112}%`;
+            if (ready) drawn?.show(measuring);
+            show.classList.toggle('is-moving', progress > 0.04);
+            document.body.classList.toggle('sr-in-show', rect.bottom > window.innerHeight * 0.6);
+        };
+        const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('resize', onScroll);
+        show.querySelectorAll('.sr-chapter[data-piece]').forEach((el) => paintSwatches(el, P[el.dataset.piece], () => (pieceAt(shown).id === P[el.dataset.piece].id ? viewer : null)));
+        tick();
+    } else if (show) {
+        document.body.classList.add('sr-static');
+    }
+
+    /* ---- every button on the page ---- */
+    document.addEventListener('click', (e) => {
+        const ar = e.target.closest('[data-ar]');
+        if (ar) { const piece = P[ar.dataset.ar]; roomView(piece, showViewer && showViewer.src === piece.model ? showViewer : null); return; }
+        const plus = e.target.closest('[data-add]');
+        if (plus) { add(P[plus.dataset.add]); return; }
+        const more = e.target.closest('[data-open]');
+        if (more) { openPiece(P[more.dataset.open]); return; }
+        const room = e.target.closest('.sr-rooms [data-room]');
+        if (room) {
+            document.querySelectorAll('.sr-rooms [data-room]').forEach((b) => b.classList.toggle('on', b === room));
+            document.querySelectorAll('.sr-card').forEach((card) => { card.hidden = room.dataset.room !== 'all' && card.dataset.room !== room.dataset.room; });
+        }
+    });
+    // The page's first-visit boxes (the assistant's hello, the offers prompt) wait until the customer is past the show.
+    const passed = () => { if (window.OzmanShowcasePassed) return; window.OzmanShowcasePassed = true; window.dispatchEvent(new Event('ozman:showcase-passed')); };
+    const catalogue = $('srCatalog');
+    if (show && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
+    else passed();
+    const bar = $('srBar');
+    const shade = () => bar.classList.toggle('is-down', window.scrollY > 12);
+    window.addEventListener('scroll', shade, { passive: true });
+    shade();
+    renderCart();
+})();
