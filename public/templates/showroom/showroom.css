@@ -206,3 +206,6 @@ body.sr-locked .oz-page-share, body.sr-locked .oz-shop-follow, body.sr-locked .o
 .sr.sr-static .sr-show { height: auto; } .sr.sr-static .sr-pin { position: static; height: auto; display: block; padding-top: calc(var(--sr-bar) + 30px); }
 .sr.sr-static .sr-stage, .sr.sr-static .sr-dots, .sr.sr-static .sr-hint, .sr.sr-static .sr-ring { display: none; }
 .sr.sr-static .sr-chapter { position: static; opacity: 1; translate: none; pointer-events: auto; padding: 26px 0; }
+/* The assistant's robot stays, smaller, while the show is on screen; on a narrower screen the words keep clear of the floating buttons. */
+body.sr-in-show #ozFly { scale: .6; transform-origin: 100% 100%; }
+@media (min-width: 861px) and (max-width: 1320px) { .sr-pin { padding-inline-start: 124px; } }
