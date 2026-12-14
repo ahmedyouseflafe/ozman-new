@@ -320,6 +320,16 @@
     const catalogue = $('srCatalog');
     if (show && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
     else passed();
+    // The shopping assistant wants to show a piece or this shop: it happens here, on this page, so the page does not
+    // load again (after a load the browser wants a tap before she can listen again).
+    window.addEventListener('ozfulla:open', (e) => {
+        const want = e.detail || {};
+        let path = '';
+        try { path = want.url ? new URL(want.url, location.href).pathname : ''; } catch (_) {}
+        const id = want.product?.id || (want.url && new URL(want.url, location.href).searchParams.get('product'));
+        if (id && P[id]) { e.preventDefault(); openPiece(P[id]); return; }
+        if (path && path === location.pathname) { e.preventDefault(); if (want.page !== 'product') catalogue?.scrollIntoView({ behavior: 'smooth' }); }
+    });
     const bar = $('srBar');
     const shade = () => bar.classList.toggle('is-down', window.scrollY > 12);
     window.addEventListener('scroll', shade, { passive: true });
