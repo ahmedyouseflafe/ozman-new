@@ -86,7 +86,7 @@
             <div class="sr-stage">
                 <model-viewer id="srModel" src="{{ $stage[0]['model'] }}" poster="{{ $stage[0]['image'] }}" alt="{{ $stage[0]['name'] }}"
                     ar ar-modes="webxr scene-viewer quick-look" ar-placement="floor" ar-scale="fixed" loading="eager" reveal="auto"
-                    camera-orbit="-35deg 76deg 105%" field-of-view="26deg" interpolation-decay="90" shadow-intensity="1.1" shadow-softness=".9"
+                    camera-orbit="-35deg 72deg 105%" field-of-view="26deg" min-field-of-view="26deg" max-field-of-view="26deg" min-camera-orbit="-Infinity 0deg 0m" max-camera-orbit="Infinity 180deg 100m" interpolation-decay="90" shadow-intensity="1.1" shadow-softness=".9"
                     environment-image="neutral" interaction-prompt="none" disable-zoom>
                     <span slot="ar-button"></span>
                     <span slot="progress-bar"></span>

@@ -180,7 +180,8 @@
             const excluded = mealView?.removed() || [];
             if (addLines([{product: p, shop: p.shop, qty: 1, url: p.url, excluded}])) { drawBasket(); e.currentTarget.textContent = T.added; e.currentTarget.disabled = true; }
         });
-        if (!meal && p.image) whenMeal(() => { if (box.isConnected) { const spec = window.OzmanMeal.specFor(p, {interactive: true}); if (spec) mealView = Object.assign(window.OzmanMeal.thumb(box.querySelector('.oz-sa-sheet-pic'), spec), {removed: () => []}); } });
+        // In the furniture showroom the card keeps the piece's own photo (the 3D thumbnail came up empty there).
+        if (!meal && p.image && document.body.dataset.template !== 'showroom') whenMeal(() => { if (box.isConnected) { const spec = window.OzmanMeal.specFor(p, {interactive: true}); if (spec) mealView = Object.assign(window.OzmanMeal.thumb(box.querySelector('.oz-sa-sheet-pic'), spec), {removed: () => []}); } });
         if (meal) whenMeal(() => {
             if (!box.isConnected) return;
             mealView = window.OzmanMeal.mount(box.querySelector('.oz-sa-sheet-meal'), {shape: meal.shape, parts: meal.parts, height: 200, chipsLabel: p.name,

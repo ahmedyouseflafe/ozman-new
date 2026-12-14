@@ -39,21 +39,19 @@
 
     /* The piece's width, depth and height drawn on the piece itself, following it as it turns. */
     const NS = 'http://www.w3.org/2000/svg';
+    const clearDots = (viewer) => viewer.querySelectorAll('[slot^="hotspot-sr-"]').forEach((dot) => dot.remove());
     const measures = (viewer, svg, piece) => {
         const c = viewer.getBoundingBoxCenter(), s = viewer.getDimensions();
         const x = s.x / 2, y = s.y / 2, z = s.z / 2;
         const corners = { a: [c.x - x, c.y - y, c.z + z], b: [c.x + x, c.y - y, c.z + z], c: [c.x + x, c.y - y, c.z - z], d: [c.x + x, c.y + y, c.z - z] };
+        // Fresh dots for every model: the viewer trips over dots left from the model before when its scene changes.
+        clearDots(viewer);
         Object.entries(corners).forEach(([name, at]) => {
-            const slot = 'hotspot-sr-' + name;
-            if (!viewer.querySelector(`[slot="${slot}"]`)) {
-                const dot = document.createElement('span');
-                dot.slot = slot;
-                dot.dataset.position = at.join(' ');
-                dot.dataset.normal = '0 1 0';
-                viewer.appendChild(dot);
-            } else {
-                viewer.updateHotspot({ name: slot, position: at.join(' ') });
-            }
+            const dot = document.createElement('span');
+            dot.slot = 'hotspot-sr-' + name;
+            dot.dataset.position = at.join(' ');
+            dot.dataset.normal = '0 1 0';
+            viewer.appendChild(dot);
         });
         const size = piece.size || {};
         const lines = [['a', 'b', T.w, size.w || s.x * 100], ['b', 'c', T.d, size.d || s.z * 100], ['c', 'd', T.h, size.h || s.y * 100]];
@@ -216,7 +214,7 @@
         $('srSheetAr').hidden = !piece.model;
         sheetViewer.hidden = !piece.model;
         sheetPhoto.hidden = !!piece.model || !piece.image;
-        if (piece.model) { sheetViewer.poster = piece.image || ''; if (sheetViewer.src !== piece.model) sheetViewer.src = piece.model; else sheetViewer.dispatchEvent(new Event('load')); }
+        if (piece.model) { sheetViewer.poster = piece.image || ''; if (sheetViewer.src !== piece.model) { clearDots(sheetViewer); sheetViewer.src = piece.model; } else sheetViewer.dispatchEvent(new Event('load')); }
         else if (piece.image) sheetPhoto.src = piece.image;
         open(sheet);
     };
@@ -239,6 +237,14 @@
         const chapters = [...show.querySelectorAll('.sr-chapter')], dots = [...show.querySelectorAll('.sr-dots li')];
         let chapter = 0, shown = 0, drawn = null, ready = false, queued = false;
         const wait = $('srWait');
+        let distance = 4;
+        // How far the camera stands so the piece's whole box fits the stage, whatever the stage's shape (wide or tall).
+        const stand = () => {
+            const size = viewer.getDimensions(), box = viewer.getBoundingClientRect();
+            const reach = Math.hypot(size.x, size.y, size.z) / 2, up = 26 * Math.PI / 180;
+            const across = 2 * Math.atan(Math.tan(up / 2) * (box.width / Math.max(1, box.height)));
+            if (reach > 0) distance = Math.round(reach / Math.sin(Math.min(up, across) / 2) * 1.08 * 100) / 100;
+        };
         const pieceAt = (i) => P[stage[i]];
         const setPiece = (i) => {
             if (i === shown) return;
@@ -247,6 +253,8 @@
             const piece = pieceAt(i);
             if (piece.image) { wait.src = piece.image; viewer.parentElement.classList.add('is-waiting'); }
             viewer.alt = piece.name;
+            drawn = null;
+            clearDots(viewer);
             viewer.src = piece.model;
         };
         viewer.addEventListener('load', () => {
@@ -254,6 +262,7 @@
             fitSize(viewer, piece.size);
             const colour = colourOf(piece);
             if (colour) viewer.variantName = colour.variant;
+            stand();
             drawn = measures(viewer, svg, piece);
             ready = true;
             viewer.parentElement.classList.remove('is-waiting');
@@ -277,14 +286,15 @@
             // The front turns a little; then every piece makes one full turn over its screen, and holds still, seen from
             // its front corner and a little from above, while its measures are drawn.
             const turn = index === 0 ? within * 55 : 55 + (index - 1) * 360 + (within < 0.34 ? within / 0.34 * 235 : within > 0.86 ? 235 + (within - 0.86) / 0.14 * 125 : 235);
-            viewer.cameraOrbit = `${-35 - turn}deg ${measuring ? 68 : 76}deg ${index === 0 ? 100 : measuring ? (window.innerWidth < 860 ? 140 : 122) : 112}%`;
+            // One distance for the whole show, worked out from the piece's own size: the whole piece is always in view.
+            viewer.cameraOrbit = `${-35 - turn}deg 72deg ${distance}m`;
             if (ready) drawn?.show(measuring);
             show.classList.toggle('is-moving', progress > 0.04);
             document.body.classList.toggle('sr-in-show', rect.bottom > window.innerHeight * 0.6);
         };
         const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
         window.addEventListener('scroll', onScroll, { passive: true });
-        window.addEventListener('resize', onScroll);
+        window.addEventListener('resize', () => { if (ready) stand(); onScroll(); });
         show.querySelectorAll('.sr-chapter[data-piece]').forEach((el) => paintSwatches(el, P[el.dataset.piece], () => (pieceAt(shown).id === P[el.dataset.piece].id ? viewer : null)));
         tick();
     } else if (show) {

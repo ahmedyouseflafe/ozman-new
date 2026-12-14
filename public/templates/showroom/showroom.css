@@ -208,4 +208,14 @@ body.sr-locked .oz-page-share, body.sr-locked .oz-shop-follow, body.sr-locked .o
 .sr.sr-static .sr-chapter { position: static; opacity: 1; translate: none; pointer-events: auto; padding: 26px 0; }
 /* The assistant's robot stays, smaller, while the show is on screen; on a narrower screen the words keep clear of the floating buttons. */
 body.sr-in-show #ozFly { scale: .6; transform-origin: 100% 100%; }
-@media (min-width: 861px) and (max-width: 1320px) { .sr-pin { padding-inline-start: 124px; } }
+@media (min-width: 861px) { .sr-pin { padding-inline-start: clamp(170px, 12vw, 240px); } }
+/* The assistant's product card, in this look's paper instead of its own dark glass. */
+body.sr .oz-sa-sheet { top: calc(var(--sr-bar) + 12px); padding: 14px; border-radius: 22px; background: var(--sr-paper); color: var(--sr-ink); border: 1px solid var(--sr-line); box-shadow: 0 24px 50px -24px rgba(29, 26, 22, .55); font-family: "Cairo", system-ui, sans-serif; }
+body.sr .oz-sa-sheet-pic, body.sr .oz-sa-sheet .ph { background: #e6dfd3; border-radius: 16px; }
+body.sr .oz-sa-sheet-info small { color: var(--sr-soft); }
+body.sr .oz-sa-sheet-info b { font: 800 22px/1.15 var(--sr-display); }
+body.sr .oz-sa-sheet .price { color: var(--sr-ink); font: 800 22px/1 var(--sr-display); } body.sr .oz-sa-sheet s { color: var(--sr-soft); }
+body.sr .oz-sa-sheet-act button, body.sr .oz-sa-sheet-act a { min-height: 40px; padding: 0 18px; border-radius: 99px; }
+body.sr .oz-sa-sheet-add { background: var(--sr-accent); color: var(--sr-on-accent); }
+body.sr .oz-sa-sheet-act a { border: 1.5px solid var(--sr-ink); color: var(--sr-ink); }
+body.sr .oz-sa-sheet-x { color: var(--sr-soft); }
