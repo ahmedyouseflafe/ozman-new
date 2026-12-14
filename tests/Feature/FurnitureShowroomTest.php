@@ -82,7 +82,6 @@ class FurnitureShowroomTest extends TestCase
     {
         Storage::fake('public');
         Http::fake([
-            'raw.githubusercontent.com/*' => Http::response('glTF'.str_repeat('0', 40)),
             'images.pexels.com/*' => Http::response("\xFF\xD8\xFF".str_repeat('0', 40)),
         ]);
         $shop = $this->shop();
@@ -93,6 +92,7 @@ class FurnitureShowroomTest extends TestCase
         $sofa = Product::where('shop_id', $shop->id)->where('name', 'كنبة ثلاث مقاعد')->firstOrFail();
         $this->assertSame('showroom', $shop->fresh()->template);
         $this->assertTrue(Storage::disk('public')->exists($sofa->model_3d));
+        $this->assertStringStartsWith('glTF', Storage::disk('public')->get($sofa->model_3d));
         $this->assertSame(['w' => 219, 'd' => 102, 'h' => 79], $sofa->model_3d_size);
         $this->assertContains('كحلي', $sofa->catalog_attributes['colors']);
         $this->assertStringStartsWith('storage/products/demo-furniture/', $sofa->main_image);

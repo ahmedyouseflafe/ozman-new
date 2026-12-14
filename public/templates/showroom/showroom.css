@@ -187,7 +187,9 @@ body.sr-locked .oz-page-share, body.sr-locked .oz-shop-follow, body.sr-locked .o
     .sr-nav { display: none; } .sr-tools { margin-inline-start: auto; }
     .sr-show { height: calc(var(--sr-n) * 130vh); }
     .sr-pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40fr) minmax(0, 60fr); padding: var(--sr-bar) 18px 0; align-items: stretch; }
-    body.sr-in-show #ozFly { scale: .7; transform-origin: 0 0; }
+    body.sr-in-show #ozFly { scale: .62; transform-origin: 100% 0; }
+    /* A blurred bar over a moving 3D picture is heavy work for a phone: a plain one there. */
+    .sr-bar { background: var(--sr-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
     .sr-ring { inset-inline-end: 50%; top: 27%; width: 96vw; translate: 50% -46%; } [dir="ltr"] .sr-ring { translate: -50% -46%; }
     .sr-stage { grid-column: 1; grid-row: 1; height: auto; }
     .sr-words { grid-column: 1; grid-row: 2; min-height: 0; }

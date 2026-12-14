@@ -319,7 +319,8 @@
             if (inShow !== document.body.classList.contains('sr-in-show')) {
                 document.body.classList.toggle('sr-in-show', inShow);
                 // On a phone the assistant's robot rests beside the piece, not on the words; back in its corner after the show.
-                if (inShow) document.body.dataset.flyPhoneTop = '0.34'; else delete document.body.dataset.flyPhoneTop;
+                // On a phone the assistant's robot rests in the top corner over the piece, small, not on the words; back in its corner after the show.
+                if (inShow) { document.body.dataset.flyPhoneTop = '0.092'; document.body.dataset.flyPhoneSide = 'right'; } else { delete document.body.dataset.flyPhoneTop; delete document.body.dataset.flyPhoneSide; }
                 window.dispatchEvent(new Event('resize'));
             }
         };

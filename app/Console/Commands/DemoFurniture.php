@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Staging/local only: the demo furniture shop gets pieces with real 3D models (free Khronos glTF samples, CC BY 4.0,
- * Wayfair / Darmstadt Graphics Group / Polyhaven), a photo of each made from its own model, real sizes and colours,
+ * Wayfair / Darmstadt Graphics Group / Polyhaven; https://github.com/KhronosGroup/glTF-Sample-Assets), a photo of each made from its own model, real sizes and colours,
  * and wears the "showroom" look. A real shop uses models of its own pieces.
  */
 class DemoFurniture extends Command
@@ -19,8 +19,6 @@ class DemoFurniture extends Command
     protected $signature = 'ozman:demo-furniture {--force : fetch the models and replace the photos again}';
 
     protected $description = 'Give the demo furniture shop 3D pieces and the showroom look (never on production)';
-
-    private const SOURCE = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/%1$s/glTF-Binary/%1$s.glb';
 
     /** Demo piece name => [section, price, offer price, sample model, photo, size in cm (w, d, h), material, words, colours]. */
     private const PIECES = [
@@ -50,6 +48,31 @@ class DemoFurniture extends Command
         'طاولة سفرة 6 أشخاص' => [37518005, [180, 90, 76], 'خشب صلب', 'طاولة سفرة بتساع ست أشخاص، للعزايم ولمّة العيلة.'],
     ];
 
+    /**
+     * Demo rooms for the "home" look: a free stock photo of a room (Pexels, picked by hand) and the pieces in it, each
+     * marked where it stands. [room name, photo id, part of the photo kept as [top, bottom] in %, pieces].
+     * A piece: [name, section, price, offer price, x %, y %, half-width of its own picture in %, words].
+     */
+    private const ROOMS = [
+        ['الصالون', 15269328, [28, 72], [
+            ['كنبة بيج ثلاث مقاعد', 'كراسي وكنب', 2600, null, 22, 45, 24, 'كنبة قماش بيج بمخدات واسعة وأرجل معدن رفيعة.'],
+            ['طاولة قهوة خشب غامق', 'طاولات', 540, null, 38, 84, 26, 'طاولة قهوة واطية بسطح خشب مخطط.'],
+            ['بوفيه خشب جوز', 'خزائن وبوفيهات', 1900, 1690, 83, 58, 18, 'بوفيه بخشب جوز لمّاع، للصالون أو السفرة.'],
+            ['سكملة مدوّرة', 'كراسي وكنب', 190, null, 67, 78, 11, 'سكملة مدوّرة بتنحط وين ما بدك.'],
+        ]],
+        ['غرفة النوم', 7147299, [0, 100], [
+            ['سرير مزدوج مبطّن', 'غرف النوم', 2400, 2150, 62, 70, 26, 'سرير مزدوج بظهر مبطّن أبيض.'],
+            ['ستائر مخمل', 'إكسسوارات البيت', 420, null, 13, 42, 12, 'ستائر مخمل تقيلة بتعتّم الغرفة.'],
+            ['بنش آخر السرير', 'غرف النوم', 480, null, 93, 86, 9, 'بنش مبطّن بينحط آخر السرير.'],
+            ['ثريا سقف', 'إكسسوارات البيت', 650, null, 41, 11, 12, 'ثريا سقف بأذرع معدن وإضاءة دافية.'],
+        ]],
+        ['السفرة', 37518005, [0, 100], [
+            ['طاولة سفرة 6 أشخاص', 'طاولات', 1650, 1490, 47, 52, 0, ''],
+            ['كرسي سفرة خشب', 'كراسي وكنب', 290, null, 24, 62, 13, 'كرسي سفرة بإطار خشب وظهر مقشّش.'],
+            ['سجادة جوت', 'إكسسوارات البيت', 380, null, 82, 86, 16, 'سجادة جوت طبيعي بتدفّي الأرضية.'],
+        ]],
+    ];
+
     public function handle(): int
     {
         if (app()->environment('production')) {
@@ -77,19 +100,11 @@ class DemoFurniture extends Command
                 $product->main_image = 'storage/'.$photoPath;
             }
 
-            $modelPath = 'products/3d/'.$shop->id.'/demo-'.$photo.'.glb';
+            // The sample model, made light for phones (textures at 1024 px in WebP, fewer triangles), kept in resources/demo/furniture.
+            $modelPath = 'products/3d/'.$shop->id.'/demo-'.$photo.'-lite.glb';
             if ($this->option('force') || $product->model_3d !== $modelPath || ! Storage::disk('public')->exists($modelPath)) {
-                try {
-                    $file = Http::timeout(120)->get(sprintf(self::SOURCE, $model));
-                    if ($file->successful() && substr($file->body(), 0, 4) === 'glTF') {
-                        Storage::disk('public')->put($modelPath, $file->body());
-                        $product->model_3d = $modelPath;
-                    } else {
-                        $this->warn($name.': model download failed, kept as it was.');
-                    }
-                } catch (\Throwable $e) {
-                    $this->warn($name.': '.$e->getMessage());
-                }
+                Storage::disk('public')->put($modelPath, file_get_contents(resource_path('demo/furniture/'.$photo.'.glb')));
+                $product->model_3d = $modelPath;
             }
 
             $product->forceFill([
@@ -129,11 +144,71 @@ class DemoFurniture extends Command
                 $this->warn("No photo for {$name}: the photo site could not be reached.");
             }
         }
+        // Rooms are for the "home" look; nothing is fetched for it until that look is offered.
+        $rooms = config('shop_templates.furniture_appliances.home') ? $this->rooms($shop) : [];
+        if ($rooms) {
+            $shop->forceFill(['template_options' => array_merge((array) $shop->template_options, ['rooms' => $rooms])])->save();
+        }
         if (blank($shop->template)) {
             $shop->forceFill(['template' => 'showroom'])->save();
         }
-        $this->info($done.' demo furniture pieces ready.');
+        $this->info($done.' demo furniture pieces ready, '.count($rooms).' rooms.');
 
         return self::SUCCESS;
+    }
+
+    /** Fetches the room photos, makes each piece's own picture from its corner of the photo, and returns the rooms to save. */
+    private function rooms(Shop $shop): array
+    {
+        $rooms = [];
+        foreach (self::ROOMS as [$name, $id, $band, $pieces]) {
+            $path = 'shops/'.$shop->id.'/rooms/demo-'.$id.'.jpg';
+            $disk = Storage::disk('public');
+            if ($this->option('force') || ! $disk->exists($path)) {
+                try {
+                    $response = Http::timeout(60)->get("https://images.pexels.com/photos/{$id}/pexels-photo-{$id}.jpeg", ['auto' => 'compress', 'cs' => 'tinysrgb', 'w' => 1600]);
+                    $photo = $response->successful() && str_starts_with($response->body(), "\xFF\xD8\xFF") ? @imagecreatefromstring($response->body()) : false;
+                } catch (\Throwable $e) {
+                    $photo = false;
+                }
+                if (! $photo) {
+                    $this->warn("No photo for the room {$name}.");
+
+                    continue;
+                }
+                $top = (int) round(imagesy($photo) * $band[0] / 100);
+                $kept = imagecrop($photo, ['x' => 0, 'y' => $top, 'width' => imagesx($photo), 'height' => (int) round(imagesy($photo) * ($band[1] - $band[0]) / 100)]);
+                ob_start();
+                imagejpeg($kept, null, 84);
+                $disk->put($path, (string) ob_get_clean());
+            }
+            $room = @imagecreatefromstring((string) $disk->get($path));
+            $spots = [];
+            foreach ($pieces as [$piece, $section, $price, $offer, $x, $y, $half, $words]) {
+                $category = Category::firstOrCreate(['shop_id' => $shop->id, 'name' => $section], ['slug' => 'demo-furniture-'.substr(md5($section), 0, 8), 'is_active' => true]);
+                $product = Product::firstOrCreate(['shop_id' => $shop->id, 'name' => $piece], [
+                    'category_id' => $category->id, 'slug' => 'demo-furniture-'.substr(md5($piece), 0, 8), 'price' => $price, 'discount_price' => $offer, 'is_active' => true, 'description' => $words,
+                ]);
+                // The piece's own picture: its corner of the room photo (only where the piece has none of its own).
+                if ($half > 0 && $room && (blank($product->main_image) || $this->option('force'))) {
+                    $side = (int) round(imagesx($room) * $half * 2 / 100);
+                    $left = (int) max(0, min(imagesx($room) - $side, round(imagesx($room) * $x / 100 - $side / 2)));
+                    $up = (int) max(0, min(max(0, imagesy($room) - $side), round(imagesy($room) * $y / 100 - $side / 2)));
+                    $cut = imagecrop($room, ['x' => $left, 'y' => $up, 'width' => $side, 'height' => min($side, imagesy($room))]);
+                    if ($cut) {
+                        $square = imagescale($cut, 700, 700);
+                        ob_start();
+                        imagejpeg($square, null, 86);
+                        $own = 'products/demo-furniture/room-'.substr(md5($piece), 0, 10).'.jpg';
+                        $disk->put($own, (string) ob_get_clean());
+                        $product->update(['main_image' => 'storage/'.$own]);
+                    }
+                }
+                $spots[] = ['product' => $product->id, 'x' => $x, 'y' => $y];
+            }
+            $rooms[] = ['name' => $name, 'image' => 'storage/'.$path, 'spots' => $spots];
+        }
+
+        return $rooms;
     }
 }

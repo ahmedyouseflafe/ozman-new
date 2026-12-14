@@ -85,6 +85,25 @@ class ShopTemplates
         return $with->sortByDesc(fn (Product $p) => 4 * count((array) ($p->catalog_attributes['model_colors'] ?? [])) + ($p->is_featured ? 2 : 0) + ($p->discount_price ? 1 : 0))->take($count)->values();
     }
 
+    /**
+     * The shop's rooms for the "home" look: a photo of each room and the pieces in it, each marked where it stands
+     * (x and y in % of the photo). Only pieces the shop still sells are kept; a room left without pieces is dropped.
+     *
+     * @param  Collection<int, Product>  $products
+     * @return Collection<int, array{name: string, image: string, spots: Collection}>
+     */
+    public static function rooms(Shop $shop, Collection $products): Collection
+    {
+        $byId = $products->keyBy('id');
+
+        return collect((array) data_get($shop->template_options, 'rooms', []))->map(function ($room) use ($byId) {
+            $spots = collect((array) ($room['spots'] ?? []))->filter(fn ($spot) => is_array($spot) && $byId->has((int) ($spot['product'] ?? 0)))
+                ->map(fn ($spot) => ['product' => $byId[(int) $spot['product']], 'x' => max(2, min(98, (float) ($spot['x'] ?? 50))), 'y' => max(4, min(96, (float) ($spot['y'] ?? 50)))])->values();
+
+            return ['name' => (string) ($room['name'] ?? ''), 'image' => (string) ($room['image'] ?? ''), 'spots' => $spots];
+        })->filter(fn ($room) => $room['image'] !== '' && $room['spots']->isNotEmpty())->values();
+    }
+
     /** What the shop can make its own in the look it wears now: the option names of config/shop_templates.php. */
     public static function options(Shop $shop, ?string $template = null): array
     {

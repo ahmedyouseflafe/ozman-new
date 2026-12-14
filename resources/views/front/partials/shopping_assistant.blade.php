@@ -499,6 +499,7 @@
         if (wide && document.body.dataset.flyHome === 'far') right = !right;
         // On a phone a page can say how far down she rests (a share of the screen's height), where her usual corner would sit on its words.
         const phoneTop = !wide && Number(document.body.dataset.flyPhoneTop);
+        if (phoneTop && document.body.dataset.flyPhoneSide === 'right') right = true;
         flyAt(right ? window.innerWidth - 84 : 8, phoneTop ? Math.round(window.innerHeight * phoneTop) : window.innerHeight - 262);
     };
     const showFly = (on) => { fly.hidden = !on; if (on) { flyHome(); flyCount.hidden = basketCount.hidden; flyCount.textContent = basketCount.textContent; } else flyRing.hidden = true; };

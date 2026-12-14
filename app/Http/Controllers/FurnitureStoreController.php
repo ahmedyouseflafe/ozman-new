@@ -46,11 +46,14 @@ class FurnitureStoreController extends Controller
             ->get();
 
         $template = ShopTemplates::active($shop, request());
-        if ($template === 'showroom') {
+        if (in_array($template, ['showroom', 'home'], true)) {
             $products = $categories->flatMap(fn ($category) => $category->products)->merge($uncategorizedProducts)->unique('id')->values();
-            $showcase = ShopTemplates::pieces($shop, $products, (int) config('shop_templates.furniture_appliances.showroom.showcase', 3));
+            $showcase = $template === 'showroom'
+                ? ShopTemplates::pieces($shop, $products, (int) config('shop_templates.furniture_appliances.showroom.showcase', 3))
+                : collect();
+            $rooms = $template === 'home' ? ShopTemplates::rooms($shop, $products) : collect();
 
-            return view('front.templates.furniture_showroom', compact('shop', 'categories', 'uncategorizedProducts', 'products', 'showcase'));
+            return view('front.templates.furniture_showroom', compact('shop', 'categories', 'uncategorizedProducts', 'products', 'showcase', 'rooms', 'template'));
         }
 
         return view('front.furniture_store', compact(
