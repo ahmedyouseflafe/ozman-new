@@ -259,6 +259,7 @@
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
 <script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
+<script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
 </body>
 </html>

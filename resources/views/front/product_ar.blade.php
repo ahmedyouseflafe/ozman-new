@@ -41,6 +41,7 @@
     <p class="note">{{ __('لفّ القطعة بإصبعك. على الجوال اكبس «حطها بغرفتك»، وجّه الكاميرا على الأرض، وبتطلع القطعة بحجمها الحقيقي.') }}</p>
 </main>
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
+<script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 <script>
 // Models made from a photo have no real size: scale them so the widest side matches the size the shop entered.
 (() => {
