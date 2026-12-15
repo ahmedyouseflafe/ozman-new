@@ -75,3 +75,5 @@ html:has(> body.hm) { background: #f2efe8; }
     .hm-list { padding: 12px; border-radius: 22px; }
 }
 @media (prefers-reduced-motion: reduce) { .hm-dot::before { animation: none; opacity: 0; } }
+/* On a phone, while the rooms are on screen, the assistant's robot stays without its speech pill: less on top of the rooms' titles. */
+@media (max-width: 860px) { body.hm.sr-in-show #ozFlyBubble, body.hm.sr-in-show #ozFlyChat { display: none; } }
