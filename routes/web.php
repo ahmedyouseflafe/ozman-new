@@ -302,6 +302,8 @@ Route::get('/cosmetics/{shop:slug}/watch-tryon/{job}', [\App\Http\Controllers\Cl
 Route::get('/virtual-tryon/demo-watch', fn() => response()->file(base_path('public/images/virtual-tryon/demo-blue-watch.png')))->name('virtual-tryon.demo-watch');
 Route::get('/sweets/{shop:slug}', [SweetsStoreController::class, 'index'])->name('sweets.store');
 Route::get('/home-furniture/{shop:slug}', [FurnitureStoreController::class, 'index'])->name('furniture.store');
+// The room planner: the customer lays the shop's 3D pieces out in a room of their own size.
+Route::get('/home-furniture/{shop:slug}/planner', [FurnitureStoreController::class, 'planner'])->name('furniture.planner');
 Route::get('/cosmetics/{shop:slug}/booking', [CosmeticsStoreController::class, 'booking'])->name('cosmetics.booking');
 Route::get('/cosmetics/{shop:slug}/booking/availability', [SalonAppointmentController::class, 'availability'])->name('cosmetics.booking.availability');
 Route::post('/cosmetics/{shop:slug}/booking', [SalonAppointmentController::class, 'store'])->name('cosmetics.booking.store');

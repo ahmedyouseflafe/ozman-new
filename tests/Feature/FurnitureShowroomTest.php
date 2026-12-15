@@ -137,4 +137,26 @@ class FurnitureShowroomTest extends TestCase
 
         $this->get(route('furniture.store', $shop))->assertOk()->assertSee('data-template="home"', false)->assertDontSee('hm-room', false)->assertSee('طاولة قهوة');
     }
+
+    public function test_the_room_planner_offers_only_pieces_with_a_model(): void
+    {
+        $shop = $this->shop(['template' => 'showroom']);
+        $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb', 'model_3d_size' => ['w' => 219, 'd' => 102, 'h' => 79],
+            'catalog_attributes' => ['model_colors' => [['variant' => 'Navy', 'name' => 'كحلي', 'hex' => '#213a7c']]]]);
+        $table = $this->piece($shop, 'طاولة قهوة');
+        $hidden = $this->piece($shop, 'كرسي موقوف', ['model_3d' => 'x.glb', 'is_active' => false]);
+
+        $page = $this->get(route('furniture.planner', $shop))->assertOk();
+        $page->assertSee('data-piece="'.$sofa->id.'"', false)->assertDontSee('data-piece="'.$table->id.'"', false)->assertDontSee('data-piece="'.$hidden->id.'"', false)
+            ->assertSee('"variant":"Navy"', false)->assertSee('planner/planner.js', false);
+        // The shop's page leads to it.
+        $this->get(route('furniture.store', $shop))->assertSee(route('furniture.planner', $shop), false);
+    }
+
+    public function test_the_room_planner_is_only_for_furniture_shops(): void
+    {
+        $shop = $this->shop(['catalog_type' => 'restaurant']);
+
+        $this->get('/home-furniture/'.$shop->slug.'/planner')->assertNotFound();
+    }
 }

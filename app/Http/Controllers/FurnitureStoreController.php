@@ -60,4 +60,18 @@ class FurnitureStoreController extends Controller
             'shop', 'categories', 'uncategorizedProducts', 'showroomProducts', 'displayItems'
         ));
     }
+
+    /** The room planner: a 3D room of the customer's own size, to lay the shop's pieces out in, change them and order them together. */
+    public function planner(Shop $shop): View
+    {
+        abort_unless(
+            $shop->is_active && ($shop->catalog_type === 'furniture_appliances' || $shop->home_section === 'home_furniture'),
+            404
+        );
+        // Only pieces with a 3D model can stand in the room.
+        $products = Product::query()->where('shop_id', $shop->id)->where('is_active', true)->whereNotNull('model_3d')->where('model_3d', '!=', '')
+            ->with('category')->orderBy('category_id')->latest()->get();
+
+        return view('front.furniture_planner', compact('shop', 'products'));
+    }
 }
