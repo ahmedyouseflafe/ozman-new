@@ -50,15 +50,22 @@
                 S.toast(room.dataset.sayTaken);
             });
         });
-        // On a phone the page's floating buttons and the assistant's robot keep off the opening photo's words.
-        const hero = document.querySelector('.hm-hero');
-        if (hero && 'IntersectionObserver' in window) new IntersectionObserver(([entry]) => {
-            const on = entry.intersectionRatio > 0.35;
-            if (on === document.body.classList.contains('sr-in-show')) return;
-            document.body.classList.toggle('sr-in-show', on);
-            if (on) { document.body.dataset.flyPhoneTop = '0.092'; document.body.dataset.flyPhoneSide = 'right'; } else { delete document.body.dataset.flyPhoneTop; delete document.body.dataset.flyPhoneSide; }
-            window.dispatchEvent(new Event('resize'));
-        }, { threshold: [0, 0.35, 0.7] }).observe(hero);
+        // On a phone the page's floating buttons step aside, and the assistant's robot rests small in the top corner, for
+        // as long as the rooms are on screen: there they would sit on the photos' dots and on the lists. Back after the rooms.
+        const catalogue = document.getElementById('srCatalog');
+        if (document.querySelector('.hm-hero') && catalogue) {
+            let queued = false;
+            const check = () => {
+                queued = false;
+                const on = catalogue.getBoundingClientRect().top > window.innerHeight * 0.55;
+                if (on === document.body.classList.contains('sr-in-show')) return;
+                document.body.classList.toggle('sr-in-show', on);
+                if (on) { document.body.dataset.flyPhoneTop = '0.092'; document.body.dataset.flyPhoneSide = 'right'; } else { delete document.body.dataset.flyPhoneTop; delete document.body.dataset.flyPhoneSide; }
+                window.dispatchEvent(new Event('resize'));
+            };
+            window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(check); } }, { passive: true });
+            check();
+        }
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.hm-pop:not([hidden])').forEach((p) => { p.hidden = true; }); });
     };
     if (window.OzShowroom) start(); else window.addEventListener('ozshowroom:ready', start, { once: true });
