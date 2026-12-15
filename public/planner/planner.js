@@ -22,7 +22,6 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ room, item
 /* ---- the scene ---- */
 const canvas = $('plCanvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !phone, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -44,8 +43,17 @@ const sun = new THREE.DirectionalLight('#fff6e8', 1.1);
 sun.position.set(3, 6, 4);
 scene.add(sun);
 
-let dirty = true;
-const draw = () => { dirty = true; };
+// While something moves (a finger turns the view or drags a piece) the picture is drawn a little coarser, so it keeps
+// up with the finger; a moment after it stops, it is drawn once more at full sharpness.
+const sharp = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2), coarse = Math.min(sharp, phone ? 1 : 1.25);
+let dirty = true, ratio = sharp, calm = 0;
+const draw = (moving = false) => {
+    dirty = true;
+    if (!moving) return;
+    if (ratio !== coarse) { ratio = coarse; renderer.setPixelRatio(ratio); renderer.setSize(window.innerWidth, window.innerHeight, false); }
+    clearTimeout(calm);
+    calm = setTimeout(() => { ratio = sharp; renderer.setPixelRatio(ratio); renderer.setSize(window.innerWidth, window.innerHeight, false); dirty = true; }, 260);
+};
 const shell = new THREE.Group(); // floor, walls, sizes
 scene.add(shell);
 const stage = new THREE.Group(); // the pieces
@@ -117,6 +125,7 @@ const stand = () => {
 };
 const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // A tall phone screen sees less across: stand further back there.
@@ -142,12 +151,26 @@ const model = (piece) => models[piece.id] ||= new Promise((resolve, reject) => l
 // A material whose map asks for a second set of texture coordinates on a mesh that has only one would not compile:
 // such a map is read with the first set.
 const MAPS = ['map', 'aoMap', 'lightMap', 'emissiveMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'alphaMap', 'sheenColorMap', 'sheenRoughnessMap', 'clearcoatMap', 'clearcoatNormalMap', 'clearcoatRoughnessMap', 'specularColorMap', 'specularIntensityMap', 'transmissionMap', 'thicknessMap', 'iridescenceMap', 'anisotropyMap'];
+// On a phone the costly parts of a material (cloth sheen, see-through leaves, lacquer) are left out: the piece looks
+// nearly the same and the room turns smoothly.
+const lighten = (material) => {
+    if (!phone || material.userData.lightened) return;
+    material.userData.lightened = true;
+    if (material.transmission) { material.transmission = 0; material.thickness = 0; }
+    if (material.sheen) material.sheen = 0;
+    if (material.clearcoat) material.clearcoat = 0;
+    if (material.iridescence) material.iridescence = 0;
+    material.needsUpdate = true;
+};
 const safeMaterial = (mesh) => {
-    if (!mesh.isMesh || mesh.geometry.attributes.uv1) return;
+    if (!mesh.isMesh) return;
+    (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).forEach(lighten);
+    if (mesh.geometry.attributes.uv1) return;
     const fix = (material) => {
         if (!MAPS.some((k) => material[k] && material[k].channel > 0)) return material;
         const own = material.clone();
         MAPS.forEach((k) => { if (own[k] && own[k].channel > 0) { own[k] = own[k].clone(); own[k].channel = 0; } });
+        own.userData = { ...own.userData };
         return own;
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(fix) : fix(mesh.material);
@@ -223,7 +246,9 @@ const addPiece = async (piece, at = null) => {
         let best = null;
         for (let x = -room.w / 2 + half.x; x <= room.w / 2 - half.x + 0.001; x += 0.2) {
             for (let z = -room.d / 2 + half.z; z <= room.d / 2 - half.z + 0.001; z += 0.2) {
-                if (clear(x, z) && (!best || Math.hypot(x, z) < Math.hypot(best.x, best.z))) best = { x, z };
+                // Along the back wall first, from its middle outwards, then row by row towards the front: the room fills like a room, not a pile.
+                const cost = (z + room.d / 2) + Math.abs(x) * 0.3;
+                if (clear(x, z) && (!best || cost < best.cost)) best = { x, z, cost };
             }
         }
         if (best) { item.x = best.x; item.z = best.z; } else toast(T.full);
@@ -301,7 +326,7 @@ canvas.addEventListener('pointermove', (e) => {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size === 2) {
         const [a, b] = [...touches.values()], now = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch) { view.reach = Math.max(2.5, Math.min(40, view.reach * pinch / now)); draw(); }
+        if (pinch) { view.reach = Math.max(2.5, Math.min(40, view.reach * pinch / now)); draw(true); }
         pinch = now;
         return;
     }
@@ -309,12 +334,12 @@ canvas.addEventListener('pointermove', (e) => {
     moved += Math.abs(e.clientX - before.x) + Math.abs(e.clientY - before.y);
     if (drag.item) {
         aim(e);
-        if (ray.ray.intersectPlane(floorPlane, hit)) { drag.item.x = hit.x + drag.dx; drag.item.z = hit.z + drag.dz; keepInside(drag.item); draw(); }
+        if (ray.ray.intersectPlane(floorPlane, hit)) { drag.item.x = hit.x + drag.dx; drag.item.z = hit.z + drag.dz; keepInside(drag.item); draw(true); }
     } else {
         view.turn -= (e.clientX - before.x) * 0.006;
         view.tilt = Math.max(0.05, Math.min(1.45, view.tilt - (e.clientY - before.y) * 0.005));
         view.goTilt = null;
-        draw();
+        draw(true);
     }
 });
 const lift = (e) => {
@@ -328,7 +353,7 @@ const lift = (e) => {
 };
 canvas.addEventListener('pointerup', lift);
 canvas.addEventListener('pointercancel', lift);
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.reach = Math.max(2.5, Math.min(40, view.reach * (1 + e.deltaY * 0.001))); draw(); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.reach = Math.max(2.5, Math.min(40, view.reach * (1 + e.deltaY * 0.001))); draw(true); }, { passive: false });
 $('plTop').onclick = () => {
     const top = !$('plTop').classList.contains('on');
     $('plTop').classList.toggle('on', top);
