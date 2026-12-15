@@ -189,7 +189,7 @@
             const watch = new MutationObserver(() => { if (!signup.classList.contains('show')) { watch.disconnect(); setTimeout(then, 700); } });
             watch.observe(signup, {attributes: true, attributeFilter: ['class']});
         };
-        if (!document.querySelector('#nxShow, #srShow') || window.OzmanShowcasePassed) return setTimeout(() => afterSignup(open), 1400);
+        if (!document.querySelector('#nxShow, #srShow, .hm-hero') || window.OzmanShowcasePassed) return setTimeout(() => afterSignup(open), 1400);
         window.addEventListener('ozman:showcase-passed', () => setTimeout(() => {
             if (document.getElementById('bankaiWelcome')?.open) document.addEventListener('restaurant:registered', () => setTimeout(open, 900), { once: true });
             else open();

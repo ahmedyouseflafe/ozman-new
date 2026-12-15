@@ -40,5 +40,12 @@ return [
             'showcase' => 3,
             'options' => ['title', 'tagline', 'accent', 'featured'],
         ],
+        'home' => [
+            'name' => 'البيت',
+            'blurb' => 'المحل غرفة غرفة: صورة لكل غرفة وعليها نقاط، الزبون بيكبس النقطة وبيشوف القطعة وسعرها، أو بياخد الغرفة كاملة بكبسة.',
+            'accent' => '#4f6243',
+            'ground' => '#f2efe8',
+            'options' => ['title', 'tagline', 'accent'],
+        ],
     ],
 ];

@@ -40,7 +40,7 @@ class FurnitureShowroomTest extends TestCase
         $shop = $this->shop();
         $this->piece($shop, 'كنبة');
 
-        $this->assertSame(['classic', 'showroom'], array_keys(ShopTemplates::for($shop)));
+        $this->assertSame(['classic', 'showroom', 'home'], array_keys(ShopTemplates::for($shop)));
         $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('data-template="showroom"', false);
         $this->get(route('furniture.store', $shop).'?template=showroom')->assertOk()->assertSee('data-template="showroom"', false);
     }
@@ -107,5 +107,34 @@ class FurnitureShowroomTest extends TestCase
 
         $this->artisan('ozman:demo-furniture')->assertFailed();
         $this->assertSame(0, Product::count());
+    }
+
+    public function test_the_home_look_shows_the_shop_room_by_room_with_a_dot_on_every_piece(): void
+    {
+        $shop = $this->shop(['template' => 'home']);
+        $sofa = $this->piece($shop, 'كنبة بيج', ['price' => 2600]);
+        $table = $this->piece($shop, 'طاولة قهوة', ['price' => 540, 'discount_price' => 500]);
+        $gone = $this->piece($shop, 'قطعة موقوفة', ['is_active' => false]);
+        $shop->update(['template_options' => ['rooms' => [
+            ['name' => 'الصالون', 'image' => 'storage/shops/1/rooms/a.jpg', 'spots' => [
+                ['product' => $sofa->id, 'x' => 22, 'y' => 45], ['product' => $table->id, 'x' => 140, 'y' => 84], ['product' => $gone->id, 'x' => 50, 'y' => 50],
+            ]],
+            // A room whose pieces are all gone is not shown.
+            ['name' => 'غرفة فاضية', 'image' => 'storage/shops/1/rooms/b.jpg', 'spots' => [['product' => $gone->id, 'x' => 10, 'y' => 10]]],
+        ]]]);
+
+        $page = $this->get(route('furniture.store', $shop))->assertOk();
+        $page->assertSee('data-template="home"', false)->assertSee('id="hmRoom0"', false)->assertDontSee('id="hmRoom1"', false)
+            ->assertSee('data-spot="'.$sofa->id.'"', false)->assertSee('data-spot="'.$table->id.'"', false)->assertDontSee('data-spot="'.$gone->id.'"', false)
+            // A dot is kept inside the photo, and the room's price is its pieces' prices (the offer price where there is one).
+            ->assertSee('--x: 98%', false)->assertSee('data-take="'.$sofa->id.','.$table->id.'"', false)->assertSee('3,100');
+    }
+
+    public function test_the_home_look_without_rooms_is_a_plain_catalogue(): void
+    {
+        $shop = $this->shop(['template' => 'home']);
+        $this->piece($shop, 'طاولة قهوة');
+
+        $this->get(route('furniture.store', $shop))->assertOk()->assertSee('data-template="home"', false)->assertDontSee('hm-room', false)->assertSee('طاولة قهوة');
     }
 }

@@ -39,7 +39,13 @@
     $byId = $pieces->keyBy('id');
     $stage = $showcase->map(fn ($p) => $byId[$p->id])->values();
     $rooms = $categories->filter(fn ($c) => $c->products->isNotEmpty());
-    $accent = $look['accent'] ?? config('shop_templates.furniture_appliances.showroom.accent');
+    // Two looks share this page: "showroom" (the piece in 3D opens the page) and "home" (the shop room by room).
+    $layout = ($template ?? 'showroom') === 'home' ? 'home' : 'showroom';
+    $homeRooms = $layout === 'home' ? ($homeRooms ?? collect()) : collect();
+    $accent = $look['accent'] ?? config('shop_templates.furniture_appliances.'.$layout.'.accent');
+    $ground = $layout === 'home' ? '#f2efe8' : '#ebe5db';
+    // The piece the "how it works" code opens: the first on the stage, else the first with a model.
+    $arPiece = $stage->first() ?? $pieces->first(fn ($p) => filled($p['model']));
     $onAccent = $look['on_accent'] ?? '#fbf6ec';
     $css = 'templates/showroom/showroom.css';
     $js = 'templates/showroom/showroom.js';
@@ -52,7 +58,7 @@
     {{-- This page is light by design: say so, so a phone browser's own "dark mode" does not repaint it dark. --}}
     <meta name="color-scheme" content="light only">
     <meta name="supported-color-schemes" content="light dark">
-    <meta name="theme-color" content="#ebe5db">
+    <meta name="theme-color" content="{{ $ground }}">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     @include('front.partials.merchant_pwa_head', ['pwaShop' => $shop])
     @include('front.partials.seo', [
@@ -66,12 +72,13 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset($css).'?v='.filemtime(public_path($css)) }}">
+    @if($layout === 'home')<link rel="stylesheet" href="{{ asset('templates/home/home.css').'?v='.filemtime(public_path('templates/home/home.css')) }}">@endif
     @include('front.partials.catalog_checkout')
 </head>
-<body class="sr" data-template="showroom" style="--sr-accent: {{ $accent }}; --sr-on-accent: {{ $onAccent }};">
+<body class="sr{{ $layout === 'home' ? ' hm' : '' }}" data-template="{{ $layout }}" style="--sr-accent: {{ $accent }}; --sr-on-accent: {{ $onAccent }};">
 <header class="sr-bar" id="srBar">
     <a class="sr-brand" href="{{ $shop->publicUrl() }}">@if($shop->logo)<img src="{{ $media($shop->logo) }}" alt="">@endif<span>{{ $shop->name }}</span></a>
-    <nav class="sr-nav"><a href="#srCatalog">{{ $t['pieces'] }}</a>@if($stage->isNotEmpty())<a href="#srHow">{{ $t['how'] }}</a>@endif</nav>
+    <nav class="sr-nav"><a href="#srCatalog">{{ $t['pieces'] }}</a>@if($arPiece)<a href="#srHow">{{ $t['how'] }}</a>@endif</nav>
     <div class="sr-tools">
         <div class="sr-lang">
             @foreach(['ar' => 'ع', 'he' => 'ע', 'en' => 'EN'] as $code => $short)
@@ -83,7 +90,9 @@
 </header>
 
 <main>
-@if($stage->isNotEmpty())
+@if($layout === 'home' && $homeRooms->isNotEmpty())
+    @include('front.templates.partials.furniture_rooms')
+@elseif($stage->isNotEmpty())
     <section class="sr-show" id="srShow" style="--sr-n: {{ $stage->count() + 1 }}" aria-label="{{ $shop->name }}">
         <div class="sr-pin">
             <div class="sr-ring" aria-hidden="true"></div>
@@ -174,15 +183,15 @@
         </div>
     </section>
 
-@if($stage->isNotEmpty())
+@if($arPiece)
     <section class="sr-how" id="srHow">
         <div class="sr-how-words">
             <h2>{{ $t['howTitle'] }}</h2>
             <ol>@foreach($t['steps'] as $step)<li><b>{{ $step[0] }}</b><span>{{ $step[1] }}</span></li>@endforeach</ol>
         </div>
         <div class="sr-how-code">
-            <div class="sr-code">{!! $qr($stage[0]['ar']) !!}</div>
-            <p><b>{{ $t['qrTitle'] }}</b>{{ $stage[0]['name'] }}</p>
+            <div class="sr-code">{!! $qr($arPiece['ar']) !!}</div>
+            <p><b>{{ $t['qrTitle'] }}</b>{{ $arPiece['name'] }}</p>
         </div>
     </section>
 @endif
@@ -259,6 +268,7 @@
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
 <script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
+@if($layout === 'home')<script src="{{ asset('templates/home/home.js').'?v='.filemtime(public_path('templates/home/home.js')) }}" defer></script>@endif
 <script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
 </body>

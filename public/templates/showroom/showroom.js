@@ -350,7 +350,7 @@
     // The page's first-visit boxes (the assistant's hello, the offers prompt) wait until the customer is past the show.
     const passed = () => { if (window.OzmanShowcasePassed) return; window.OzmanShowcasePassed = true; window.dispatchEvent(new Event('ozman:showcase-passed')); };
     const catalogue = $('srCatalog');
-    if (show && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
+    if ((show || document.querySelector('.hm-hero')) && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
     else passed();
     // The shopping assistant wants to show a piece or this shop: it happens here, on this page, so the page does not
     // load again (after a load the browser wants a tap before she can listen again).
@@ -362,6 +362,9 @@
         if (id && P[id]) { e.preventDefault(); openPiece(P[id]); return; }
         if (path && path === location.pathname) { e.preventDefault(); if (want.page !== 'product') catalogue?.scrollIntoView({ behavior: 'smooth' }); }
     });
+    // For the page's other scripts (the rooms of the "home" look).
+    window.OzShowroom = { pieces: P, add, openPiece, money, toast };
+    window.dispatchEvent(new Event('ozshowroom:ready'));
     const bar = $('srBar');
     const shade = () => bar.classList.toggle('is-down', window.scrollY > 12);
     window.addEventListener('scroll', shade, { passive: true });
