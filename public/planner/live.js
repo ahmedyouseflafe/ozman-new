@@ -14,7 +14,17 @@ const money = (v) => num(v) + ' ₪';
 // engine measures the room itself: true to the centimetre, after the customer has moved the phone around for a moment.
 const measured = new URLSearchParams(location.search).get('scale') === 'absolute';
 const state = (text) => { $('lvState').textContent = text; };
-const tell = (error) => { window.__lvError = error; let text = error?.message || error?.type || error?.name; if (!text) { try { text = JSON.stringify(error); } catch (_) { text = String(error); } } state('error: ' + String(text).slice(0, 90)); };
+// The engine could not have the phone's motion sensors (or its camera): say what to do about it, in the customer's words.
+const refused = (error) => {
+    if (error?.type !== 'permission') return false;
+    const why = $('lvWhy');
+    why.textContent = String(error.permission || '').includes('device') ? T.sensorsDead : T.cameraOff;
+    why.hidden = false;
+    $('lvIntro').hidden = false; $('lvStart').disabled = false;
+    document.getElementById('loadingContainer')?.remove();
+    return true;
+};
+const tell = (error) => { window.__lvError = error; refused(error); let text = error?.message || error?.type || error?.name; if (!text) { try { text = JSON.stringify(error); } catch (_) { text = String(error); } } state('error: ' + String(text).slice(0, 90)); };
 const hint = (text) => { const el = $('lvHint'); el.textContent = text || ''; el.classList.toggle('off', !text); };
 let toastTimer;
 const toast = (text) => { const el = $('plToast'); el.textContent = text; el.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('on'), 2200); };
@@ -284,21 +294,46 @@ const run = () => {
     ]);
     XR8.run({ canvas });
 };
+// The engine is fetched as soon as the page opens, so the press on "open the camera" can start it at once: a phone only
+// grants the camera and its motion sensors to something that happens right inside a press.
+window.THREE = THREE; // the engine's three.js part looks for THREE on the window
+const engineReady = (async () => {
+    await Promise.all([script(extras).catch(() => null), measured ? script(coaching).catch(() => null) : null]);
+    const loaded = new Promise((resolve) => (window.XR8 ? resolve() : window.addEventListener('xrloaded', resolve, { once: true })));
+    await script(engine, { 'data-preload-chunks': 'slam', async: '' });
+    await loaded;
+})();
+engineReady.then(() => state('ready'), tell);
+// iPhone asks for the motion sensors in a box of its own, and only from inside a press.
+const askSensors = async () => {
+    const asks = [window.DeviceMotionEvent, window.DeviceOrientationEvent].filter((E) => E && typeof E.requestPermission === 'function').map((E) => E.requestPermission().catch(() => 'denied'));
+    const answers = await Promise.all(asks);
+    return !answers.includes('denied');
+};
+// Do the sensors answer at all? Some browsers (not Chrome or Safari) and some sites' settings keep them shut.
+const sensorsAlive = () => new Promise((resolve) => {
+    let got = false;
+    const hear = (e) => { if (e.rotationRate || e.accelerationIncludingGravity || (e.alpha !== null && e.alpha !== undefined)) { got = true; done(); } };
+    const done = () => { window.removeEventListener('devicemotion', hear); window.removeEventListener('deviceorientation', hear); resolve(got); };
+    window.addEventListener('devicemotion', hear); window.addEventListener('deviceorientation', hear);
+    setTimeout(done, 1500);
+});
 $('lvStart').onclick = async () => {
     $('lvStart').disabled = true;
+    $('lvWhy').hidden = true;
+    const allowed = await askSensors(); // first thing in the press
     state('loading the camera engine…');
     try {
-        // The engine's three.js part looks for THREE on the window.
-        window.THREE = THREE;
-        await Promise.all([script(extras).catch(() => null), measured ? script(coaching).catch(() => null) : null]);
-        const ready = new Promise((resolve) => (window.XR8 ? resolve() : window.addEventListener('xrloaded', resolve, { once: true })));
-        await script(engine, { 'data-preload-chunks': 'slam', async: '' });
-        await ready;
+        if (!allowed) throw new Error(T.sensorsOff);
+        await engineReady;
+        // Not a reason to stop (the engine decides), but worth knowing when a trial goes wrong.
+        sensorsAlive().then((alive) => { if (!alive && !camera) state('no motion events yet'); });
         $('lvIntro').hidden = true;
-        window.XRExtras?.Loading.showLoading({ onxrloaded: run });
-        if (!window.XRExtras) run();
+        if (window.XRExtras) window.XRExtras.Loading.showLoading({ onxrloaded: run }); else run();
     } catch (e) {
         tell(e);
+        $('lvWhy').textContent = String(e.message || e); $('lvWhy').hidden = false;
+        $('lvIntro').hidden = false;
         $('lvStart').disabled = false;
     }
 };

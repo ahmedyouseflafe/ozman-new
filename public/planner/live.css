@@ -8,3 +8,4 @@ html:has(> body.lv), .pl.lv { background: #14110e; }
 .lv-plain { color: var(--pl-soft) !important; text-align: center; }
 .lv-credit { color: var(--pl-soft); font-size: 10.5px; line-height: 1.5; direction: ltr; text-align: left; }
 .lv-credit a { text-decoration: underline; }
+.lv-why { padding: 10px 14px; border-radius: 14px; background: #fbe9e7; color: #8f2219 !important; font-weight: 700; font-size: 13.5px; }
