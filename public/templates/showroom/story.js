@@ -12,34 +12,61 @@
     const chapters = [...story.querySelectorAll('.st-ch')].map((el) => ({ el, from: Number(el.dataset.from) || 0, bg: el.dataset.bg, ink: el.dataset.ink, accent: el.dataset.accent }));
     const fill = document.getElementById('stBarFill');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const frames = new Array(count);
     const url = (i) => `${base}${String(i).padStart(3, '0')}.webp`;
-    let shown = -1, wanted = 0, chapter = -1, queued = false, inside = false;
+    let shown = -1, wanted = 0, chapter = -1, queued = false, inside = false, heading = 1;
+
+    /* Each picture is fetched once (a small file kept in memory) and unpacked off the page's own thread into a ready
+       bitmap shortly before the scroll reaches it. Drawing a ready bitmap takes well under a millisecond; unpacking a
+       picture at the moment it is drawn takes a whole screen refresh, and that is what makes a film stutter.
+       Only the bitmaps around the scroll are kept, so a long film does not fill a phone's memory. */
+    const files = new Array(count), ready = new Map(), making = new Set();
+    const AHEAD = tall ? 34 : 44, BEHIND = tall ? 14 : 18, KEEP = AHEAD + 10;
+    const bitmaps = typeof createImageBitmap === 'function';
+    const near = (i) => { const d = (i - wanted) * heading; return d <= AHEAD && d >= -BEHIND; };
 
     const paint = () => {
-        // The picture asked for, or the nearest one that has arrived.
-        let i = wanted;
-        for (let d = 0; d < count && !(frames[i] && frames[i].ok); d++) { i = wanted - d >= 0 && frames[wanted - d]?.ok ? wanted - d : (wanted + d < count && frames[wanted + d]?.ok ? wanted + d : -1); if (i >= 0) break; i = wanted; }
-        if (i < 0 || !frames[i]?.ok || i === shown) return;
-        shown = i;
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(frames[i], 0, 0, canvas.width, canvas.height);
+        // The picture asked for, or the nearest ready one.
+        let best = -1;
+        for (let d = 0; d < count; d++) {
+            if (wanted - d >= 0 && ready.has(wanted - d)) { best = wanted - d; break; }
+            if (wanted + d < count && ready.has(wanted + d)) { best = wanted + d; break; }
+        }
+        if (best < 0 || best === shown) return;
+        shown = best;
+        ctx.drawImage(ready.get(best), 0, 0, canvas.width, canvas.height);
+    };
+    const unpack = (i) => {
+        if (ready.has(i) || making.has(i) || !files[i] || !files[i].data) return;
+        making.add(i);
+        const done = (picture) => {
+            making.delete(i);
+            if (!picture) return;
+            if (!near(i) && Math.abs(i - wanted) > KEEP && i !== 0) { picture.close?.(); return; }
+            ready.set(i, picture);
+            if (shown < 0 || Math.abs(i - wanted) <= Math.abs(shown - wanted)) paint();
+        };
+        if (bitmaps) createImageBitmap(files[i].data).then(done, () => done(null));
+        else { const img = new Image(); img.onload = () => done(img); img.onerror = () => done(null); img.src = URL.createObjectURL(files[i].data); }
     };
     const load = (i) => {
-        if (frames[i]) return;
-        const img = new Image();
-        img.decoding = 'async';
-        img.onload = () => { img.ok = true; if (Math.abs(i - wanted) < 6 || shown < 0) paint(); };
-        img.src = url(i);
-        frames[i] = img;
+        if (files[i]) return;
+        files[i] = { data: null };
+        fetch(url(i)).then((r) => (r.ok ? r.blob() : null)).then((blob) => { if (blob) { files[i].data = blob; if (near(i) || i === 0) unpack(i); } }).catch(() => { files[i] = null; });
+    };
+    // What the scroll is about to need is unpacked; what it has left far behind is let go.
+    const tend = () => {
+        for (let d = 0; d <= AHEAD; d++) { const i = wanted + d * heading; if (i >= 0 && i < count) { load(i); unpack(i); } }
+        for (let d = 1; d <= BEHIND; d++) { const i = wanted - d * heading; if (i >= 0 && i < count) { load(i); unpack(i); } }
+        for (const [i, picture] of ready) if (Math.abs(i - wanted) > KEEP && i !== shown) { picture.close?.(); ready.delete(i); }
     };
     // The first picture at once, then a coarse pass over the whole story, then the rest: a scroll never meets a gap.
     load(0);
     const rest = [];
-    for (const step of [8, 4, 2, 1]) for (let i = 0; i < count; i += step) if (!rest.includes(i)) rest.push(i);
+    for (const stride of [8, 4, 2, 1]) for (let i = 0; i < count; i += stride) if (!rest.includes(i)) rest.push(i);
     let next = 0;
     const pump = () => { for (let k = 0; k < 6 && next < rest.length; k++) load(rest[next++]); if (next < rest.length) setTimeout(pump, 60); };
     pump();
+    tend();
 
     const wear = (c) => {
         const body = document.body.style;
@@ -53,10 +80,10 @@
     let goal = 0, at = 0, gliding = false;
     const step = () => {
         const gap = goal - at;
-        at = Math.abs(gap) < 0.4 ? goal : at + gap * 0.16;
-        wanted = Math.round(at);
-        // The picture wanted and its neighbours are asked for at once, whatever the background loading has reached.
-        for (let d = -3; d <= 5; d++) if (wanted + d >= 0 && wanted + d < count) load(wanted + d);
+        if (Math.abs(gap) > 0.5) heading = gap > 0 ? 1 : -1;
+        at = Math.abs(gap) < 0.35 ? goal : at + gap * 0.14;
+        const now = Math.round(at);
+        if (now !== wanted) { wanted = now; tend(); }
         paint();
         if (at !== goal) requestAnimationFrame(step); else gliding = false;
     };
