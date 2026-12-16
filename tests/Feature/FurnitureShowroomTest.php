@@ -97,7 +97,7 @@ class FurnitureShowroomTest extends TestCase
         $this->assertContains('كحلي', $sofa->catalog_attributes['colors']);
         $this->assertStringStartsWith('storage/products/demo-furniture/', $sofa->main_image);
         $this->assertStringStartsWith('storage/products/demo-furniture/photo-', $table->fresh()->main_image);
-        $this->get(route('furniture.store', $shop))->assertOk()->assertSee('id="srShow"', false);
+        $this->get(route('furniture.store', $shop))->assertOk()->assertSee('id="stStory"', false);
     }
 
     public function test_the_demo_command_never_runs_on_production(): void
@@ -171,5 +171,23 @@ class FurnitureShowroomTest extends TestCase
             // The engine's licence asks that its maker and its licence are named where it is used.
             ->assertSee('Niantic Spatial')->assertSee('XR Engine License')->assertSee('@8thwall/engine-binary@1.0.0', false);
         $this->get(route('furniture.planner', $shop))->assertSee(route('furniture.live', $shop), false);
+    }
+
+    public function test_a_piece_with_a_story_opens_the_showroom_in_place_of_the_live_3d_show(): void
+    {
+        $shop = $this->shop(['template' => 'showroom']);
+        $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
+        $shop->update(['template_options' => ['story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [
+            ['from' => 0, 'bg' => '#ece6dc', 'ink' => '#1d1a16', 'title' => ['ar' => 'صُنعت|لتحضنك.', 'en' => 'Made|to hold you.']],
+            ['from' => 0.8, 'bg' => '#14213f', 'ink' => '#f5efe4', 'title' => ['ar' => 'ببيتك.'], 'act' => 'room'],
+        ]]]]);
+
+        $this->get(route('furniture.store', $shop))->assertOk()
+            ->assertSee('id="stStory"', false)->assertDontSee('id="srShow"', false)->assertSee('data-count="120"', false)
+            ->assertSee('<span>صُنعت</span><span>لتحضنك.</span>', false)->assertSee('data-bg="#14213f"', false)->assertSee('data-ar="'.$sofa->id.'"', false);
+        // A story whose piece is gone is not shown: the page falls back to the live show.
+        $sofa->update(['is_active' => false]);
+        $this->piece($shop, 'كرسي', ['model_3d' => 'b.glb']);
+        $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('id="stStory"', false)->assertSee('id="srShow"', false);
     }
 }

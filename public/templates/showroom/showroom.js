@@ -350,7 +350,7 @@
     // The page's first-visit boxes (the assistant's hello, the offers prompt) wait until the customer is past the show.
     const passed = () => { if (window.OzmanShowcasePassed) return; window.OzmanShowcasePassed = true; window.dispatchEvent(new Event('ozman:showcase-passed')); };
     const catalogue = $('srCatalog');
-    if ((show || document.querySelector('.hm-hero')) && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
+    if ((show || document.querySelector('.hm-hero, #stStory')) && catalogue && 'IntersectionObserver' in window) new IntersectionObserver((entries) => { if (entries.some((entry) => entry.isIntersecting)) passed(); }, { rootMargin: '0px 0px -30% 0px' }).observe(catalogue);
     else passed();
     // The shopping assistant wants to show a piece or this shop: it happens here, on this page, so the page does not
     // load again (after a load the browser wants a tap before she can listen again).

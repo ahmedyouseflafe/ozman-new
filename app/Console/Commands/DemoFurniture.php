@@ -149,6 +149,27 @@ class DemoFurniture extends Command
         if ($rooms) {
             $shop->forceFill(['template_options' => array_merge((array) $shop->template_options, ['rooms' => $rooms])])->save();
         }
+        // The velvet sofa's "story" opens the showroom look: 120 pictures of it drawn ahead from its own model
+        // (public/templates/showroom/story/demo-sofa), with the page's colour and headline for each chapter.
+        $hero = Product::where('shop_id', $shop->id)->where('name', 'كنبة ثلاث مقاعد')->first();
+        if ($hero) {
+            $shop->forceFill(['template_options' => array_merge((array) $shop->template_options, ['story' => [
+                'base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $hero->id,
+                'chapters' => [
+                    ['from' => 0, 'bg' => '#ece6dc', 'ink' => '#1d1a16', 'accent' => '#a8502c', 'kicker' => ['ar' => 'كنبة ثلاث مقاعد · مخمل', 'he' => 'ספה תלת־מושבית · קטיפה', 'en' => 'Three-seat sofa · velvet'],
+                        'title' => ['ar' => 'صُنعت|لتحضنك.', 'he' => 'נוצרה|לחבק.', 'en' => 'Made|to hold you.'], 'text' => ['ar' => 'انزل وشوفها بتتفكك، بتتلوّن، وبترجع قدامك.', 'he' => 'גללו וראו אותה מתפרקת, מחליפה צבעים וחוזרת.', 'en' => 'Scroll and watch it come apart, change colour and settle again.']],
+                    ['from' => 0.21, 'bg' => '#14213f', 'ink' => '#f5efe4', 'accent' => '#e9b872', 'kicker' => ['ar' => 'من جوّا', 'he' => 'מבפנים', 'en' => 'Inside'],
+                        'title' => ['ar' => 'مبنية|لتعيش.', 'he' => 'בנויה|להישאר.', 'en' => 'Built|to last.'], 'text' => ['ar' => 'جسم واحد منحني على أرجل معدن رفيعة. كل قطعة بمكانها.', 'he' => 'גוף מעוגל אחד על רגלי מתכת דקות. כל חלק במקומו.', 'en' => 'One curved body on slim metal legs. Every part in its place.']],
+                    ['from' => 0.462, 'bg' => '#3a2e22', 'ink' => '#f3e9d8', 'accent' => '#d9c29a', 'kicker' => ['ar' => 'خمس ألوان · مزاجك بيختار', 'he' => 'חמישה צבעים', 'en' => 'Five colours · your mood picks'], 'title' => ['ar' => 'شامبين.', 'he' => 'שמפניה.', 'en' => 'Champagne.']],
+                    ['from' => 0.546, 'bg' => '#6e2f3c', 'ink' => '#fbeef0', 'accent' => '#f2c4c9', 'kicker' => ['ar' => 'خمس ألوان · مزاجك بيختار', 'he' => 'חמישה צבעים', 'en' => 'Five colours · your mood picks'], 'title' => ['ar' => 'وردي|فاتح.', 'he' => 'ורוד|בהיר.', 'en' => 'Pale|pink.']],
+                    ['from' => 0.63, 'bg' => '#23282b', 'ink' => '#eef1f2', 'accent' => '#aab4b9', 'kicker' => ['ar' => 'خمس ألوان · مزاجك بيختار', 'he' => 'חמישה צבעים', 'en' => 'Five colours · your mood picks'], 'title' => ['ar' => 'رمادي.', 'he' => 'אפור.', 'en' => 'Grey.']],
+                    ['from' => 0.714, 'bg' => '#d7a534', 'ink' => '#1a1712', 'accent' => '#1a1712', 'kicker' => ['ar' => 'خمس ألوان · مزاجك بيختار', 'he' => 'חמישה צבעים', 'en' => 'Five colours · your mood picks'], 'title' => ['ar' => 'أسود.', 'he' => 'שחור.', 'en' => 'Black.']],
+                    ['from' => 0.798, 'bg' => '#ece6dc', 'ink' => '#1d1a16', 'accent' => '#a8502c', 'kicker' => ['ar' => '219 × 102 × 79 سم', 'he' => '219 × 102 × 79 ס״מ', 'en' => '219 × 102 × 79 cm'],
+                        'title' => ['ar' => 'ببيتك،|بحجمها.', 'he' => 'אצלכם,|בגודל אמיתי.', 'en' => 'At home,|at real size.'], 'text' => ['ar' => 'حطها بغرفتك من كاميرا تلفونك قبل ما تشتري.', 'he' => 'הציבו אותה בחדר דרך המצלמה לפני הקנייה.', 'en' => 'Place it in your room through the camera before you buy.'], 'act' => 'room'],
+                ],
+            ]])])->save();
+        }
+
         if (blank($shop->template)) {
             $shop->forceFill(['template' => 'showroom'])->save();
         }

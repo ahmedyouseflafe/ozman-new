@@ -288,7 +288,7 @@
             const ask = () => { open(); if (profile) status('bankaiWelcomeMessage', ui.confirmSaved); };
             // A look with a showcase at the top (templates/noir) is seen first: the form waits until the customer
             // is past it, or wants to order from it.
-            if (document.querySelector('#nxShow, #srShow, .hm-hero') && !window.OzmanShowcasePassed) {
+            if (document.querySelector('#nxShow, #srShow, .hm-hero, #stStory') && !window.OzmanShowcasePassed) {
                 let asked = false;
                 const once = () => { if (asked) return; asked = true; ask(); };
                 window.addEventListener('ozman:showcase-passed', once, { once: true });

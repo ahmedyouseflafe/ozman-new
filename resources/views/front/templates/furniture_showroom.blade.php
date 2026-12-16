@@ -38,6 +38,15 @@
     });
     $byId = $pieces->keyBy('id');
     $stage = $showcase->map(fn ($p) => $byId[$p->id])->values();
+    // A piece's "story": pictures of it drawn ahead (it comes apart, changes colour, settles), played by the scroll,
+    // with the page's colour and a giant headline changing chapter by chapter. When the shop has one, it opens the
+    // page in place of the live 3D show (lighter on a phone, and the piece is still in 3D in its own sheet).
+    $story = ($template ?? 'showroom') === 'showroom' ? data_get($shop->template_options, 'story') : null;
+    $story = is_array($story) && filled($story['base'] ?? null) && ! empty($story['chapters']) && isset($byId[(int) ($story['product'] ?? 0)]) ? $story : null;
+    if ($story) {
+        $stage = collect();
+    }
+    $say = fn ($words) => is_array($words) ? ($words[$locale] ?? $words['ar'] ?? reset($words)) : (string) $words;
     $rooms = $categories->filter(fn ($c) => $c->products->isNotEmpty());
     // Two looks share this page: "showroom" (the piece in 3D opens the page) and "home" (the shop room by room).
     $layout = ($template ?? 'showroom') === 'home' ? 'home' : 'showroom';
@@ -92,6 +101,34 @@
 <main>
 @if($layout === 'home' && $homeRooms->isNotEmpty())
     @include('front.templates.partials.furniture_rooms')
+@elseif($story)
+    @php $hero = $byId[(int) $story['product']]; @endphp
+    <section class="st" id="stStory" data-base="{{ asset($story['base']) }}" data-count="{{ (int) $story['count'] }}" style="--st-n: {{ count($story['chapters']) }}" aria-label="{{ $hero['name'] }}">
+        <div class="st-pin">
+            <canvas class="st-canvas" id="stCanvas" width="800" height="800" role="img" aria-label="{{ $hero['name'] }}"></canvas>
+            <div class="st-words">
+                @foreach($story['chapters'] as $i => $chapter)
+                    @php $lines = array_values(array_filter(array_map('trim', explode('|', $say($chapter['title'] ?? ''))))); @endphp
+                    <article @class(['st-ch', 'on' => $i === 0]) data-from="{{ $chapter['from'] ?? 0 }}" data-bg="{{ $chapter['bg'] ?? '#ebe5db' }}" data-ink="{{ $chapter['ink'] ?? '#1d1a16' }}" data-accent="{{ $chapter['accent'] ?? $accent }}">
+                        @if(! empty($chapter['kicker']))<p class="st-kicker">{{ $say($chapter['kicker']) }}</p>@endif
+                        <{{ $i === 0 ? 'h1' : 'h2' }} class="st-title">@foreach($lines as $line)<span>{{ $line }}</span>@endforeach</{{ $i === 0 ? 'h1' : 'h2' }}>
+                        @if(! empty($chapter['text']))<p class="st-text">{{ $say($chapter['text']) }}</p>@endif
+                        @if(($chapter['act'] ?? null) === 'room')
+                            <div class="sr-actions">
+                                <button class="sr-btn" type="button" data-ar="{{ $hero['id'] }}"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
+                                <button class="sr-btn sr-ghost" type="button" data-add="{{ $hero['id'] }}">{{ $t['add'] }} · {{ $money($hero['price']) }} ₪</button>
+                            </div>
+                        @elseif(($chapter['act'] ?? null) === 'open')
+                            <div class="sr-actions"><button class="sr-btn sr-ghost" type="button" data-open="{{ $hero['id'] }}">{{ $t['spin'] }}</button></div>
+                        @endif
+                    </article>
+                @endforeach
+            </div>
+            <div class="st-bar" aria-hidden="true"><i id="stBarFill"></i></div>
+            <p class="sr-hint st-hint" aria-hidden="true"><i></i>{{ match ($locale) { 'he' => 'גללו', 'en' => 'Scroll', default => 'انزل' } }}</p>
+        </div>
+    </section>
+    <section class="sr-promise" aria-hidden="true">@foreach($t['promise'] as $line)<span>{{ $line }}</span>@endforeach</section>
 @elseif($stage->isNotEmpty())
     <section class="sr-show" id="srShow" style="--sr-n: {{ $stage->count() + 1 }}" aria-label="{{ $shop->name }}">
         <div class="sr-pin">
@@ -275,6 +312,7 @@
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
 <script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
+@if($story)<script src="{{ asset('templates/showroom/story.js').'?v='.filemtime(public_path('templates/showroom/story.js')) }}" defer></script>@endif
 @if($layout === 'home')<script src="{{ asset('templates/home/home.js').'?v='.filemtime(public_path('templates/home/home.js')) }}" defer></script>@endif
 <script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])

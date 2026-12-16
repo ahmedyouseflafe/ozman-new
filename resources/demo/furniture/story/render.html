@@ -1,0 +1,41 @@
+<!doctype html><meta charset=utf-8><style>html,body{margin:0;background:transparent}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id=c width=1000 height=1000></canvas>
+<script type=module>
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setSize(1000,1000,false);renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.86;
+const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(24,1,0.1,60);
+{const studio=new THREE.Scene();const lit=(c,s,w,h,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(s),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);studio.add(m)};
+studio.add(new THREE.Mesh(new THREE.BoxGeometry(12,12,12),new THREE.MeshBasicMaterial({color:'#7d7870',side:THREE.BackSide})));
+lit('#ffffff',11,6,6,0,5.8,0);lit('#fff0da',8,5,4,-5.8,2.4,2);lit('#e4eeff',4,5,4,5.8,2,-2);lit('#ffffff',3.5,5,3,0,1,5.8);
+const p=new THREE.PMREMGenerator(renderer);scene.environment=p.fromScene(studio,0.03).texture;}
+const sun=new THREE.DirectionalLight('#fff3df',1.4);sun.position.set(-3,6,4);scene.add(sun);
+const sc=document.createElement('canvas');sc.width=sc.height=256;const g=sc.getContext('2d'),r=g.createRadialGradient(128,128,10,128,128,126);r.addColorStop(0,'rgba(20,14,8,.55)');r.addColorStop(.55,'rgba(20,14,8,.2)');r.addColorStop(1,'rgba(20,14,8,0)');g.fillStyle=r;g.fillRect(0,0,256,256);
+const shade=new THREE.Mesh(new THREE.PlaneGeometry(3.3,1.9),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.y=0.002;scene.add(shade);
+const gltf=await new Promise((res,rej)=>new GLTFLoader().load('/_localfonts/story/sofa.glb',res,undefined,rej));
+const root=gltf.scene;scene.add(root);
+const box=new THREE.Box3().setFromObject(root),ctr=box.getCenter(new THREE.Vector3());root.position.x-=ctr.x;root.position.z-=ctr.z;root.position.y-=box.min.y;
+const part=n=>root.getObjectByName('GlamVelvetSofa_'+n);const fabric=part('fabric'),legs=part('legs'),feet=part('feet');
+const base={fabric:fabric.position.y,legs:legs.position.y,feet:feet.position.y};
+const variants=gltf.parser.json.extensions.KHR_materials_variants.variants.map(v=>v.name);const mats={};
+for(const v of variants){const i=variants.indexOf(v);const m=fabric.userData.gltfExtensions.KHR_materials_variants.mappings.find(m=>m.variants.includes(i));mats[v]=await gltf.parser.getDependency('material',m.material);}
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2, lerp=(a,b,t)=>a+(b-a)*t, clamp=t=>Math.max(0,Math.min(1,t));
+window.N=120;
+window.frame=(f)=>{
+  // the turn over the whole story
+  let turn,lift=0,drop=0,colour='Navy',tilt=14,dist=5.7;
+  if(f<25){turn=lerp(-34,-12,ease(f/24));}
+  else if(f<55){const t=(f-25)/29;turn=lerp(-12,22,t);const open=Math.sin(Math.PI*clamp(t))**0.8;lift=0.5*open;drop=open;tilt=lerp(14,9,open);dist=lerp(5.7,6.5,open);}
+  else if(f<95){const t=(f-55)/39;turn=lerp(22,-34,ease(t));colour=['Champagne','Pale Pink','Gray','Black'][Math.min(3,Math.floor((f-55)/10))];}
+  else{const t=ease((f-95)/24);turn=lerp(-34,-18,t);tilt=lerp(14,10,t);dist=lerp(5.7,5.3,t);}
+  fabric.material=mats[colour];
+  fabric.position.y=base.fabric+lift;legs.position.y=base.legs+lift*0.18;feet.position.y=base.feet;feet.scale.setScalar(1);
+  shade.material.opacity=1-0.45*drop;
+  const a=turn*Math.PI/180,e=tilt*Math.PI/180;const y=0.36+lift*0.4;
+  camera.position.set(Math.sin(a)*Math.cos(e)*dist,y+Math.sin(e)*dist,Math.cos(a)*Math.cos(e)*dist);camera.lookAt(0,y,0);
+  renderer.render(scene,camera);return document.getElementById('c').toDataURL('image/png');
+};
+window.ready=true;
+</script>
