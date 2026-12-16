@@ -170,6 +170,22 @@ class DemoFurniture extends Command
             ]])])->save();
         }
 
+        // The opening film: a room that furnishes itself (a short video cut into pictures, wide and tall), played by the
+        // scroll over the whole first screen. Only the page's opening; the pieces are sold from the catalogue below.
+        $wall = ['bg' => '#e6dfd3', 'ink' => '#1d1a16', 'accent' => '#a8502c'];
+        $shop->forceFill(['template_options' => array_merge((array) $shop->template_options, ['film' => [
+            'base' => 'templates/showroom/story/demo-room/f-', 'count' => 96, 'width' => 1280, 'height' => 720,
+            'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 96,
+            'chapters' => [
+                $wall + ['from' => 0, 'kicker' => ['ar' => $shop->name, 'he' => $shop->name, 'en' => $shop->name],
+                    'title' => ['ar' => 'كل بيت|بيبدأ فاضي.', 'he' => 'כל בית|מתחיל ריק.', 'en' => 'Every home|starts empty.'],
+                    'text' => ['ar' => 'انزل وشوف كيف بيتعبّى.', 'he' => 'גללו וראו איך הוא מתמלא.', 'en' => 'Scroll and watch it fill.']],
+                $wall + ['from' => 0.2, 'title' => ['ar' => 'قطعة|ورا قطعة.', 'he' => 'פריט|אחרי פריט.', 'en' => 'Piece|by piece.']],
+                $wall + ['from' => 0.55, 'title' => ['ar' => 'لحد ما|يصير إلك.', 'he' => 'עד שהוא|נהיה שלכם.', 'en' => 'Until it|becomes yours.']],
+                $wall + ['from' => 0.86, 'title' => ['ar' => 'هلقيت|صار بيت.', 'he' => 'עכשיו|זה בית.', 'en' => 'Now|it is home.'], 'act' => 'browse'],
+            ],
+        ]])])->save();
+
         if (blank($shop->template)) {
             $shop->forceFill(['template' => 'showroom'])->save();
         }

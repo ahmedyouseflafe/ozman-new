@@ -5,7 +5,10 @@
     const story = document.getElementById('stStory');
     if (!story) return;
     const canvas = document.getElementById('stCanvas'), ctx = canvas.getContext('2d');
-    const count = Number(story.dataset.count) || 0, base = story.dataset.base;
+    // A film has a tall cut for upright screens; the choice is made once, when the page opens.
+    const tall = story.dataset.baseTall && window.matchMedia('(max-aspect-ratio: 4/5)').matches;
+    const count = Number(tall ? story.dataset.countTall : story.dataset.count) || 0, base = tall ? story.dataset.baseTall : story.dataset.base;
+    if (tall) { canvas.width = Number(story.dataset.h) || 720; canvas.height = Number(story.dataset.w) || 1280; story.classList.add('st-tall'); }
     const chapters = [...story.querySelectorAll('.st-ch')].map((el) => ({ el, from: Number(el.dataset.from) || 0, bg: el.dataset.bg, ink: el.dataset.ink, accent: el.dataset.accent }));
     const fill = document.getElementById('stBarFill');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;

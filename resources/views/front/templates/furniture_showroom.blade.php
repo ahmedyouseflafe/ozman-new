@@ -43,6 +43,14 @@
     // page in place of the live 3D show (lighter on a phone, and the piece is still in 3D in its own sheet).
     $story = ($template ?? 'showroom') === 'showroom' ? data_get($shop->template_options, 'story') : null;
     $story = is_array($story) && filled($story['base'] ?? null) && ! empty($story['chapters']) && isset($byId[(int) ($story['product'] ?? 0)]) ? $story : null;
+    // An opening "film": a short video cut into pictures (wide for computers, tall for phones) that fills the whole
+    // first screen and is played by the scroll, with headlines over it. It is the page's opening only: nothing is sold
+    // from it. When the shop has one it comes first; ?open=story shows the piece's story instead.
+    $film = ($template ?? 'showroom') === 'showroom' ? data_get($shop->template_options, 'film') : null;
+    $film = is_array($film) && filled($film['base'] ?? null) && ! empty($film['chapters']) && ! ($story && request('open') === 'story') ? $film : null;
+    if ($film) {
+        $story = $film + ['film' => true];
+    }
     if ($story) {
         $stage = collect();
     }
@@ -102,10 +110,13 @@
 @if($layout === 'home' && $homeRooms->isNotEmpty())
     @include('front.templates.partials.furniture_rooms')
 @elseif($story)
-    @php $hero = $byId[(int) $story['product']]; @endphp
-    <section class="st" id="stStory" data-base="{{ asset($story['base']) }}" data-count="{{ (int) $story['count'] }}" style="--st-n: {{ count($story['chapters']) }}" aria-label="{{ $hero['name'] }}">
+    @php $isFilm = ! empty($story['film']); $hero = $isFilm ? ['id' => 0, 'name' => $shop->name, 'price' => 0] : $byId[(int) $story['product']]; @endphp
+    <section @class(['st', 'st-film' => $isFilm]) id="stStory" data-base="{{ asset($story['base']) }}" data-count="{{ (int) $story['count'] }}"
+        @if($isFilm) data-w="{{ (int) ($story['width'] ?? 1280) }}" data-h="{{ (int) ($story['height'] ?? 720) }}"
+            @if(filled($story['base_tall'] ?? null)) data-base-tall="{{ asset($story['base_tall']) }}" data-count-tall="{{ (int) ($story['count_tall'] ?? $story['count']) }}" @endif @endif
+        style="--st-n: {{ count($story['chapters']) }}" aria-label="{{ $hero['name'] }}">
         <div class="st-pin">
-            <canvas class="st-canvas" id="stCanvas" width="800" height="800" role="img" aria-label="{{ $hero['name'] }}"></canvas>
+            <canvas class="st-canvas" id="stCanvas" width="{{ $isFilm ? (int) ($story['width'] ?? 1280) : 800 }}" height="{{ $isFilm ? (int) ($story['height'] ?? 720) : 800 }}" role="img" aria-label="{{ $hero['name'] }}"></canvas>
             <div class="st-words">
                 @foreach($story['chapters'] as $i => $chapter)
                     @php $lines = array_values(array_filter(array_map('trim', explode('|', $say($chapter['title'] ?? ''))))); @endphp
@@ -118,6 +129,8 @@
                                 <button class="sr-btn" type="button" data-ar="{{ $hero['id'] }}"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
                                 <button class="sr-btn sr-ghost" type="button" data-add="{{ $hero['id'] }}">{{ $t['add'] }} · {{ $money($hero['price']) }} ₪</button>
                             </div>
+                        @elseif(($chapter['act'] ?? null) === 'browse')
+                            <div class="sr-actions"><a class="sr-btn" href="#srCatalog">{{ match ($locale) { 'he' => 'לכל הפריטים', 'en' => 'See the pieces', default => 'شوف القطع' } }}</a></div>
                         @elseif(($chapter['act'] ?? null) === 'open')
                             <div class="sr-actions"><button class="sr-btn sr-ghost" type="button" data-open="{{ $hero['id'] }}">{{ $t['spin'] }}</button></div>
                         @endif

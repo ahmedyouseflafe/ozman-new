@@ -190,4 +190,27 @@ class FurnitureShowroomTest extends TestCase
         $this->piece($shop, 'كرسي', ['model_3d' => 'b.glb']);
         $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('id="stStory"', false)->assertSee('id="srShow"', false);
     }
+
+    public function test_an_opening_film_fills_the_first_screen_and_the_pieces_story_stays_reachable(): void
+    {
+        $shop = $this->shop(['template' => 'showroom']);
+        $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
+        $chapters = [['from' => 0, 'title' => ['ar' => 'كل بيت|بيبدأ فاضي.']], ['from' => 0.8, 'title' => ['ar' => 'صار بيت.'], 'act' => 'browse']];
+        $shop->update(['template_options' => [
+            'story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [['from' => 0, 'title' => ['ar' => 'صُنعت|لتحضنك.']]]],
+            'film' => ['base' => 'templates/showroom/story/demo-room/f-', 'count' => 96, 'width' => 1280, 'height' => 720,
+                'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 96, 'chapters' => $chapters],
+        ]]);
+
+        $this->get(route('furniture.store', $shop))->assertOk()
+            ->assertSee('class="st st-film"', false)->assertSee('data-count="96"', false)->assertSee('demo-room-tall/f-', false)
+            ->assertSee('width="1280" height="720"', false)->assertSee('بيبدأ فاضي.')->assertSee('href="#srCatalog"', false)
+            ->assertDontSee('صُنعت')->assertDontSee('id="srShow"', false)->assertSee('id="srCatalog"', false);
+        // Nothing is sold from the film itself.
+        $this->assertStringNotContainsString('data-add="0"', $this->get(route('furniture.store', $shop))->getContent());
+
+        $this->get(route('furniture.store', $shop).'?open=story')->assertOk()->assertSee('صُنعت')->assertDontSee('st-film', false);
+        $this->assertFileExists(public_path('templates/showroom/story/demo-room/f-095.webp'));
+        $this->assertFileExists(public_path('templates/showroom/story/demo-room-tall/f-095.webp'));
+    }
 }
