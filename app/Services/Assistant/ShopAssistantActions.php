@@ -29,6 +29,7 @@ class ShopAssistantActions
         }
         try {
             $result = match ($action->type) {
+                'product_create' => $this->newProduct($action, $user),
                 'product_change' => $this->product($action, $user),
                 'order_status' => $this->orderStatus($action, $user, $request),
                 'accepting_orders' => $this->accepting($action),
@@ -56,6 +57,80 @@ class ShopAssistantActions
     {
         AssistantAction::whereKey($action->id)->where('status', AssistantAction::PENDING)
             ->update(['status' => AssistantAction::CANCELLED, 'decided_at' => now()]);
+    }
+
+    /** Adds the product through the merchant app's own code: the same permissions, picture rules and notifications. */
+    private function newProduct(AssistantAction $action, User $user): string
+    {
+        $data = $action->payload;
+        $shop = $action->shop;
+        if (! $user->isSuperAdmin() && ! $user->canAccessRouteName('products.store')) {
+            throw new \InvalidArgumentException(__('حسابك ما إله صلاحية يضيف منتجات.'));
+        }
+        $catalog = \App\Http\Controllers\Api\V1\MerchantCatalogController::class;
+        $categoryId = (int) ($data['category_id'] ?? 0);
+        if (! $categoryId && filled($data['new_section'] ?? null)) {
+            $existing = \App\Models\Category::where('shop_id', $shop->id)->where('name', $data['new_section'])->value('id');
+            $categoryId = (int) ($existing ?: $this->callApi($user, $catalog, 'storeCategory', ['shop' => $shop], ['name' => $data['new_section']], 'POST')['category']['id']);
+        }
+
+        $files = [];
+        $note = '';
+        $temp = null;
+        if (! empty($data['photo'])) {
+            $path = \Illuminate\Support\Facades\Storage::disk('local')->path($data['photo']);
+            if (! is_file($path)) {
+                throw new \InvalidArgumentException(__('الصورة مش موجودة، ابعتها للمساعد مرة ثانية.'));
+            }
+            if (! empty($data['photo_style'])) {
+                [$temp, $note] = $this->studioPhoto($path, (string) $data['photo_style'], $shop);
+            }
+            $use = $temp ?: $path;
+            $files['image'] = new \Illuminate\Http\UploadedFile($use, $temp ? 'product.jpg' : basename($path), mime_content_type($use) ?: null, null, true);
+        }
+        try {
+            $created = $this->callApi($user, $catalog, 'store', ['shop' => $shop], array_filter([
+                'name' => $data['name']['ar'] ?? '', 'description' => $data['description']['ar'] ?? null,
+                'price' => $data['price'] ?? null, 'discount_price' => $data['discount_price'] ?? null, 'category_id' => $categoryId,
+                'is_active' => 1, 'sizes' => $data['sizes'] ?? null, 'colors' => $data['colors'] ?? null,
+            ], fn ($v) => $v !== null), 'POST', $files);
+        } finally {
+            if ($temp) {
+                @unlink($temp);
+            }
+        }
+        $product = Product::where('shop_id', $shop->id)->findOrFail($created['product']['id']);
+        // The app writes Arabic only; the Hebrew and English the assistant wrote go beside it.
+        $product->update([
+            'name_translations' => array_filter(['ar' => $product->name, 'he' => $data['name']['he'] ?? null, 'en' => $data['name']['en'] ?? null]),
+            'description_translations' => array_filter(['ar' => $product->description, 'he' => $data['description']['he'] ?? null, 'en' => $data['description']['en'] ?? null]),
+        ]);
+
+        return __('تم: انضاف «:name» وصار ظاهر بالمحل.', ['name' => $product->name]).$note;
+    }
+
+    /** @return array{0: ?string, 1: string} the cleaned photo as a temporary file (null when it could not be made) and a note for the owner */
+    private function studioPhoto(string $path, string $style, \App\Models\Shop $shop): array
+    {
+        $studio = app(\App\Services\Products\PhotoStudio::class);
+        $bytes = (string) file_get_contents($path);
+        if (! $studio->configured() || ! \App\Services\Products\PhotoStudio::readable($bytes)) {
+            return [null, ' '.__('الصورة انحطت زي ما هي.')];
+        }
+        if (! $studio->spend($shop)) {
+            return [null, ' '.__('خلصت صور التحسين لليوم، فالصورة انحطت زي ما هي.')];
+        }
+        try {
+            $temp = tempnam(sys_get_temp_dir(), 'ozp').'.jpg';
+            file_put_contents($temp, $studio->enhance($bytes, $style, $shop));
+
+            return [$temp, ''];
+        } catch (\Throwable $e) {
+            report($e);
+            $studio->refund($shop);
+
+            return [null, ' '.__('ما زبط تحسين الصورة، فانحطت زي ما هي.')];
+        }
     }
 
     private function product(AssistantAction $action, User $user): string
@@ -170,11 +245,14 @@ class ShopAssistantActions
         return $response->getData(true)['message'] ?? __('تم: :summary', ['summary' => $action->summary]);
     }
 
-    private function callApi(User $user, string $controller, string $method, array $params, array $data, string $verb): void
+    /** @return array the JSON the app's own endpoint answered */
+    private function callApi(User $user, string $controller, string $method, array $params, array $data, string $verb, array $files = []): array
     {
-        $sub = Request::create('/assistant/action', $verb, $data);
+        $sub = Request::create('/assistant/action', $verb, $data, [], $files);
         $sub->headers->set('Accept', 'application/json');
         $sub->setUserResolver(fn () => $user);
-        app()->call([app($controller), $method], ['request' => $sub] + $params);
+        $response = app()->call([app($controller), $method], ['request' => $sub] + $params);
+
+        return $response instanceof \Illuminate\Http\JsonResponse ? (array) $response->getData(true) : [];
     }
 }

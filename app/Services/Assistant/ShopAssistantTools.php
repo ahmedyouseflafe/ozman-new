@@ -19,7 +19,10 @@ class ShopAssistantTools
     private const SHOP_STATUSES = ['new', 'preparing', 'ready', 'out_for_delivery', 'completed', 'delivered', 'not_delivered', 'cancelled'];
     private const RESTAURANT_STATUSES = ['new', 'preparing', 'ready', 'out_for_delivery', 'completed', 'cancelled'];
 
-    /** The photo the owner sent with the current message (a private storage path), for a social post. */
+    /** Kinds of shop whose products need options only the dashboard's own form builds. */
+    public const NO_NEW_PRODUCT = ['real_estate', 'electronics'];
+
+    /** The photo the owner sent with this message or just before (a private storage path), for a post or a new product. */
     private ?string $chatImage = null;
 
     public function __construct(private ShopAnalytics $analytics, private \App\Services\Social\ShopSocialManager $social) {}
@@ -98,7 +101,7 @@ class ShopAssistantTools
                 'input_schema' => ['type' => 'object', 'required' => ['caption', 'account_ids'], 'properties' => [
                     'caption' => ['type' => 'string', 'maxLength' => 2000],
                     'account_ids' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1, 'description' => 'ids from social_accounts'],
-                    'use_sent_photo' => ['type' => 'boolean', 'description' => 'use the photo the owner sent with their latest message'],
+                    'use_sent_photo' => ['type' => 'boolean', 'description' => 'use the photo the owner sent (in this message or just before)'],
                     'product_id' => ['type' => 'integer', 'description' => 'the product the post is about (its photo is used when no photo was sent)'],
                     'add_link' => ['type' => 'boolean', 'description' => 'add the order link (product or shop page)'],
                     'scheduled_at' => ['type' => 'string', 'description' => 'local time YYYY-MM-DDTHH:MM to schedule; leave out to post now'],
@@ -119,6 +122,27 @@ class ShopAssistantTools
             ['name' => 'propose_accepting_orders', 'description' => 'Propose pausing or resuming new orders for the shop. Only records a proposal; the owner must press confirm.',
                 'input_schema' => ['type' => 'object', 'required' => ['open'], 'properties' => ['open' => ['type' => 'boolean']]]],
         ];
+        if (! in_array($shop->catalog_type, self::NO_NEW_PRODUCT, true)) {
+            $studio = app(\App\Services\Products\PhotoStudio::class)->configured();
+            $tools[] = ['name' => 'propose_new_product', 'description' => 'Prepare a new product for the shop from what the owner sent: usually a photo plus a price. You write the name and a short honest description in Arabic, Hebrew and English from what you see in the photo and what the owner said (never invent a material, size, brand or feature you cannot see or were not told). The price must come from the owner: if they gave none, ask before calling this. Pick the section from list_categories, or give new_section when none fits and the owner agreed. Only records a proposal; the product is added when the owner presses confirm.'
+                .($studio ? ' photo_style cleans the photo around the product (the product itself stays the real one): white, soft or scene.' : ''),
+                'input_schema' => ['type' => 'object', 'required' => ['name_ar', 'price'], 'properties' => array_filter([
+                    'name_ar' => ['type' => 'string', 'maxLength' => 120],
+                    'name_he' => ['type' => 'string', 'maxLength' => 120],
+                    'name_en' => ['type' => 'string', 'maxLength' => 120],
+                    'description_ar' => ['type' => 'string', 'maxLength' => 1500],
+                    'description_he' => ['type' => 'string', 'maxLength' => 1500],
+                    'description_en' => ['type' => 'string', 'maxLength' => 1500],
+                    'price' => ['type' => 'number', 'minimum' => 0.01, 'description' => 'shekels, as the owner said'],
+                    'discount_price' => ['type' => 'number', 'minimum' => 0, 'description' => 'only if the owner gave an offer price'],
+                    'category_id' => ['type' => 'integer', 'description' => 'a section id from list_categories'],
+                    'new_section' => ['type' => 'string', 'maxLength' => 80, 'description' => 'name (Arabic) of a new section to create, when no existing one fits'],
+                    'use_sent_photo' => ['type' => 'boolean', 'description' => 'use the photo the owner sent (in this message or just before) as the product photo'],
+                    'photo_style' => $studio ? ['type' => 'string', 'enum' => \App\Services\Products\PhotoStudio::STYLES] : null,
+                    'sizes' => in_array($shop->catalog_type, ['clothing', 'shoes'], true) ? ['type' => 'array', 'maxItems' => 40, 'items' => ['type' => 'string', 'maxLength' => 60]] : null,
+                    'colors' => in_array($shop->catalog_type, ['clothing', 'shoes'], true) ? ['type' => 'array', 'maxItems' => 40, 'items' => ['type' => 'string', 'maxLength' => 60]] : null,
+                ])]];
+        }
         if ($shop->catalog_type === 'cosmetics') {
             $tools[] = ['name' => 'salon_appointments', 'description' => 'Salon bookings: a given date, or upcoming/past. Service, time, status, customer name.',
                 'input_schema' => ['type' => 'object', 'properties' => ['date' => $date, 'when' => ['type' => 'string', 'enum' => ['upcoming', 'past']]]]];
@@ -147,6 +171,7 @@ class ShopAssistantTools
                 'propose_review_reply' => $this->proposeReviewReply($shop, $user, $conversation, $input, $proposed),
                 'social_accounts' => $this->socialAccounts($shop),
                 'propose_social_post' => $this->proposeSocialPost($shop, $user, $conversation, $input, $proposed),
+                'propose_new_product' => $this->proposeNewProduct($shop, $user, $conversation, $input, $proposed),
                 'propose_product_change' => $this->proposeProduct($shop, $user, $conversation, $input, $proposed),
                 'propose_order_status' => $this->proposeOrderStatus($shop, $user, $conversation, $input, $proposed),
                 'propose_accepting_orders' => $this->proposeAccepting($shop, $user, $conversation, $input, $proposed),
@@ -385,6 +410,57 @@ class ShopAssistantTools
         $response = app()->call([app($controller), $method], ['request' => $request] + $params);
 
         return $response->getData(true);
+    }
+
+    private function proposeNewProduct(Shop $shop, User $user, AssistantConversation $conversation, array $input, array &$proposed): array
+    {
+        if (in_array($shop->catalog_type, self::NO_NEW_PRODUCT, true)) {
+            throw new \InvalidArgumentException('This kind of shop adds products from the dashboard form (link "Add a product").');
+        }
+        $text = fn (string $key, int $max) => Str::limit(trim(preg_replace('/[ \t]+/u', ' ', strip_tags((string) ($input[$key] ?? '')))), $max, '');
+        $name = $text('name_ar', 120);
+        if (mb_strlen($name) < 2) {
+            throw new \InvalidArgumentException('name_ar is required (the product name in Arabic).');
+        }
+        $price = round((float) ($input['price'] ?? 0), 2);
+        if ($price <= 0 || $price > 99999999) {
+            throw new \InvalidArgumentException('The price must come from the owner and be above 0. Ask them for it.');
+        }
+        $discount = isset($input['discount_price']) && (float) $input['discount_price'] > 0 ? round((float) $input['discount_price'], 2) : null;
+        if ($discount !== null && $discount >= $price) {
+            throw new \InvalidArgumentException('discount_price must be below the price.');
+        }
+        $category = isset($input['category_id']) ? Category::where('shop_id', $shop->id)->find((int) $input['category_id']) : null;
+        $newSection = $category ? '' : $text('new_section', 80);
+        if (! $category && $newSection !== '') {
+            // The same name again is the same section, not a second one.
+            $category = Category::where('shop_id', $shop->id)->where('name', $newSection)->first();
+            $newSection = $category ? '' : $newSection;
+        }
+        if (! $category && $newSection === '') {
+            throw new \InvalidArgumentException('Give category_id from list_categories (this shop\'s sections), or new_section when none fits.');
+        }
+        $photo = ! empty($input['use_sent_photo']) ? $this->chatImage : null;
+        if (! empty($input['use_sent_photo']) && ! $photo) {
+            throw new \InvalidArgumentException('No photo was sent. Ask the owner to send the product photo, or propose it without a photo if they want that.');
+        }
+        $style = $photo && in_array($input['photo_style'] ?? null, \App\Services\Products\PhotoStudio::STYLES, true)
+            && app(\App\Services\Products\PhotoStudio::class)->configured() ? $input['photo_style'] : null;
+        $list = fn (string $key) => in_array($shop->catalog_type, ['clothing', 'shoes'], true)
+            ? collect((array) ($input[$key] ?? []))->map(fn ($v) => Str::limit(trim((string) $v), 60, ''))->filter()->unique()->take(40)->values()->all() : [];
+
+        $summary = __('منتج جديد: :name · :price ₪ · القسم: :section:photo', [
+            'name' => $name, 'price' => rtrim(rtrim(number_format($price, 2, '.', ''), '0'), '.').($discount ? ' ('.__('بالعرض').' '.rtrim(rtrim(number_format($discount, 2, '.', ''), '0'), '.').')' : ''),
+            'section' => $category?->name ?? $newSection.' ('.__('قسم جديد').')',
+            'photo' => $photo ? ' · '.($style ? __('مع صورة محسّنة') : __('مع الصورة')) : ' · '.__('بدون صورة'),
+        ]);
+
+        return $this->propose($shop, $user, $conversation, 'product_create', array_filter([
+            'name' => ['ar' => $name, 'he' => $text('name_he', 120), 'en' => $text('name_en', 120)],
+            'description' => ['ar' => $text('description_ar', 1500), 'he' => $text('description_he', 1500), 'en' => $text('description_en', 1500)],
+            'price' => $price, 'discount_price' => $discount, 'category_id' => $category?->id, 'new_section' => $newSection ?: null,
+            'photo' => $photo, 'photo_style' => $style, 'sizes' => $list('sizes') ?: null, 'colors' => $list('colors') ?: null,
+        ], fn ($v) => $v !== null), $summary, $proposed);
     }
 
     private function proposeProduct(Shop $shop, User $user, AssistantConversation $conversation, array $input, array &$proposed): array

@@ -4,7 +4,7 @@ namespace App\Services\Assistant;
 
 use App\Models\{AssistantAction, AssistantConversation, AssistantMessage, Shop, User};
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\{DB, Route};
+use Illuminate\Support\Facades\{Cache, DB, Route};
 use RuntimeException;
 
 /**
@@ -14,6 +14,9 @@ use RuntimeException;
 class ShopAssistant
 {
     private const HISTORY = 12;
+
+    /** How long a photo the owner sent can still be used for a post or a new product. */
+    private const PHOTO_MINUTES = 30;
 
     public function __construct(private ShopAssistantTools $tools, private AssistantEngine $engine) {}
 
@@ -54,8 +57,13 @@ class ShopAssistant
 
         $messages = [...$this->engine->history($conversation, self::HISTORY), $this->engine->userTurn($text, $image)];
         $proposed = [];
-        // Kept (privately) so a social post the owner confirms can use the photo they sent in this message.
-        $this->tools->useChatImage($image ? $image->store('assistant-images/'.$shop->id, 'local') : null);
+        // Kept (privately) so a social post or a new product the owner confirms can use the photo they sent.
+        // It stays at hand for a while: owners often send the photo first and the price in the next message.
+        $photoKey = 'assistant-chat-image:'.$conversation->id;
+        if ($image) {
+            Cache::put($photoKey, $image->store('assistant-images/'.$shop->id, 'local'), now()->addMinutes(self::PHOTO_MINUTES));
+        }
+        $this->tools->useChatImage(Cache::get($photoKey));
         $result = $this->engine->run(
             config('services.anthropic.shop_assistant.model') ?: config('services.anthropic.model'),
             $this->system($shop, $user),
@@ -115,12 +123,16 @@ What you do:
   Write them ready to copy, in the language asked, otherwise in the language of the user's latest message. Texts to copy are plain text
   (no ** markers). Use only facts from the data: don't promise delivery, dates, stock or extras the data doesn't show.
 - Explain how to do things in the dashboard and link the right page from the list below.
-- To change something (price, discount, show/hide a product, an order's status, pausing orders, a new discount code, a reply to a review,
-  a social media post) call the matching propose_* tool.
+- To change something (a new product, price, discount, show/hide a product, an order's status, pausing orders, a new discount code,
+  a reply to a review, a social media post) call the matching propose_* tool.
   That only prepares the change: the user sees a confirm button under your reply. Never say a change is done.
   Propose only what the user asked for or clearly agreed to. For an unclear product or order, look it up and ask which one.
   For "reply to the reviews": list the unanswered ones and propose one reply per review (each gets its own confirm button);
   never reply to a review the user didn't ask about. For a coupon with no end date given, ask, or suggest one in your reply.
+  For a new product (the owner sends a photo and says "add it", "منتج جديد", or just a photo with a price): look at the photo, write
+  the name and a short description in Arabic, Hebrew and English yourself, pick the section with list_categories, and propose it with
+  use_sent_photo. The price always comes from the owner: with no price, ask for it in one short question and propose after they answer
+  (the photo stays at hand). Describe only what you can see or were told. After they confirm, offer once to prepare a social post about it.
   For a social post: write the caption with them first (Arabic, Hebrew or both, as they ask; a few emojis, a clear offer, no invented facts),
   check social_accounts, then propose it with the photo they sent or the product's photo, now or at a time they chose (good_times can help).
 

@@ -358,4 +358,138 @@ class ShopAssistantTest extends TestCase
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/v1/posts') && ($r->data()['mediaItems'][0]['type'] ?? null) === 'image'
             && ($r->data()['platforms'][0]['accountId'] ?? null) === 'acc_ig');
     }
+
+    public function test_a_new_product_from_a_photo_is_added_in_three_languages_only_after_the_owner_confirms(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        config(['services.photoroom.key' => null]);
+        $owner = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+        $shop = $this->shop('furniture_appliances', $owner);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($this->toolUse('list_categories', []))
+            ->push($this->toolUse('propose_new_product', ['name_ar' => 'كنبة مخمل زرقاء', 'name_he' => 'ספת קטיפה כחולה', 'name_en' => 'Blue velvet sofa',
+                'description_ar' => 'كنبة بثلاث مقاعد بقماش مخمل.', 'description_he' => 'ספה תלת מושבית בבד קטיפה.', 'description_en' => 'A three-seat sofa in velvet fabric.',
+                'price' => 2500, 'new_section' => 'كنب', 'use_sent_photo' => true], 'tu_2'))
+            ->push($this->text('جهّزتلك المنتج، اكبس «أكّد».'))]);
+        $h = $this->auth($owner);
+
+        $message = $this->post("/api/v1/merchant/shops/{$shop->id}/assistant", ['message' => 'هاي كنبة جديدة بـ 2500',
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('sofa.jpg', 900, 900)], $h)->assertOk()
+            ->assertJsonPath('message.actions.0.status', 'pending')->json('message');
+        $this->assertStringContainsString('كنبة مخمل زرقاء', $message['actions'][0]['summary']);
+        $this->assertStringContainsString('2500', $message['actions'][0]['summary']);
+        $this->assertSame(0, Product::count());
+        $this->assertSame(0, Category::count());
+        $tools = collect(Http::recorded()[0][0]->data()['tools'])->keyBy('name');
+        $this->assertArrayHasKey('propose_new_product', $tools);
+        $this->assertArrayNotHasKey('photo_style', $tools['propose_new_product']['input_schema']['properties']);
+
+        $this->postJson("/api/v1/merchant/assistant-actions/{$message['actions'][0]['id']}/confirm", [], $h)->assertOk()->assertJsonPath('action.status', 'done');
+        $product = Product::sole();
+        $this->assertSame($shop->id, $product->shop_id);
+        $this->assertSame('كنبة مخمل زرقاء', $product->name);
+        $this->assertSame(['ar' => 'كنبة مخمل زرقاء', 'he' => 'ספת קטיפה כחולה', 'en' => 'Blue velvet sofa'], $product->name_translations);
+        $this->assertSame('A three-seat sofa in velvet fabric.', $product->description_translations['en']);
+        $this->assertEquals(2500, (float) $product->price);
+        $this->assertTrue($product->is_active);
+        $this->assertSame('كنب', $product->category->name);
+        $this->assertStringStartsWith('storage/products/main/', $product->main_image);
+        \Illuminate\Support\Facades\Storage::disk('public')->assertExists(substr($product->main_image, 8));
+
+        // A second press adds nothing.
+        $this->postJson("/api/v1/merchant/assistant-actions/{$message['actions'][0]['id']}/confirm", [], $h)->assertStatus(422);
+        $this->assertSame(1, Product::count());
+    }
+
+    public function test_the_photo_sent_first_is_still_at_hand_when_the_price_comes_in_the_next_message(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $owner = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+        $shop = $this->shop('sweets', $owner);
+        $category = Category::create(['shop_id' => $shop->id, 'slug' => 'c-'.$shop->id, 'name' => 'حلويات', 'is_active' => true]);
+        Http::fake(['api.anthropic.com/*' => Http::sequence()
+            ->push($this->text('حلوة! بكم بدك تبيعها؟'))
+            ->push($this->toolUse('propose_new_product', ['name_ar' => 'كنافة نابلسية', 'price' => 35, 'category_id' => $category->id, 'use_sent_photo' => true]))
+            ->push($this->text('جهّزتها، اكبس «أكّد».'))]);
+        $h = $this->auth($owner);
+
+        $this->post("/api/v1/merchant/shops/{$shop->id}/assistant", ['message' => 'ضيفي هاد منتج جديد',
+            'image' => \Illuminate\Http\UploadedFile::fake()->image('kunafa.jpg', 700, 700)], $h)->assertOk()->assertJsonPath('message.actions', []);
+        $message = $this->postJson("/api/v1/merchant/shops/{$shop->id}/assistant", ['message' => 'بـ 35'], $h)->assertOk()->json('message');
+        $this->postJson("/api/v1/merchant/assistant-actions/{$message['actions'][0]['id']}/confirm", [], $h)->assertOk()->assertJsonPath('action.status', 'done');
+
+        $product = Product::sole();
+        $this->assertNotNull($product->main_image);
+        $this->assertSame($category->id, $product->category_id);
+        $this->assertSame(['ar' => 'كنافة نابلسية'], $product->name_translations);
+    }
+
+    public function test_a_new_product_needs_the_owners_price_a_section_and_the_right_kind_of_shop_and_permission(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $owner = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+        $shop = $this->shop('sweets', $owner);
+        $other = $this->shop('sweets');
+        $foreign = Category::create(['shop_id' => $other->id, 'slug' => 'x-'.$other->id, 'name' => 'مش إلي', 'is_active' => true]);
+        $tools = app(ShopAssistantTools::class);
+        $conversation = \App\Models\AssistantConversation::create(['kind' => 'shop_owner', 'shop_id' => $shop->id, 'user_id' => $owner->id]);
+        $proposed = [];
+        $run = fn (array $input, ?Shop $in = null) => $tools->run('propose_new_product', $input, $in ?? $shop, $owner, $conversation, $proposed);
+
+        $this->assertStringContainsString('price', $run(['name_ar' => 'كعك', 'new_section' => 'كعك'])['error']);
+        $this->assertStringContainsString('category_id', $run(['name_ar' => 'كعك', 'price' => 10])['error']);
+        $this->assertStringContainsString('category_id', $run(['name_ar' => 'كعك', 'price' => 10, 'category_id' => $foreign->id])['error']);
+        $this->assertStringContainsString('No photo', $run(['name_ar' => 'كعك', 'price' => 10, 'new_section' => 'كعك', 'use_sent_photo' => true])['error']);
+        $this->assertStringContainsString('below', $run(['name_ar' => 'كعك', 'price' => 10, 'discount_price' => 12, 'new_section' => 'كعك'])['error']);
+        $this->assertSame([], $proposed);
+
+        $phones = $this->shop('electronics', $owner);
+        $this->assertArrayHasKey('error', $run(['name_ar' => 'هاتف', 'price' => 900, 'new_section' => 'هواتف'], $phones));
+        $this->assertNotContains('propose_new_product', array_column($tools->definitions($phones), 'name'));
+
+        // A staff account that may not add products in the app may not add them through the assistant either.
+        $this->assertTrue($run(['name_ar' => 'كعك بسمسم', 'price' => 10, 'new_section' => 'كعك'])['proposed']);
+        $action = AssistantAction::sole();
+        $staff = \Mockery::mock($owner)->makePartial();
+        $staff->shouldReceive('isSuperAdmin')->andReturn(false);
+        $staff->shouldReceive('canAccessRouteName')->andReturn(false);
+        $result = app(\App\Services\Assistant\ShopAssistantActions::class)->confirm($action, $staff, request());
+        $this->assertSame('failed', $action->fresh()->status);
+        $this->assertStringContainsString('صلاحية', $result);
+        $this->assertSame(0, Product::count());
+    }
+
+    public function test_the_photo_studio_cleans_the_new_products_photo_when_asked_and_falls_back_to_the_original(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Storage::fake('public');
+        config(['services.photoroom.key' => 'sandbox_test']);
+        $owner = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+        $shop = $this->shop('sweets', $owner);
+        $clean = \Illuminate\Http\UploadedFile::fake()->image('clean.jpg', 1200, 1200)->getContent();
+        Http::fake([
+            'image-api.photoroom.com/*' => Http::sequence()->push($clean, 200, ['Content-Type' => 'image/jpeg'])->push(['message' => 'down'], 500),
+            'api.anthropic.com/*' => Http::sequence()
+                ->push($this->toolUse('propose_new_product', ['name_ar' => 'بقلاوة', 'price' => 40, 'new_section' => 'حلويات', 'use_sent_photo' => true, 'photo_style' => 'white']))
+                ->push($this->text('جاهز'))
+                ->push($this->toolUse('propose_new_product', ['name_ar' => 'هريسة', 'price' => 20, 'new_section' => 'حلويات', 'use_sent_photo' => true, 'photo_style' => 'scene']))
+                ->push($this->text('جاهز')),
+        ]);
+        $h = $this->auth($owner);
+        $photo = fn () => \Illuminate\Http\UploadedFile::fake()->image('p.jpg', 600, 600);
+
+        $first = $this->post("/api/v1/merchant/shops/{$shop->id}/assistant", ['message' => 'بقلاوة بـ 40 وحسّني الصورة', 'image' => $photo()], $h)->assertOk()->json('message');
+        $this->assertStringContainsString('محسّنة', $first['actions'][0]['summary']);
+        $this->postJson("/api/v1/merchant/assistant-actions/{$first['actions'][0]['id']}/confirm", [], $h)->assertOk()->assertJsonPath('action.status', 'done');
+        $made = Product::where('name', 'بقلاوة')->sole();
+        $this->assertSame($clean, \Illuminate\Support\Facades\Storage::disk('public')->get(substr($made->main_image, 8)));
+
+        $second = $this->post("/api/v1/merchant/shops/{$shop->id}/assistant", ['message' => 'هريسة بـ 20', 'image' => $photo()], $h)->assertOk()->json('message');
+        $done = $this->postJson("/api/v1/merchant/assistant-actions/{$second['actions'][0]['id']}/confirm", [], $h)->assertOk()->assertJsonPath('action.status', 'done')->json();
+        $this->assertStringContainsString('زي ما هي', $done['action']['result'] ?? $done['message'] ?? '');
+        $this->assertNotNull(Product::where('name', 'هريسة')->sole()->main_image);
+        $this->assertSame(1, Category::where('shop_id', $shop->id)->count());
+    }
 }
