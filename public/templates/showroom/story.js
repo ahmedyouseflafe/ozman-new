@@ -21,7 +21,7 @@
     const chapters = [...story.querySelectorAll('.st-ch')].map((el) => ({ el, from: Number(el.dataset.from) || 0, bg: el.dataset.bg, ink: el.dataset.ink, accent: el.dataset.accent }));
     const fill = document.getElementById('stBarFill');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const url = (i) => `${base}${String(i).padStart(3, '0')}.webp`;
+    const url = (i) => `${base}${String(i).padStart(3, '0')}.webp?v=${(tall ? story.dataset.vTall : story.dataset.v) || 1}`;
     let shown = -1, wanted = 0, chapter = -1, queued = false, inside = false, heading = 1, goal = 0, at = 0;
 
     /* Each picture is fetched once (a small file kept in memory) and unpacked off the page's own thread into a ready
