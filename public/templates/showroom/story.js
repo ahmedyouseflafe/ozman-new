@@ -5,22 +5,32 @@
     const story = document.getElementById('stStory');
     if (!story) return;
     const canvas = document.getElementById('stCanvas'), ctx = canvas.getContext('2d');
-    // A film has a tall cut for upright screens; the choice is made once, when the page opens.
-    const tall = story.dataset.baseTall && window.matchMedia('(max-aspect-ratio: 4/5)').matches;
-    const count = Number(tall ? story.dataset.countTall : story.dataset.count) || 0, base = tall ? story.dataset.baseTall : story.dataset.base;
-    if (tall) { canvas.width = Number(story.dataset.h) || 720; canvas.height = Number(story.dataset.w) || 1280; story.classList.add('st-tall'); }
+    // A film has a tall cut for upright screens and a wide one for the rest; the screen's shape picks, also when it
+    // changes later (a phone turned on its side, a window made wide after the page opened).
+    const upright = () => Boolean(story.dataset.baseTall) && window.matchMedia('(max-aspect-ratio: 4/5)').matches;
+    const wide = { w: canvas.width, h: canvas.height };
+    let tall = upright(), count = 0, base = '', era = 0;
+    const cut = () => {
+        count = Number(tall ? story.dataset.countTall : story.dataset.count) || 0;
+        base = tall ? story.dataset.baseTall : story.dataset.base;
+        canvas.width = tall ? wide.h : wide.w;
+        canvas.height = tall ? wide.w : wide.h;
+        story.classList.toggle('st-tall', tall);
+    };
+    cut();
     const chapters = [...story.querySelectorAll('.st-ch')].map((el) => ({ el, from: Number(el.dataset.from) || 0, bg: el.dataset.bg, ink: el.dataset.ink, accent: el.dataset.accent }));
     const fill = document.getElementById('stBarFill');
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const url = (i) => `${base}${String(i).padStart(3, '0')}.webp`;
-    let shown = -1, wanted = 0, chapter = -1, queued = false, inside = false, heading = 1;
+    let shown = -1, wanted = 0, chapter = -1, queued = false, inside = false, heading = 1, goal = 0, at = 0;
 
     /* Each picture is fetched once (a small file kept in memory) and unpacked off the page's own thread into a ready
        bitmap shortly before the scroll reaches it. Drawing a ready bitmap takes well under a millisecond; unpacking a
        picture at the moment it is drawn takes a whole screen refresh, and that is what makes a film stutter.
        Only the bitmaps around the scroll are kept, so a long film does not fill a phone's memory. */
-    const files = new Array(count), ready = new Map(), making = new Set();
-    const AHEAD = tall ? 34 : 44, BEHIND = tall ? 14 : 18, KEEP = AHEAD + 10;
+    let files = new Array(count);
+    const ready = new Map(), making = new Set();
+    const AHEAD = 40, BEHIND = 16, KEEP = AHEAD + 10;
     const bitmaps = typeof createImageBitmap === 'function';
     const near = (i) => { const d = (i - wanted) * heading; return d <= AHEAD && d >= -BEHIND; };
 
@@ -31,14 +41,17 @@
             if (wanted - d >= 0 && ready.has(wanted - d)) { best = wanted - d; break; }
             if (wanted + d < count && ready.has(wanted + d)) { best = wanted + d; break; }
         }
-        if (best < 0 || best === shown) return;
+        // A picture from a far-off moment is not shown in its place (the film's first picture arrives first).
+        if (best < 0 || best === shown || Math.abs(best - wanted) > KEEP) return;
         shown = best;
         ctx.drawImage(ready.get(best), 0, 0, canvas.width, canvas.height);
     };
     const unpack = (i) => {
         if (ready.has(i) || making.has(i) || !files[i] || !files[i].data) return;
         making.add(i);
+        const mine = era;
         const done = (picture) => {
+            if (mine !== era) { picture?.close?.(); return; }
             making.delete(i);
             if (!picture) return;
             if (!near(i) && Math.abs(i - wanted) > KEEP && i !== 0) { picture.close?.(); return; }
@@ -50,8 +63,8 @@
     };
     const load = (i) => {
         if (files[i]) return;
-        files[i] = { data: null };
-        fetch(url(i)).then((r) => (r.ok ? r.blob() : null)).then((blob) => { if (blob) { files[i].data = blob; if (near(i) || i === 0) unpack(i); } }).catch(() => { files[i] = null; });
+        const file = files[i] = { data: null }, mine = era;
+        fetch(url(i)).then((r) => (r.ok ? r.blob() : null)).then((blob) => { if (blob && mine === era) { file.data = blob; if (near(i) || i === 0) unpack(i); } }).catch(() => { if (mine === era) files[i] = null; });
     };
     // What the scroll is about to need is unpacked; what it has left far behind is let go.
     const tend = () => {
@@ -60,13 +73,28 @@
         for (const [i, picture] of ready) if (Math.abs(i - wanted) > KEEP && i !== shown) { picture.close?.(); ready.delete(i); }
     };
     // The first picture at once, then a coarse pass over the whole story, then the rest: a scroll never meets a gap.
-    load(0);
-    const rest = [];
-    for (const stride of [8, 4, 2, 1]) for (let i = 0; i < count; i += stride) if (!rest.includes(i)) rest.push(i);
-    let next = 0;
-    const pump = () => { for (let k = 0; k < 6 && next < rest.length; k++) load(rest[next++]); if (next < rest.length) setTimeout(pump, 60); };
-    pump();
-    tend();
+    const fetchAll = () => {
+        const mine = era, rest = [];
+        load(0);
+        for (const stride of [8, 4, 2, 1]) for (let i = 0; i < count; i += stride) if (!rest.includes(i)) rest.push(i);
+        let next = 0;
+        const pump = () => { if (mine !== era) return; for (let k = 0; k < 6 && next < rest.length; k++) load(rest[next++]); if (next < rest.length) setTimeout(pump, 60); };
+        pump();
+        tend();
+    };
+    fetchAll();
+    // The other cut: everything of the old one is dropped and the film carries on from the same moment.
+    const recut = () => {
+        if (upright() === tall) return;
+        const moment = count > 1 ? wanted / (count - 1) : 0;
+        tall = !tall; era++;
+        for (const picture of ready.values()) picture.close?.();
+        ready.clear(); making.clear();
+        cut();
+        files = new Array(count);
+        shown = -1; wanted = Math.round(moment * (count - 1)); at = goal = wanted;
+        fetchAll();
+    };
 
     const wear = (c) => {
         const body = document.body.style;
@@ -82,7 +110,7 @@
        one continuous movement, not as a burst and a pause for every notch. */
     const EASE = 0.42;          // seconds: how long the film takes to close most of the distance to the scroll
     const PACE = 64;            // pictures a second at most while following (the film was shot at 24)
-    let goal = 0, at = 0, gliding = false, clock = 0;
+    let gliding = false, clock = 0;
     const step = (time) => {
         const dt = Math.min((time - clock) / 1000 || 0.016, 0.05);
         clock = time;
@@ -98,7 +126,7 @@
         if (at !== goal) requestAnimationFrame(step); else gliding = false;
     };
     const glide = () => { if (!gliding) { gliding = true; clock = performance.now(); requestAnimationFrame(step); } };
-    window.OzFilm = { get frame() { return shown; }, get goal() { return goal; } };
+    window.OzFilm = { get frame() { return shown; }, get goal() { return goal; }, get tall() { return tall; } };
     const tick = () => {
         queued = false;
         const rect = story.getBoundingClientRect(), room = rect.height - window.innerHeight;
@@ -125,6 +153,6 @@
     };
     const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(tick); } };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    window.addEventListener('resize', () => { recut(); onScroll(); });
     tick();
 })();
