@@ -50,15 +50,26 @@
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.bg);
     };
     story.dataset.accent0 = getComputedStyle(document.body).getPropertyValue('--sr-accent').trim();
+    let goal = 0, at = 0, gliding = false;
+    const step = () => {
+        const gap = goal - at;
+        at = Math.abs(gap) < 0.4 ? goal : at + gap * 0.16;
+        wanted = Math.round(at);
+        // The picture wanted and its neighbours are asked for at once, whatever the background loading has reached.
+        for (let d = -3; d <= 5; d++) if (wanted + d >= 0 && wanted + d < count) load(wanted + d);
+        paint();
+        if (at !== goal) requestAnimationFrame(step); else gliding = false;
+    };
+    const glide = () => { if (!gliding) { gliding = true; requestAnimationFrame(step); } };
     const tick = () => {
         queued = false;
         const rect = story.getBoundingClientRect(), room = rect.height - window.innerHeight;
         const p = Math.min(Math.max(-rect.top / room, 0), 1);
         const now = rect.bottom > window.innerHeight * 0.5 && rect.top < window.innerHeight * 0.5;
-        wanted = still ? 0 : Math.round(p * (count - 1));
-        // The picture under the scroll and its neighbours are asked for at once, whatever the background loading has reached.
-        for (let d = -2; d <= 4; d++) if (wanted + d >= 0 && wanted + d < count) load(wanted + d);
-        paint();
+        // The scroll says where the film should be; the picture glides there through every picture in between, so a
+        // mouse wheel's jumps (or a quick flick) play as motion and not as cuts.
+        goal = still ? 0 : p * (count - 1);
+        glide();
         let index = 0;
         chapters.forEach((c, i) => { if (p >= c.from - 0.0001) index = i; });
         if (now !== inside || (now && index !== chapter)) {

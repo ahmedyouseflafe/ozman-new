@@ -174,8 +174,8 @@ class DemoFurniture extends Command
         // scroll over the whole first screen. Only the page's opening; the pieces are sold from the catalogue below.
         $wall = ['bg' => '#e6dfd3', 'ink' => '#1d1a16', 'accent' => '#a8502c'];
         $shop->forceFill(['template_options' => array_merge((array) $shop->template_options, ['film' => [
-            'base' => 'templates/showroom/story/demo-room/f-', 'count' => 96, 'width' => 1280, 'height' => 720,
-            'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 96,
+            'base' => 'templates/showroom/story/demo-room/f-', 'count' => 192, 'width' => 1280, 'height' => 720,
+            'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 192,
             'chapters' => [
                 $wall + ['from' => 0, 'kicker' => ['ar' => $shop->name, 'he' => $shop->name, 'en' => $shop->name],
                     'title' => ['ar' => 'كل بيت|بيبدأ فاضي.', 'he' => 'כל בית|מתחיל ריק.', 'en' => 'Every home|starts empty.'],

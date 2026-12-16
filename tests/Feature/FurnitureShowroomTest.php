@@ -198,19 +198,19 @@ class FurnitureShowroomTest extends TestCase
         $chapters = [['from' => 0, 'title' => ['ar' => 'كل بيت|بيبدأ فاضي.']], ['from' => 0.8, 'title' => ['ar' => 'صار بيت.'], 'act' => 'browse']];
         $shop->update(['template_options' => [
             'story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [['from' => 0, 'title' => ['ar' => 'صُنعت|لتحضنك.']]]],
-            'film' => ['base' => 'templates/showroom/story/demo-room/f-', 'count' => 96, 'width' => 1280, 'height' => 720,
-                'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 96, 'chapters' => $chapters],
+            'film' => ['base' => 'templates/showroom/story/demo-room/f-', 'count' => 192, 'width' => 1280, 'height' => 720,
+                'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 192, 'chapters' => $chapters],
         ]]);
 
         $this->get(route('furniture.store', $shop))->assertOk()
-            ->assertSee('class="st st-film"', false)->assertSee('data-count="96"', false)->assertSee('demo-room-tall/f-', false)
+            ->assertSee('class="st st-film"', false)->assertSee('data-count="192"', false)->assertSee('demo-room-tall/f-', false)
             ->assertSee('width="1280" height="720"', false)->assertSee('بيبدأ فاضي.')->assertSee('href="#srCatalog"', false)
             ->assertDontSee('صُنعت')->assertDontSee('id="srShow"', false)->assertSee('id="srCatalog"', false);
         // Nothing is sold from the film itself.
         $this->assertStringNotContainsString('data-add="0"', $this->get(route('furniture.store', $shop))->getContent());
 
         $this->get(route('furniture.store', $shop).'?open=story')->assertOk()->assertSee('صُنعت')->assertDontSee('st-film', false);
-        $this->assertFileExists(public_path('templates/showroom/story/demo-room/f-095.webp'));
-        $this->assertFileExists(public_path('templates/showroom/story/demo-room-tall/f-095.webp'));
+        $this->assertFileExists(public_path('templates/showroom/story/demo-room/f-191.webp'));
+        $this->assertFileExists(public_path('templates/showroom/story/demo-room-tall/f-191.webp'));
     }
 }
