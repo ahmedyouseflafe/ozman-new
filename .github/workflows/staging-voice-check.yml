@@ -1,0 +1,40 @@
+# Read-mostly: makes Fulla say a few fresh lines on staging and prints which voice answered and how fast.
+# It first lets the Gemini voice try again (clears the "resting" mark left by a used-up free quota).
+# No key or secret is printed.
+name: Staging voice check
+
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: "How many fresh lines to say (1-12); more than the free per-minute quota shows the paid tier is on"
+        default: "6"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Say fresh lines with the natural voice on staging
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          LINES: ${{ inputs.lines }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          LINES="$(printf '%s' "$LINES" | tr -cd '0-9')"
+          if [ -z "$LINES" ] || [ "$LINES" -lt 1 ] || [ "$LINES" -gt 12 ]; then LINES=6; fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" "cd ~/staging-app
+            php artisan tinker --execute='\\Illuminate\\Support\\Facades\\Cache::forget(\\App\\Services\\Assistant\\Speech::GEMINI_RESTING); echo \"model: \", config(\"services.gemini_tts.model\"), PHP_EOL;' 2>&1 | tail -n 1
+            STAMP=\$(date +%H%M%S)
+            for i in \$(seq 1 $LINES); do
+              echo \"--- line \$i\"
+              php artisan ozman:speech-check \"فحص الصوت رقم \$i، الساعة \$STAMP\" 2>&1 | tail -n 2 || true
+            done
+            php artisan tinker --execute='echo \"gemini resting after the check: \", \\Illuminate\\Support\\Facades\\Cache::has(\\App\\Services\\Assistant\\Speech::GEMINI_RESTING) ? \"YES\" : \"no\", PHP_EOL;' 2>&1 | tail -n 1"
