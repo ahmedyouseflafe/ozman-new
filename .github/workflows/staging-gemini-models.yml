@@ -1,0 +1,34 @@
+# Read-only: lists which Gemini models the staging key can use for video and for pictures (names only).
+# Nothing is generated and nothing is charged; the key is never printed.
+name: Staging Gemini models
+
+on:
+  workflow_dispatch:
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List video and image models open to the staging key
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" 'cd ~/staging-app && php artisan tinker --execute="
+            \$r = \Illuminate\Support\Facades\Http::timeout(30)->withHeaders([\"x-goog-api-key\" => config(\"services.gemini_tts.key\")])->get(\"https://generativelanguage.googleapis.com/v1beta/models\", [\"pageSize\" => 1000]);
+            echo \"status: \", \$r->status(), PHP_EOL;
+            foreach ((array) \$r->json(\"models\") as \$m) {
+                \$n = (string) (\$m[\"name\"] ?? \"\");
+                if (preg_match(\"/veo|video|omni|image|imagen|banana/i\", \$n)) {
+                    echo \$n, \" | \", implode(\",\", (array) (\$m[\"supportedGenerationMethods\"] ?? [])), PHP_EOL;
+                }
+            }
+          " 2>&1 | tail -n 80'
