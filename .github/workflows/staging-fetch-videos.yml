@@ -1,5 +1,5 @@
-# Read-only: copies the trial videos made on staging (storage/app/public/hero-videos) into a workflow artifact,
-# so they can be cut into pictures for a template.
+# Copies the trial videos made on staging (storage/app/public/hero-videos) to the side branch scratch-hero-videos,
+# so they can be cut into pictures for a template. Staging itself is only read; main is not touched.
 name: Staging fetch videos
 
 on:
@@ -8,6 +8,8 @@ on:
 jobs:
   fetch:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 6
     steps:
       - name: Copy the videos from staging
@@ -24,8 +26,13 @@ jobs:
           ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
           scp -i ~/.ssh/staging_key -o IdentitiesOnly=yes -P "$PORT" "$USER_NAME@$HOST:staging-app/storage/app/public/hero-videos/*.mp4" videos/
           ls -la videos
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hero-videos
-          path: videos
-          retention-days: 3
+      - name: Put them on the side branch scratch-hero-videos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          cd videos
+          git init -q -b scratch-hero-videos
+          git add .
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -q -m "Trial videos from staging"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" scratch-hero-videos
