@@ -304,6 +304,8 @@ Route::get('/sweets/{shop:slug}', [SweetsStoreController::class, 'index'])->name
 Route::get('/home-furniture/{shop:slug}', [FurnitureStoreController::class, 'index'])->name('furniture.store');
 // The room planner: the customer lays the shop's 3D pieces out in a room of their own size.
 Route::get('/home-furniture/{shop:slug}/planner', [FurnitureStoreController::class, 'planner'])->name('furniture.planner');
+// The room designer inside the phone's camera (a trial): several pieces placed, dragged and swapped in the customer's real room.
+Route::get('/home-furniture/{shop:slug}/live', [FurnitureStoreController::class, 'live'])->name('furniture.live');
 Route::get('/cosmetics/{shop:slug}/booking', [CosmeticsStoreController::class, 'booking'])->name('cosmetics.booking');
 Route::get('/cosmetics/{shop:slug}/booking/availability', [SalonAppointmentController::class, 'availability'])->name('cosmetics.booking.availability');
 Route::post('/cosmetics/{shop:slug}/booking', [SalonAppointmentController::class, 'store'])->name('cosmetics.booking.store');

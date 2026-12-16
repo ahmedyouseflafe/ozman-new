@@ -159,4 +159,17 @@ class FurnitureShowroomTest extends TestCase
 
         $this->get('/home-furniture/'.$shop->slug.'/planner')->assertNotFound();
     }
+
+    public function test_the_camera_designer_offers_the_pieces_with_a_model_and_names_the_engine_it_uses(): void
+    {
+        $shop = $this->shop(['template' => 'showroom']);
+        $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
+        $table = $this->piece($shop, 'طاولة قهوة');
+
+        $this->get(route('furniture.live', $shop))->assertOk()
+            ->assertSee('data-piece="'.$sofa->id.'"', false)->assertDontSee('data-piece="'.$table->id.'"', false)
+            // The engine's licence asks that its maker and its licence are named where it is used.
+            ->assertSee('Niantic Spatial')->assertSee('XR Engine License')->assertSee('@8thwall/engine-binary@1.0.0', false);
+        $this->get(route('furniture.planner', $shop))->assertSee(route('furniture.live', $shop), false);
+    }
 }

@@ -74,4 +74,17 @@ class FurnitureStoreController extends Controller
 
         return view('front.furniture_planner', compact('shop', 'products'));
     }
+
+    /** The same pieces, placed in the customer's real room through the phone's camera (a trial of in-page AR on both phones). */
+    public function live(Shop $shop): View
+    {
+        abort_unless(
+            $shop->is_active && ($shop->catalog_type === 'furniture_appliances' || $shop->home_section === 'home_furniture'),
+            404
+        );
+        $products = Product::query()->where('shop_id', $shop->id)->where('is_active', true)->whereNotNull('model_3d')->where('model_3d', '!=', '')
+            ->with('category')->orderBy('category_id')->latest()->get();
+
+        return view('front.furniture_live', compact('shop', 'products'));
+    }
 }

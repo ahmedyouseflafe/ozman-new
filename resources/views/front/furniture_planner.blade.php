@@ -50,6 +50,7 @@
     <a class="pl-back" href="{{ $shop->publicUrl() }}" aria-label="{{ $t['back'] }}">@if($locale === 'en')←@else→@endif<span>{{ $shop->name }}</span></a>
     <div class="pl-views">
         <button type="button" id="plSize" aria-label="{{ $t['roomSize'] }}"><b id="plSizeText"></b></button>
+        <a class="pl-live" href="{{ route('furniture.live', $shop) }}">{{ match ($locale) { 'he' => 'בחדר שלי', 'en' => 'In my room', default => 'بغرفتي' } }}</a>
         <button type="button" id="plTop" data-top="{{ $t['top'] }}" data-side="{{ $t['side'] }}">{{ $t['top'] }}</button>
     </div>
 </header>
