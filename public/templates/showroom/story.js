@@ -77,17 +77,28 @@
         document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.bg);
     };
     story.dataset.accent0 = getComputedStyle(document.body).getPropertyValue('--sr-accent').trim();
-    let goal = 0, at = 0, gliding = false;
-    const step = () => {
+    /* The scroll says where the film should be; the film follows it the way a heavy door follows a hand: slowly, at an
+       even pace, and it keeps moving for a moment after the hand stops. So a mouse wheel turned notch by notch plays as
+       one continuous movement, not as a burst and a pause for every notch. */
+    const EASE = 0.42;          // seconds: how long the film takes to close most of the distance to the scroll
+    const PACE = 64;            // pictures a second at most while following (the film was shot at 24)
+    let goal = 0, at = 0, gliding = false, clock = 0;
+    const step = (time) => {
+        const dt = Math.min((time - clock) / 1000 || 0.016, 0.05);
+        clock = time;
         const gap = goal - at;
         if (Math.abs(gap) > 0.5) heading = gap > 0 ? 1 : -1;
-        at = Math.abs(gap) < 0.35 ? goal : at + gap * 0.14;
+        // Far behind (a fling, a jump to the end) it may hurry; close by it keeps its pace.
+        const limit = (Math.abs(gap) > 60 ? PACE * 3 : PACE) * dt;
+        const move = Math.max(-limit, Math.min(limit, gap * (1 - Math.exp(-dt / EASE))));
+        at = Math.abs(gap) < 0.06 ? goal : at + move;
         const now = Math.round(at);
         if (now !== wanted) { wanted = now; tend(); }
         paint();
         if (at !== goal) requestAnimationFrame(step); else gliding = false;
     };
-    const glide = () => { if (!gliding) { gliding = true; requestAnimationFrame(step); } };
+    const glide = () => { if (!gliding) { gliding = true; clock = performance.now(); requestAnimationFrame(step); } };
+    window.OzFilm = { get frame() { return shown; }, get goal() { return goal; } };
     const tick = () => {
         queued = false;
         const rect = story.getBoundingClientRect(), room = rect.height - window.innerHeight;
