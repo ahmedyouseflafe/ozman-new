@@ -53,6 +53,8 @@
         const p = Math.min(Math.max(-rect.top / room, 0), 1);
         const now = rect.bottom > window.innerHeight * 0.5 && rect.top < window.innerHeight * 0.5;
         wanted = still ? 0 : Math.round(p * (count - 1));
+        // The picture under the scroll and its neighbours are asked for at once, whatever the background loading has reached.
+        for (let d = -2; d <= 4; d++) if (wanted + d >= 0 && wanted + d < count) load(wanted + d);
         paint();
         let index = 0;
         chapters.forEach((c, i) => { if (p >= c.from - 0.0001) index = i; });
