@@ -56,7 +56,7 @@
     $say = fn ($words) => is_array($words) ? ($words[$locale] ?? $words['ar'] ?? reset($words)) : (string) $words;
     $rooms = $categories->filter(fn ($c) => $c->products->isNotEmpty());
     // Two looks share this page: "showroom" (light; the piece in 3D or a film opens it) and "luxe" (a dark night
-    // gallery: a film opens it and the pieces follow one by one, large, like a magazine).
+    // gallery: a film opens it and the pieces follow in a quiet, even grid).
     $layout = ($template ?? 'showroom') === 'luxe' ? 'luxe' : 'showroom';
     $accent = $look['accent'] ?? config('shop_templates.furniture_appliances.'.$layout.'.accent');
     $ground = config('shop_templates.furniture_appliances.'.$layout.'.ground', '#ebe5db');
@@ -229,7 +229,7 @@
                         @if($piece['model'])<span class="sr-tag"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['in3d'] }}</span>@endif
                         @if($piece['was'])<span class="sr-tag sr-tag-offer">{{ $t['offer'] }}</span>@endif
                     </button>
-                    <div class="sr-card-body" data-no="{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}">
+                    <div class="sr-card-body">
                         <h3>{{ $piece['name'] }}</h3>
                         <p>@if($piece['size']){{ collect(['w', 'd', 'h'])->map(fn ($k) => isset($piece['size'][$k]) ? $money($piece['size'][$k]) : null)->filter()->implode(' × ') }} {{ $t['cm'] }}@elseif($piece['material']){{ $piece['material'] }}@endif</p>
                         <div class="sr-card-foot">

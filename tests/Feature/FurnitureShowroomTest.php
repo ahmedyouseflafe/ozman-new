@@ -215,7 +215,7 @@ class FurnitureShowroomTest extends TestCase
         $this->get(route('furniture.store', $shop))->assertOk()
             ->assertSee('data-template="luxe"', false)->assertSee('class="sr lx"', false)->assertSee('templates/luxe/luxe.css', false)
             ->assertSee('name="color-scheme" content="dark"', false)->assertSee('class="st st-film"', false)->assertSee('night-light/f-', false)
-            ->assertSee('لحد ما')->assertDontSee('id="srShow"', false)->assertSee('كنبة مخمل')->assertSee('طاولة قهوة')->assertSee('data-no="01"', false);
+            ->assertSee('لحد ما')->assertDontSee('id="srShow"', false)->assertSee('كنبة مخمل')->assertSee('طاولة قهوة');
         // The owner's preview link shows it without saving anything.
         $plain = $this->shop(['slug' => 'plain-furniture']);
         $this->piece($plain, 'خزانة');
