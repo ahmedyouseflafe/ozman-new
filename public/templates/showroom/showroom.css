@@ -273,7 +273,7 @@ body.sr { transition: background-color .7s ease; }
 /* The wide cut is always shown whole, never cropped to fill: as large as fits under the bar, standing on the bottom of
    the screen, its edges fading into the page's colour where the screen is wider or taller than the film. (Filling the
    screen cut a fifth off a wide laptop screen.) The tall cut, for upright phones, fills the screen. */
-.st-film .st-canvas { position: absolute; inset: auto auto 0 50%; translate: -50% 0; width: min(100vw, calc((100vh - var(--sr-bar)) * var(--st-r, 1.7778))); width: min(100vw, calc((100svh - var(--sr-bar)) * var(--st-r, 1.7778))); height: auto; max-width: none; aspect-ratio: auto;
+.st-film .st-canvas { position: absolute; inset: auto auto 0 50%; translate: -50% 0; width: min(100%, calc((100vh - var(--sr-bar)) * var(--st-r, 1.7778))); width: min(100%, calc((100svh - var(--sr-bar)) * var(--st-r, 1.7778))); height: auto; max-width: none; aspect-ratio: auto;
     -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 9%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 9%); mask-composite: intersect; }
 .st-film.st-tall .st-canvas { inset: 0; translate: none; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; -webkit-mask-image: none; mask-image: none; }
 .st-film .st-pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 62%; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--sr-bg) 82%, transparent), color-mix(in srgb, var(--sr-bg) 46%, transparent) 55%, transparent); }
