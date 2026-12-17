@@ -43,27 +43,26 @@
     // page in place of the live 3D show (lighter on a phone, and the piece is still in 3D in its own sheet).
     $story = ($template ?? 'showroom') === 'showroom' ? data_get($shop->template_options, 'story') : null;
     $story = is_array($story) && filled($story['base'] ?? null) && ! empty($story['chapters']) && isset($byId[(int) ($story['product'] ?? 0)]) ? $story : null;
-    // An opening "film": a short video cut into pictures (wide for computers, tall for phones) that fills the whole
-    // first screen and is played by the scroll, with headlines over it. It is the page's opening only: nothing is sold
-    // from it. When the shop has one it comes first; ?open=story shows the piece's story instead.
-    $film = ($template ?? 'showroom') === 'showroom' ? data_get($shop->template_options, 'film') : null;
-    $film = is_array($film) && filled($film['base'] ?? null) && ! empty($film['chapters']) && ! ($story && request('open') === 'story') ? $film : null;
+    // An opening "film" (config/shop_films.php): a short video cut into pictures (wide for computers, tall for phones)
+    // that fills the whole first screen and is played by the scroll, with headlines over it. It is the page's opening
+    // only: nothing is sold from it. When the look has one it comes first; ?open=story shows the piece's story instead.
+    $film = ($film ?? null) && ! ($story && request('open') === 'story') ? $film : null;
     if ($film) {
-        $story = $film + ['film' => true];
+        $story = $film;
     }
     if ($story) {
         $stage = collect();
     }
     $say = fn ($words) => is_array($words) ? ($words[$locale] ?? $words['ar'] ?? reset($words)) : (string) $words;
     $rooms = $categories->filter(fn ($c) => $c->products->isNotEmpty());
-    // Two looks share this page: "showroom" (the piece in 3D opens the page) and "home" (the shop room by room).
-    $layout = ($template ?? 'showroom') === 'home' ? 'home' : 'showroom';
-    $homeRooms = $layout === 'home' ? ($homeRooms ?? collect()) : collect();
+    // Two looks share this page: "showroom" (light; the piece in 3D or a film opens it) and "luxe" (a dark night
+    // gallery: a film opens it and the pieces follow one by one, large, like a magazine).
+    $layout = ($template ?? 'showroom') === 'luxe' ? 'luxe' : 'showroom';
     $accent = $look['accent'] ?? config('shop_templates.furniture_appliances.'.$layout.'.accent');
-    $ground = $layout === 'home' ? '#f2efe8' : '#ebe5db';
+    $ground = config('shop_templates.furniture_appliances.'.$layout.'.ground', '#ebe5db');
     // The piece the "how it works" code opens: the first on the stage, else the first with a model.
     $arPiece = $stage->first() ?? $pieces->first(fn ($p) => filled($p['model']));
-    $onAccent = $look['on_accent'] ?? '#fbf6ec';
+    $onAccent = $look['on_accent'] ?? ($layout === 'luxe' ? '#14110e' : '#fbf6ec');
     $css = 'templates/showroom/showroom.css';
     $js = 'templates/showroom/showroom.js';
     $whatsapp = preg_replace('/\D+/', '', (string) ($shop->whatsapp ?: $shop->phone));
@@ -72,8 +71,8 @@
 <html lang="{{ $locale }}" dir="{{ $locale === 'en' ? 'ltr' : 'rtl' }}">
 <head>
     <meta charset="utf-8">
-    {{-- This page is light by design: say so, so a phone browser's own "dark mode" does not repaint it dark. --}}
-    <meta name="color-scheme" content="light only">
+    {{-- The page says which it is, light or dark, so a phone browser's own "dark mode" does not repaint it. --}}
+    <meta name="color-scheme" content="{{ $layout === 'luxe' ? 'dark' : 'light only' }}">
     <meta name="supported-color-schemes" content="light dark">
     <meta name="theme-color" content="{{ $ground }}">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -87,12 +86,12 @@
     ])
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800{{ $layout === 'luxe' ? '&family=El+Messiri:wght@500;600;700&family=Frank+Ruhl+Libre:wght@500;700&family=Cormorant+Garamond:wght@500;600;700' : '' }}&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset($css).'?v='.filemtime(public_path($css)) }}">
-    @if($layout === 'home')<link rel="stylesheet" href="{{ asset('templates/home/home.css').'?v='.filemtime(public_path('templates/home/home.css')) }}">@endif
+    @if($layout === 'luxe')<link rel="stylesheet" href="{{ asset('templates/luxe/luxe.css').'?v='.filemtime(public_path('templates/luxe/luxe.css')) }}">@endif
     @include('front.partials.catalog_checkout')
 </head>
-<body class="sr{{ $layout === 'home' ? ' hm' : '' }}" data-template="{{ $layout }}" style="--sr-accent: {{ $accent }}; --sr-on-accent: {{ $onAccent }};">
+<body class="sr{{ $layout === 'luxe' ? ' lx' : '' }}" data-template="{{ $layout }}" style="--sr-accent: {{ $accent }}; --sr-on-accent: {{ $onAccent }};">
 <header class="sr-bar" id="srBar">
     <a class="sr-brand" href="{{ $shop->publicUrl() }}">@if($shop->logo)<img src="{{ $media($shop->logo) }}" alt="">@endif<span>{{ $shop->name }}</span></a>
     <nav class="sr-nav"><a href="#srCatalog">{{ $t['pieces'] }}</a>@if($arPiece)<a href="#srHow">{{ $t['how'] }}</a><a class="sr-nav-plan" href="{{ route('furniture.planner', $shop) }}">{{ $t['plan'] }}</a>@endif</nav>
@@ -107,9 +106,7 @@
 </header>
 
 <main>
-@if($layout === 'home' && $homeRooms->isNotEmpty())
-    @include('front.templates.partials.furniture_rooms')
-@elseif($story)
+@if($story)
     @php $isFilm = ! empty($story['film']); $hero = $isFilm ? ['id' => 0, 'name' => $shop->name, 'price' => 0] : $byId[(int) $story['product']]; @endphp
     @php
         // The pictures keep their names when a film is cut again, so their address carries the time they were made:
@@ -232,7 +229,7 @@
                         @if($piece['model'])<span class="sr-tag"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['in3d'] }}</span>@endif
                         @if($piece['was'])<span class="sr-tag sr-tag-offer">{{ $t['offer'] }}</span>@endif
                     </button>
-                    <div class="sr-card-body">
+                    <div class="sr-card-body" data-no="{{ str_pad((string) $loop->iteration, 2, '0', STR_PAD_LEFT) }}">
                         <h3>{{ $piece['name'] }}</h3>
                         <p>@if($piece['size']){{ collect(['w', 'd', 'h'])->map(fn ($k) => isset($piece['size'][$k]) ? $money($piece['size'][$k]) : null)->filter()->implode(' × ') }} {{ $t['cm'] }}@elseif($piece['material']){{ $piece['material'] }}@endif</p>
                         <div class="sr-card-foot">
@@ -331,7 +328,6 @@
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
 <script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
 @if($story)<script src="{{ asset('templates/showroom/story.js').'?v='.filemtime(public_path('templates/showroom/story.js')) }}" defer></script>@endif
-@if($layout === 'home')<script src="{{ asset('templates/home/home.js').'?v='.filemtime(public_path('templates/home/home.js')) }}" defer></script>@endif
 <script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
 </body>

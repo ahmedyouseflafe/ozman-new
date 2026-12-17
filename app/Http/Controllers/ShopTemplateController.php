@@ -25,6 +25,7 @@ class ShopTemplateController extends Controller
             'heroLimitMb' => (int) floor(ShopTemplates::heroLimitKb() / 1024),
             'saved' => (array) $shop->template_options,
             'products' => $shop->products()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'main_image']),
+            'films' => ShopTemplates::films($shop, ShopTemplates::active($shop)),
         ]);
     }
 
@@ -60,6 +61,10 @@ class ShopTemplateController extends Controller
             'hero_remove' => ['nullable', 'boolean'],
             'featured' => ['nullable', 'array', 'max:'.(int) (ShopTemplates::for($shop)[ShopTemplates::active($shop)]['showcase'] ?? 4)],
             'featured.*' => ['integer', Rule::exists('products', 'id')->where('shop_id', $shop->id)],
+            'film_key' => ['nullable', 'string', Rule::in([...array_keys(ShopTemplates::films($shop, ShopTemplates::active($shop))), 'none'])],
+            'film_lines' => ['nullable', 'array', 'max:8'],
+            'film_lines.*' => ['array:ar,he,en'],
+            'film_lines.*.*' => ['nullable', 'string', 'max:60'],
         ], [
             'hero.max' => __('الصورة أو الفيديو أكبر من :max ميغا.', ['max' => (int) floor(ShopTemplates::heroLimitKb() / 1024)]),
             'hero.uploaded' => __('الصورة أو الفيديو أكبر من :max ميغا.', ['max' => (int) floor(ShopTemplates::heroLimitKb() / 1024)]),
@@ -91,6 +96,30 @@ class ShopTemplateController extends Controller
         $accent = strtolower((string) ($data['accent'] ?? ''));
         $set('accent', $accent === strtolower((string) (ShopTemplates::for($shop)[ShopTemplates::active($shop)]['accent'] ?? '')) ? null : $accent);
         $set('featured', array_values(array_unique(array_map('intval', $data['featured'] ?? []))));
+
+        // The opening film: which one (or none), and the shop's own headlines over it. The look's own film with the
+        // film's own words is stored as "nothing picked", so the shop keeps following the look if its film changes.
+        if (in_array('film', $allowed, true) && $request->has('film_key')) {
+            $films = ShopTemplates::films($shop, ShopTemplates::active($shop));
+            $key = (string) $data['film_key'];
+            $kept = (array) ($options['film']['headlines'] ?? []);
+            if (isset($films[$key])) {
+                $lines = [];
+                foreach (array_keys($films[$key]['headlines']) as $i) {
+                    $mine = array_filter(array_map(fn ($text) => trim((string) $text), (array) ($data['film_lines'][$i] ?? [])), fn ($text) => $text !== '');
+                    if ($mine) {
+                        $lines[$i] = $mine;
+                    }
+                }
+                $kept = array_filter([$key => $lines] + $kept);
+            }
+            $film = array_filter(['key' => $key === array_key_first($films) ? null : $key, 'headlines' => $kept]);
+            if ($film) {
+                $options['film'] = $film;
+            } else {
+                unset($options['film']);
+            }
+        }
 
         if (in_array('hero', $allowed, true)) {
             $old = $options['hero']['src'] ?? null;

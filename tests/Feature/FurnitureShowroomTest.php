@@ -40,14 +40,15 @@ class FurnitureShowroomTest extends TestCase
         $shop = $this->shop();
         $this->piece($shop, 'كنبة');
 
-        $this->assertSame(['classic', 'showroom', 'home'], array_keys(ShopTemplates::for($shop)));
+        $this->assertSame(['classic', 'showroom', 'luxe'], array_keys(ShopTemplates::for($shop)));
         $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('data-template="showroom"', false);
         $this->get(route('furniture.store', $shop).'?template=showroom')->assertOk()->assertSee('data-template="showroom"', false);
     }
 
     public function test_the_showroom_gives_pieces_with_a_model_a_screen_of_their_own_and_lists_every_piece(): void
     {
-        $shop = $this->shop(['template' => 'showroom', 'template_options' => ['title' => 'بيتك أحلى معنا', 'accent' => '#224466']]);
+        // With the film turned off, the pieces themselves open the page.
+        $shop = $this->shop(['template' => 'showroom', 'template_options' => ['title' => 'بيتك أحلى معنا', 'accent' => '#224466', 'film' => ['key' => 'none']]]);
         $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb', 'model_3d_size' => ['w' => 219, 'd' => 102, 'h' => 79],
             'catalog_attributes' => ['model_colors' => [['variant' => 'Navy', 'name' => 'كحلي', 'hex' => '#213a7c']]]]);
         $table = $this->piece($shop, 'طاولة قهوة');
@@ -109,35 +110,6 @@ class FurnitureShowroomTest extends TestCase
         $this->assertSame(0, Product::count());
     }
 
-    public function test_the_home_look_shows_the_shop_room_by_room_with_a_dot_on_every_piece(): void
-    {
-        $shop = $this->shop(['template' => 'home']);
-        $sofa = $this->piece($shop, 'كنبة بيج', ['price' => 2600]);
-        $table = $this->piece($shop, 'طاولة قهوة', ['price' => 540, 'discount_price' => 500]);
-        $gone = $this->piece($shop, 'قطعة موقوفة', ['is_active' => false]);
-        $shop->update(['template_options' => ['rooms' => [
-            ['name' => 'الصالون', 'image' => 'storage/shops/1/rooms/a.jpg', 'spots' => [
-                ['product' => $sofa->id, 'x' => 22, 'y' => 45], ['product' => $table->id, 'x' => 140, 'y' => 84], ['product' => $gone->id, 'x' => 50, 'y' => 50],
-            ]],
-            // A room whose pieces are all gone is not shown.
-            ['name' => 'غرفة فاضية', 'image' => 'storage/shops/1/rooms/b.jpg', 'spots' => [['product' => $gone->id, 'x' => 10, 'y' => 10]]],
-        ]]]);
-
-        $page = $this->get(route('furniture.store', $shop))->assertOk();
-        $page->assertSee('data-template="home"', false)->assertSee('id="hmRoom0"', false)->assertDontSee('id="hmRoom1"', false)
-            ->assertSee('data-spot="'.$sofa->id.'"', false)->assertSee('data-spot="'.$table->id.'"', false)->assertDontSee('data-spot="'.$gone->id.'"', false)
-            // A dot is kept inside the photo, and the room's price is its pieces' prices (the offer price where there is one).
-            ->assertSee('--x: 98%', false)->assertSee('data-take="'.$sofa->id.','.$table->id.'"', false)->assertSee('3,100');
-    }
-
-    public function test_the_home_look_without_rooms_is_a_plain_catalogue(): void
-    {
-        $shop = $this->shop(['template' => 'home']);
-        $this->piece($shop, 'طاولة قهوة');
-
-        $this->get(route('furniture.store', $shop))->assertOk()->assertSee('data-template="home"', false)->assertDontSee('hm-room', false)->assertSee('طاولة قهوة');
-    }
-
     public function test_the_room_planner_offers_only_pieces_with_a_model(): void
     {
         $shop = $this->shop(['template' => 'showroom']);
@@ -177,7 +149,7 @@ class FurnitureShowroomTest extends TestCase
     {
         $shop = $this->shop(['template' => 'showroom']);
         $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
-        $shop->update(['template_options' => ['story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [
+        $shop->update(['template_options' => ['film' => ['key' => 'none'], 'story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [
             ['from' => 0, 'bg' => '#ece6dc', 'ink' => '#1d1a16', 'title' => ['ar' => 'صُنعت|لتحضنك.', 'en' => 'Made|to hold you.']],
             ['from' => 0.8, 'bg' => '#14213f', 'ink' => '#f5efe4', 'title' => ['ar' => 'ببيتك.'], 'act' => 'room'],
         ]]]]);
@@ -191,26 +163,96 @@ class FurnitureShowroomTest extends TestCase
         $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('id="stStory"', false)->assertSee('id="srShow"', false);
     }
 
-    public function test_an_opening_film_fills_the_first_screen_and_the_pieces_story_stays_reachable(): void
+    public function test_the_showroom_opens_with_its_film_and_the_pieces_story_stays_reachable(): void
     {
         $shop = $this->shop(['template' => 'showroom']);
         $sofa = $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
-        $chapters = [['from' => 0, 'title' => ['ar' => 'كل بيت|بيبدأ فاضي.']], ['from' => 0.8, 'title' => ['ar' => 'صار بيت.'], 'act' => 'browse']];
         $shop->update(['template_options' => [
             'story' => ['base' => 'templates/showroom/story/demo-sofa/f-', 'count' => 120, 'product' => $sofa->id, 'chapters' => [['from' => 0, 'title' => ['ar' => 'صُنعت|لتحضنك.']]]],
-            'film' => ['base' => 'templates/showroom/story/demo-room/f-', 'count' => 192, 'width' => 1280, 'height' => 720,
-                'base_tall' => 'templates/showroom/story/demo-room-tall/f-', 'count_tall' => 192, 'chapters' => $chapters],
         ]]);
 
-        $this->get(route('furniture.store', $shop))->assertOk()
+        $page = $this->get(route('furniture.store', $shop))->assertOk()
             ->assertSee('class="st st-film"', false)->assertSee('data-count="192"', false)->assertSee('demo-room-tall/f-', false)
             ->assertSee('width="1280" height="720"', false)->assertSee('بيبدأ فاضي.')->assertSee('href="#srCatalog"', false)
             ->assertDontSee('صُنعت')->assertDontSee('id="srShow"', false)->assertSee('id="srCatalog"', false);
-        // Nothing is sold from the film itself.
-        $this->assertStringNotContainsString('data-add="0"', $this->get(route('furniture.store', $shop))->getContent());
+        // Nothing is sold from the film itself, and its pictures carry the time they were cut.
+        $this->assertStringNotContainsString('data-add="0"', $page->getContent());
+        $this->assertMatchesRegularExpression('/data-v="\d{6,}"/', $page->getContent());
 
         $this->get(route('furniture.store', $shop).'?open=story')->assertOk()->assertSee('صُنعت')->assertDontSee('st-film', false);
-        $this->assertFileExists(public_path('templates/showroom/story/demo-room/f-191.webp'));
-        $this->assertFileExists(public_path('templates/showroom/story/demo-room-tall/f-191.webp'));
+        foreach (config('shop_films') as $film) {
+            $this->assertFileExists(public_path($film['base'].sprintf('%03d', $film['count'] - 1).'.webp'));
+            $this->assertFileExists(public_path($film['base_tall'].sprintf('%03d', $film['count_tall'] - 1).'.webp'));
+        }
+    }
+
+    public function test_a_shop_writes_its_own_headlines_over_the_film_or_turns_the_film_off(): void
+    {
+        $shop = $this->shop(['template' => 'showroom', 'template_options' => ['film' => ['key' => 'room-born', 'headlines' => ['room-born' => [
+            0 => ['ar' => 'بيتك بيستاهل الأحلى', 'he' => '', 'en' => 'Your home deserves better'],
+        ]]]]]);
+        $this->piece($shop, 'كنبة', ['model_3d' => 'products/3d/1/sofa.glb']);
+
+        $film = ShopTemplates::film($shop);
+        $this->assertSame('بيتك بيستاهل|الأحلى', $film['chapters'][0]['title']['ar']);
+        $this->assertSame('כל בית|מתחיל ריק.', $film['chapters'][0]['title']['he']);
+        $this->assertSame('قطعة|ورا قطعة.', $film['chapters'][1]['title']['ar']);
+        $this->assertSame('browse', $film['chapters'][3]['act']);
+        $this->get(route('furniture.store', $shop))->assertOk()->assertSee('بيتك بيستاهل')->assertDontSee('بيبدأ فاضي.');
+
+        $shop->update(['template_options' => ['film' => ['key' => 'none']]]);
+        $this->assertNull(ShopTemplates::film($shop->fresh()));
+        $this->get(route('furniture.store', $shop))->assertOk()->assertDontSee('st-film', false)->assertSee('id="srShow"', false);
+    }
+
+    public function test_the_luxe_look_is_a_dark_page_that_opens_with_its_own_film(): void
+    {
+        $shop = $this->shop(['template' => 'luxe']);
+        $this->piece($shop, 'كنبة مخمل', ['model_3d' => 'products/3d/1/sofa.glb']);
+        $this->piece($shop, 'طاولة قهوة');
+
+        $this->assertSame(['night-light'], array_keys(ShopTemplates::films($shop)));
+        $this->get(route('furniture.store', $shop))->assertOk()
+            ->assertSee('data-template="luxe"', false)->assertSee('class="sr lx"', false)->assertSee('templates/luxe/luxe.css', false)
+            ->assertSee('name="color-scheme" content="dark"', false)->assertSee('class="st st-film"', false)->assertSee('night-light/f-', false)
+            ->assertSee('لحد ما')->assertDontSee('id="srShow"', false)->assertSee('كنبة مخمل')->assertSee('طاولة قهوة')->assertSee('data-no="01"', false);
+        // The owner's preview link shows it without saving anything.
+        $plain = $this->shop(['slug' => 'plain-furniture']);
+        $this->piece($plain, 'خزانة');
+        $this->get(route('furniture.store', $plain).'?template=luxe')->assertOk()->assertSee('data-template="luxe"', false);
+        $this->assertNull($plain->fresh()->template);
+    }
+
+    public function test_the_owner_picks_the_opening_film_and_writes_its_headlines_from_the_dashboard(): void
+    {
+        $shop = $this->shop(['template' => 'showroom']);
+        $this->piece($shop, 'كنبة', ['model_3d' => 'products/3d/1/sofa.glb']);
+        $owner = $shop->user;
+        $owner->forceFill(['role' => 'shop_owner', 'is_active' => true])->save();
+
+        $this->actingAs($owner)->get(route('shop-templates.index', $shop))->assertOk()
+            ->assertSee('فيلم الافتتاح')->assertSee('الغرفة بتتفرش')->assertSee('name="film_lines[0][ar]"', false)->assertSee('placeholder="كل بيت بيبدأ فاضي."', false)
+            ->assertDontSee('value="night-light"', false);
+
+        // Own words over the look's own film: only the words are stored.
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['film_key' => 'room-born',
+            'film_lines' => [0 => ['ar' => ' بيتك بيستاهل الأحلى ', 'he' => '', 'en' => ''], 3 => ['ar' => '', 'he' => '', 'en' => 'Welcome home']]])->assertRedirect();
+        $this->assertSame(['headlines' => ['room-born' => [0 => ['ar' => 'بيتك بيستاهل الأحلى'], 3 => ['en' => 'Welcome home']]]], $shop->fresh()->template_options['film']);
+        $this->get(route('furniture.store', $shop))->assertSee('بيتك بيستاهل')->assertSee('قطعة');
+
+        // Turned off: the words stay for the day it is turned on again.
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['film_key' => 'none'])->assertRedirect();
+        $this->assertSame('none', $shop->fresh()->template_options['film']['key']);
+        $this->assertArrayHasKey('room-born', $shop->fresh()->template_options['film']['headlines']);
+        $this->get(route('furniture.store', $shop))->assertDontSee('st-film', false);
+
+        // Back to the look's own film with its own words: nothing is left stored.
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['film_key' => 'room-born', 'film_lines' => []])->assertRedirect();
+        $this->assertArrayNotHasKey('film', (array) $shop->fresh()->template_options);
+
+        // A film of another look, or a made-up one, is refused; a stranger cannot touch the shop.
+        $this->actingAs($owner)->put(route('shop-templates.options', $shop), ['film_key' => 'night-light'])->assertSessionHasErrors('film_key');
+        $stranger = User::factory()->create(['role' => 'shop_owner', 'is_active' => true]);
+        $this->actingAs($stranger)->put(route('shop-templates.options', $shop), ['film_key' => 'none'])->assertForbidden();
     }
 }

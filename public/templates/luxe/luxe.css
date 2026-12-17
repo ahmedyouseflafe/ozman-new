@@ -1,0 +1,98 @@
+/*
+ * The "luxe" look of a furniture shop's page: a night gallery. It wears the showroom page's structure (same markup,
+ * basket, piece sheet and order) in dark colours and serif headlines, opens with its film, and lays the catalogue out
+ * like a magazine: one piece a row, large, numbered, the sides alternating.
+ * Loaded after showroom.css; everything here is under body.lx.
+ */
+body.lx {
+    --sr-bg: #14110e; --sr-paper: #1d1915; --sr-ink: #f4ecdf; --sr-soft: #a89c8a; --sr-line: rgba(244, 236, 223, .16);
+    --sr-display: "El Messiri", "Frank Ruhl Libre", "Cormorant Garamond", "Cairo", serif;
+    --lx-gold: var(--sr-accent);
+    background: var(--sr-bg); color: var(--sr-ink);
+}
+body.lx ::selection { background: var(--sr-accent); color: var(--sr-on-accent); }
+
+/* Top bar: thin, quiet, the shop's name in the display face. */
+.lx .sr-brand span { font-family: var(--sr-display); font-weight: 700; letter-spacing: .02em; }
+.lx .sr-nav { font-weight: 600; letter-spacing: .04em; }
+.lx .sr-basket { background: transparent; color: var(--sr-ink); box-shadow: inset 0 0 0 1px var(--sr-line); }
+.lx .sr-lang a.on { background: var(--sr-accent); color: var(--sr-on-accent); }
+
+/* Headlines: lighter weight, wider, with a gold second line. */
+.lx .st-title, .lx .sr-plain h1, .lx .sr-head h2, .lx .sr-how h2, .lx .sr-plan h2, .lx .sr-card h3, .lx .sr-sheet-words h2, .lx .sr-cart h2, .lx .sr-qr h2 { font-weight: 600; letter-spacing: 0; }
+.lx .st-kicker, .lx .sr-kicker { letter-spacing: .28em; font-weight: 600; color: var(--sr-accent); opacity: 1; }
+.lx .st-film .st-title { font-size: clamp(42px, 6.4vw, 108px); text-shadow: 0 2px 30px rgba(0, 0, 0, .55); }
+.lx .st-film .st-pin::before { height: 70%; background: linear-gradient(to bottom, rgba(12, 10, 8, .78), rgba(12, 10, 8, .34) 55%, transparent); }
+.lx .st-film .st-pin::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; z-index: 1; pointer-events: none; background: linear-gradient(to top, var(--sr-bg), transparent); }
+.lx .st-bar { background: rgba(244, 236, 223, .12); }
+
+/* Buttons: squared, outlined in gold; the filled one keeps the shop's colour. */
+.lx .sr-btn { border-radius: 4px; min-height: 50px; letter-spacing: .04em; box-shadow: none; }
+.lx .sr-btn.sr-ghost, .lx .st .sr-btn.sr-ghost { color: var(--sr-ink) !important; box-shadow: inset 0 0 0 1px var(--sr-accent); }
+.lx .sr-rooms button { border-radius: 4px; box-shadow: inset 0 0 0 1px var(--sr-line); color: var(--sr-soft); }
+.lx .sr-rooms button.on { background: transparent; color: var(--sr-ink); box-shadow: inset 0 0 0 1px var(--sr-accent); }
+
+/* Opening without a film. */
+.lx .sr-plain { min-height: 62vh; align-content: center; justify-items: center; text-align: center; padding-bottom: 80px; background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--sr-accent) 16%, transparent), transparent 62%); }
+.lx .sr-plain h1 { font: 600 clamp(44px, 7vw, 112px)/1.05 var(--sr-display); }
+.lx .sr-plain h1 span { display: block; } .lx .sr-plain h1 span + span { color: var(--sr-accent); }
+.lx .sr-plain .sr-lead { max-width: 34em; color: var(--sr-soft); }
+
+.lx .sr-promise { background: transparent; color: var(--sr-soft); border-block: 1px solid var(--sr-line); font-weight: 600; letter-spacing: .06em; }
+.lx .sr-promise span::before { color: var(--sr-accent); }
+.lx .sr-plan { border-radius: 0; background: transparent; border-block: 1px solid var(--sr-line); margin-inline: clamp(16px, 5vw, 72px); padding-inline: 0; }
+
+/* The catalogue as a magazine: one piece a row. */
+.lx .sr-catalog { padding-top: clamp(56px, 9vw, 130px); }
+.lx .sr-head { margin-bottom: clamp(36px, 6vw, 84px); padding-bottom: 22px; border-bottom: 1px solid var(--sr-line); }
+.lx .sr-grid { grid-template-columns: minmax(0, 1fr); gap: clamp(56px, 9vw, 140px); max-width: 1320px; margin-inline: auto; }
+.lx .sr-card { flex-direction: row; align-items: center; gap: clamp(22px, 5vw, 84px); border-radius: 0; background: transparent; overflow: visible; }
+.lx .sr-card:nth-child(even) { flex-direction: row-reverse; }
+.lx .sr-card:hover { transform: none; box-shadow: none; }
+.lx .sr-card-shot { flex: 0 0 58%; width: 58%; aspect-ratio: 4 / 3; background: var(--sr-paper); box-shadow: 0 40px 80px -50px #000; }
+.lx .sr-card-shot::after { content: ""; position: absolute; inset: 12px; border: 1px solid color-mix(in srgb, var(--sr-accent) 55%, transparent); pointer-events: none; opacity: 0; transition: opacity .5s, inset .5s cubic-bezier(.2, .7, .2, 1); }
+.lx .sr-card:hover .sr-card-shot::after { opacity: 1; inset: 20px; }
+.lx .sr-card-shot img { transition: scale 1.2s cubic-bezier(.2, .7, .2, 1); }
+.lx .sr-card:hover .sr-card-shot img { scale: 1.04; }
+.lx .sr-noshot { color: rgba(244, 236, 223, .12); }
+.lx .sr-tag { border-radius: 2px; background: rgba(12, 10, 8, .72); color: var(--sr-ink); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-weight: 600; letter-spacing: .04em; }
+.lx .sr-tag-offer { background: var(--sr-accent); color: var(--sr-on-accent); }
+.lx .sr-card-body { flex: 1; min-width: 0; gap: 12px; padding: 0; }
+.lx .sr-card-body::before { content: attr(data-no); font: 500 clamp(15px, 1.4vw, 19px)/1 var(--sr-display); letter-spacing: .3em; color: var(--sr-accent); }
+.lx .sr-card h3 { font-size: clamp(30px, 3.6vw, 58px); line-height: 1.08; }
+.lx .sr-card p { min-height: 0; font-size: 14px; letter-spacing: .04em; }
+.lx .sr-card-foot { margin-top: clamp(10px, 2vw, 26px); padding-top: clamp(14px, 2vw, 22px); border-top: 1px solid var(--sr-line); }
+.lx .sr-card strong { font-size: clamp(26px, 2.6vw, 38px); font-weight: 600; }
+.lx .sr-card strong s { margin-inline-start: 10px; font-size: .5em; color: var(--sr-soft); }
+.lx .sr-plus { border-radius: 4px; background: transparent !important; color: var(--sr-ink) !important; box-shadow: inset 0 0 0 1px var(--sr-accent); font-weight: 300; }
+.lx .sr-plus:hover { background: var(--sr-accent) !important; color: var(--sr-on-accent) !important; rotate: none; }
+
+/* "How it works": a cream card on the dark page reads as a printed insert. */
+.lx .sr-how { border-radius: 0; }
+.lx .sr-foot strong { font-weight: 600; }
+
+/* Layers: the piece sheet, the code, the basket. */
+.lx .sr-layer { background: rgba(6, 5, 4, .72); }
+.lx .sr-sheet, .lx .sr-qr, .lx .sr-cart { border-radius: 6px; box-shadow: 0 0 0 1px var(--sr-line), 0 60px 120px -40px #000; }
+.lx .sr-sheet-view { background: radial-gradient(circle at 50% 55%, #3a332b 0, #17130f 78%); }
+.lx .sr-stage::before, .lx .sr-show .sr-stage { background: none; }
+.lx .sr-fit input, .lx .sr-cart-fields input { background: #100d0b; color: var(--sr-ink); border-color: var(--sr-line); }
+.lx .sr-fit input::placeholder, .lx .sr-cart-fields input::placeholder { color: var(--sr-soft); }
+.lx .sr-fit p.no { color: #ff8f84; } .lx .sr-fit p.yes { color: #86d9a0; }
+.lx .sr-row img, .lx .sr-row .sr-noshot { background: #100d0b; border-radius: 4px; }
+.lx .sr-facts div { border-radius: 4px; }
+.lx .sr-swatches button { box-shadow: 0 0 0 1px var(--sr-line); }
+body.lx .oz-sa-sheet { border-radius: 6px; box-shadow: 0 24px 60px -24px #000; }
+body.lx .oz-sa-sheet-pic, body.lx .oz-sa-sheet .ph { background: #100d0b; border-radius: 4px; }
+
+@media (max-width: 860px) {
+    .lx .sr-card, .lx .sr-card:nth-child(even) { flex-direction: column; align-items: stretch; gap: 18px; }
+    .lx .sr-card-shot { flex: none; width: 100%; aspect-ratio: 4 / 3; }
+    .lx .sr-grid { gap: 64px; }
+    .lx .st-film .st-title { font-size: clamp(36px, 11vw, 60px); }
+    .lx .st-film .st-pin::before { height: 56%; }
+    .lx .sr-plain { min-height: 54vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lx .sr-card-shot img, .lx .sr-card-shot::after { transition: none; }
+}

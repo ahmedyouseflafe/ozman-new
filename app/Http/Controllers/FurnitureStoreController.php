@@ -46,14 +46,15 @@ class FurnitureStoreController extends Controller
             ->get();
 
         $template = ShopTemplates::active($shop, request());
-        if (in_array($template, ['showroom', 'home'], true)) {
+        if (in_array($template, ['showroom', 'luxe'], true)) {
             $products = $categories->flatMap(fn ($category) => $category->products)->merge($uncategorizedProducts)->unique('id')->values();
+            // The live 3D show belongs to the showroom; the luxe look opens with its film and shows the pieces below.
             $showcase = $template === 'showroom'
                 ? ShopTemplates::pieces($shop, $products, (int) config('shop_templates.furniture_appliances.showroom.showcase', 3))
                 : collect();
-            $homeRooms = $template === 'home' ? ShopTemplates::rooms($shop, $products) : collect();
+            $film = ShopTemplates::film($shop, $template);
 
-            return view('front.templates.furniture_showroom', compact('shop', 'categories', 'uncategorizedProducts', 'products', 'showcase', 'homeRooms', 'template'));
+            return view('front.templates.furniture_showroom', compact('shop', 'categories', 'uncategorizedProducts', 'products', 'showcase', 'film', 'template'));
         }
 
         return view('front.furniture_store', compact(

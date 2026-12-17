@@ -64,3 +64,20 @@ body { margin: 0; background: radial-gradient(circle at 85% 0, rgba(255, 180, 92
 .own-langs p { margin: 8px 0 0; }
 .own-lang { display: grid; gap: 8px; margin-top: 10px; }
 .own-lang b { font-size: 13px; color: var(--warm); }
+
+/* The opening film: a card per film with its last picture, then the picked film's headlines. */
+.own-films { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 10px; }
+.own-films label { position: relative; display: grid; grid-template-rows: auto 1fr; gap: 0; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; cursor: pointer; }
+.own-films label.on { border-color: var(--warm); background: rgba(255, 180, 92, 0.1); }
+.own-films input { position: absolute; inset-inline-start: 10px; top: 10px; width: 18px; height: 18px; accent-color: #ff9a3c; z-index: 1; }
+.own-films img, .own-films label > i { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: grid; place-items: center; background: rgba(0, 0, 0, 0.3); font-size: 34px; color: var(--muted); }
+.own-films span { display: grid; gap: 4px; padding: 10px 12px 12px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.own-films span b { font-size: 14px; color: inherit; filter: brightness(1.6); }
+.own-film-lines { display: grid; gap: 8px; margin-top: 16px; }
+.own-film-lines[hidden] { display: none; }
+.own-film-line { display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.own-film-line em { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); font-style: normal; font-weight: 800; font-size: 12px; }
+@media (max-width: 720px) {
+    .own-film-line { grid-template-columns: 28px minmax(0, 1fr); }
+    .own-film-line input { grid-column: 2; }
+}

@@ -126,6 +126,46 @@
                     </fieldset>
                 @endif
 
+                @if(in_array('film', $options, true) && $films !== [])
+                    @php
+                        $filmSaved = (string) ($saved['film']['key'] ?? '');
+                        $filmNow = $filmSaved === 'none' ? 'none' : (isset($films[$filmSaved]) ? $filmSaved : array_key_first($films));
+                    @endphp
+                    <fieldset data-own-film>
+                        <legend><i class="ti ti-movie"></i> {{ __('فيلم الافتتاح') }}</legend>
+                        <small>{{ __('فيديو قصير بيملّي أول الصفحة والزبون بيمشّيه بإصبعه وهو نازل. هو افتتاحية بس: البيع بيبدأ من القطع اللي تحته.') }}</small>
+                        <div class="own-films">
+                            @foreach($films as $key => $film)
+                                <label @class(['on' => $filmNow === $key])>
+                                    <input type="radio" name="film_key" value="{{ $key }}" @checked($filmNow === $key)>
+                                    <img src="{{ asset($film['poster']).'?v='.@filemtime(public_path($film['poster'])) }}" alt="" loading="lazy">
+                                    <span><b>{{ __($film['name']) }}</b>{{ __($film['blurb']) }}</span>
+                                </label>
+                            @endforeach
+                            <label @class(['none', 'on' => $filmNow === 'none'])>
+                                <input type="radio" name="film_key" value="none" @checked($filmNow === 'none')>
+                                <i class="ti ti-movie-off"></i>
+                                <span><b>{{ __('بدون فيلم') }}</b>{{ $shop->catalog_type === 'furniture_appliances' && $current === 'showroom' ? __('القطع المجسّمة هي اللي بتفتح الصفحة.') : __('الصفحة بتفتح بعنوانك وجملتك الترحيبية.') }}</span>
+                            </label>
+                        </div>
+                        @foreach($films as $key => $film)
+                            @php $mine = (array) ($saved['film']['headlines'][$key] ?? []); @endphp
+                            <div class="own-film-lines" data-film-lines="{{ $key }}" @if($filmNow !== $key) hidden @endif>
+                                <b>{{ __('عناوين الفيلم') }}</b>
+                                <small>{{ __('أربع عناوين بتطلع ورا بعض فوق الفيلم. اللي بتتركه فاضي بيضل عنوان الفيلم الأصلي (المكتوب بالرمادي).') }}</small>
+                                @foreach($film['headlines'] as $i => $line)
+                                    <div class="own-film-line">
+                                        <em>{{ $i + 1 }}</em>
+                                        <input type="text" maxlength="60" name="film_lines[{{ $i }}][ar]" value="{{ old('film_lines.'.$i.'.ar', $mine[$i]['ar'] ?? '') }}" placeholder="{{ str_replace('|', ' ', $line['ar']) }}" @disabled($filmNow !== $key)>
+                                        <input type="text" maxlength="60" name="film_lines[{{ $i }}][he]" dir="rtl" lang="he" value="{{ old('film_lines.'.$i.'.he', $mine[$i]['he'] ?? '') }}" placeholder="{{ str_replace('|', ' ', $line['he']) }}" aria-label="עברית" @disabled($filmNow !== $key)>
+                                        <input type="text" maxlength="60" name="film_lines[{{ $i }}][en]" dir="ltr" lang="en" value="{{ old('film_lines.'.$i.'.en', $mine[$i]['en'] ?? '') }}" placeholder="{{ str_replace('|', ' ', $line['en']) }}" aria-label="English" @disabled($filmNow !== $key)>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endforeach
+                    </fieldset>
+                @endif
+
                 @if(in_array('accent', $options, true))
                     <fieldset>
                         <legend><i class="ti ti-palette"></i> {{ __('اللون الأساسي') }}</legend>
@@ -183,6 +223,17 @@
                         const tooBig = file && file.size > Number(hero.dataset.maxMb) * 1024 * 1024;
                         hero.setCustomValidity(tooBig ? hero.dataset.tooBig : '');
                         if (tooBig) hero.reportValidity();
+                    });
+                    // The headlines shown (and sent) are the picked film's.
+                    const film = document.querySelector('[data-own-film]');
+                    film?.addEventListener('change', (event) => {
+                        if (event.target.name !== 'film_key') return;
+                        film.querySelectorAll('.own-films label').forEach((label) => label.classList.toggle('on', label.querySelector('input').checked));
+                        film.querySelectorAll('[data-film-lines]').forEach((box) => {
+                            const on = box.dataset.filmLines === event.target.value;
+                            box.hidden = !on;
+                            box.querySelectorAll('input').forEach((field) => { field.disabled = !on; });
+                        });
                     });
                     const meals = document.querySelector('[data-own-meals]');
                     meals?.addEventListener('change', (event) => {

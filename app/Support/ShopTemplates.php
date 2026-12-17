@@ -86,22 +86,59 @@ class ShopTemplates
     }
 
     /**
-     * The shop's rooms for the "home" look: a photo of each room and the pieces in it, each marked where it stands
-     * (x and y in % of the photo). Only pieces the shop still sells are kept; a room left without pieces is dropped.
+     * The opening films a look of this shop can wear (config/shop_films.php), the look's own first.
      *
-     * @param  Collection<int, Product>  $products
-     * @return Collection<int, array{name: string, image: string, spots: Collection}>
+     * @return array<string, array<string, mixed>>
      */
-    public static function rooms(Shop $shop, Collection $products): Collection
+    public static function films(Shop $shop, ?string $template = null): array
     {
-        $byId = $products->keyBy('id');
+        $template ??= self::active($shop);
 
-        return collect((array) data_get($shop->template_options, 'rooms', []))->map(function ($room) use ($byId) {
-            $spots = collect((array) ($room['spots'] ?? []))->filter(fn ($spot) => is_array($spot) && $byId->has((int) ($spot['product'] ?? 0)))
-                ->map(fn ($spot) => ['product' => $byId[(int) $spot['product']], 'x' => max(2, min(98, (float) ($spot['x'] ?? 50))), 'y' => max(4, min(96, (float) ($spot['y'] ?? 50)))])->values();
+        return array_filter((array) config('shop_films', []), fn ($film) => ($film['catalog'] ?? null) === $shop->catalog_type
+            && in_array($template, (array) ($film['templates'] ?? []), true) && is_file(public_path(($film['base'] ?? '').'000.webp')));
+    }
 
-            return ['name' => (string) ($room['name'] ?? ''), 'image' => (string) ($room['image'] ?? ''), 'spots' => $spots];
-        })->filter(fn ($room) => $room['image'] !== '' && $room['spots']->isNotEmpty())->values();
+    /**
+     * The film that opens the shop's page in this look, ready to draw, or null: the one the shop picked, else the
+     * look's own; none when the shop turned it off or the look has no film. The shop's own headlines lie over the
+     * film's (each of the film's moments keeps its place; only the words change).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function film(Shop $shop, ?string $template = null): ?array
+    {
+        $template ??= self::active($shop);
+        if (! in_array('film', self::options($shop, $template), true)) {
+            return null;
+        }
+        $films = self::films($shop, $template);
+        $picked = data_get($shop->template_options, 'film.key');
+        if ($picked === 'none' || ! $films) {
+            return null;
+        }
+        $key = is_string($picked) && isset($films[$picked]) ? $picked : array_key_first($films);
+        $film = $films[$key];
+        $own = (array) data_get($shop->template_options, 'film.headlines.'.$key, []);
+        $last = count($film['headlines']) - 1;
+        $tone = (array) ($film['tone'] ?? []);
+
+        return [
+            'film' => true, 'key' => $key, 'base' => $film['base'], 'count' => (int) $film['count'],
+            'width' => (int) ($film['width'] ?? 1280), 'height' => (int) ($film['height'] ?? 720),
+            'base_tall' => $film['base_tall'] ?? null, 'count_tall' => (int) ($film['count_tall'] ?? $film['count']),
+            'chapters' => collect($film['headlines'])->values()->map(function ($line, $i) use ($own, $last, $tone, $shop) {
+                $title = [];
+                foreach (['ar', 'he', 'en'] as $lang) {
+                    $mine = trim((string) ($own[$i][$lang] ?? ''));
+                    // The owner writes a headline on one line; it is laid over two like the film's own.
+                    $title[$lang] = $mine !== '' ? implode('|', array_filter(self::twoLines($mine), fn ($part) => $part !== '')) : $line[$lang];
+                }
+
+                return $tone + ['from' => (float) $line['from'], 'title' => $title]
+                    + ($i === 0 ? ['kicker' => ['ar' => $shop->name, 'he' => $shop->name, 'en' => $shop->name]] : [])
+                    + ($i === $last ? ['act' => 'browse'] : []);
+            })->all(),
+        ];
     }
 
     /** What the shop can make its own in the look it wears now: the option names of config/shop_templates.php. */

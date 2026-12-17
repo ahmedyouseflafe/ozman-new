@@ -228,7 +228,7 @@
             : mountPrompt());
         // A look with a showcase at the top is seen first: the prompt waits until the visitor is past it.
         const afterShowcase = () => window.setTimeout(mountWhenFree, 1200);
-        if (document.querySelector('#nxShow, #srShow, .hm-hero, #stStory') && !window.OzmanShowcasePassed) window.addEventListener('ozman:showcase-passed', afterShowcase, { once: true });
+        if (document.querySelector('#nxShow, #srShow, #stStory') && !window.OzmanShowcasePassed) window.addEventListener('ozman:showcase-passed', afterShowcase, { once: true });
         else window.setTimeout(mountWhenFree, Number(config.promptDelayMs ?? 6000));
     };
 

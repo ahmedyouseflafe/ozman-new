@@ -38,14 +38,15 @@ return [
             'ground' => '#ebe5db',
             // How many pieces get a screen of their own at the top (the ones with a 3D model).
             'showcase' => 3,
-            'options' => ['title', 'tagline', 'accent', 'featured'],
+            'options' => ['title', 'tagline', 'accent', 'featured', 'film'],
         ],
-        'home' => [
-            'name' => 'البيت',
-            'blurb' => 'المحل غرفة غرفة: صورة لكل غرفة وعليها نقاط، الزبون بيكبس النقطة وبيشوف القطعة وسعرها، أو بياخد الغرفة كاملة بكبسة.',
-            'accent' => '#4f6243',
-            'ground' => '#f2efe8',
-            'options' => ['title', 'tagline', 'accent'],
+        'luxe' => [
+            'name' => 'الفاخر',
+            'blurb' => 'معرض ليلي غامق وفخم: فيلم بيفتح الصفحة والضو بيكشف القطع، وبعده القطع وحدة وحدة بصور كبيرة زي المجلة.',
+            'accent' => '#c9a15c',
+            'ground' => '#14110e',
+            'showcase' => 3,
+            'options' => ['title', 'tagline', 'accent', 'film'],
         ],
     ],
 ];
