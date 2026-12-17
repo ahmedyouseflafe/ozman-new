@@ -116,7 +116,7 @@
     <section @class(['st', 'st-film' => $isFilm]) id="stStory" data-base="{{ asset($story['base']) }}" data-count="{{ (int) $story['count'] }}" data-v="{{ $cutAt($story['base']) }}"
         @if($isFilm) data-w="{{ (int) ($story['width'] ?? 1280) }}" data-h="{{ (int) ($story['height'] ?? 720) }}"
             @if(filled($story['base_tall'] ?? null)) data-base-tall="{{ asset($story['base_tall']) }}" data-v-tall="{{ $cutAt($story['base_tall']) }}" data-count-tall="{{ (int) ($story['count_tall'] ?? $story['count']) }}" @endif @endif
-        style="--st-n: {{ count($story['chapters']) }}" aria-label="{{ $hero['name'] }}">
+        style="--st-n: {{ count($story['chapters']) }};@if($isFilm) --st-r: {{ round(($story['width'] ?? 1280) / max(1, $story['height'] ?? 720), 4) }};@endif" aria-label="{{ $hero['name'] }}">
         <div class="st-pin">
             <canvas class="st-canvas" id="stCanvas" width="{{ $isFilm ? (int) ($story['width'] ?? 1280) : 800 }}" height="{{ $isFilm ? (int) ($story['height'] ?? 720) : 800 }}" role="img" aria-label="{{ $hero['name'] }}"></canvas>
             <div class="st-words">

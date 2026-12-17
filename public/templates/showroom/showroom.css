@@ -270,7 +270,12 @@ body.sr { transition: background-color .7s ease; }
 .st-hint { color: var(--sr-ink); opacity: .6; } .st.is-moving .st-hint { opacity: 0; }
 /* An opening film: the pictures fill the whole first screen and the headline sits over the wall above the furniture. */
 .st-film .st-pin, [dir="ltr"] .st-film .st-pin { display: block; padding: 0; }
-.st-film .st-canvas { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; aspect-ratio: auto; object-fit: cover; object-position: 50% 62%; }
+/* The wide cut is always shown whole, never cropped to fill: as large as fits under the bar, standing on the bottom of
+   the screen, its edges fading into the page's colour where the screen is wider or taller than the film. (Filling the
+   screen cut a fifth off a wide laptop screen.) The tall cut, for upright phones, fills the screen. */
+.st-film .st-canvas { position: absolute; inset: auto auto 0 50%; translate: -50% 0; width: min(100vw, calc((100vh - var(--sr-bar)) * var(--st-r, 1.7778))); width: min(100vw, calc((100svh - var(--sr-bar)) * var(--st-r, 1.7778))); height: auto; max-width: none; aspect-ratio: auto;
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 9%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 9%); mask-composite: intersect; }
+.st-film.st-tall .st-canvas { inset: 0; translate: none; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; -webkit-mask-image: none; mask-image: none; }
 .st-film .st-pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 62%; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, color-mix(in srgb, var(--sr-bg) 82%, transparent), color-mix(in srgb, var(--sr-bg) 46%, transparent) 55%, transparent); }
 .st-film .st-words { position: absolute; z-index: 2; inset: calc(var(--sr-bar) + 3.5vh) 0 auto; height: 44vh; min-height: 0; margin-inline: auto; width: min(92vw, 1100px); text-align: center; }
 .st-film .st-ch { justify-content: flex-start; align-items: center; gap: 10px; }
@@ -288,7 +293,6 @@ body.sr { transition: background-color .7s ease; }
     .st-text { font-size: 14px; }
     .st-hint { display: none; }
     .st-film .st-pin, [dir="ltr"] .st-film .st-pin { display: block; padding: 0; }
-    .st-film .st-canvas { width: 100%; height: 100%; object-position: 50% 50%; }
     .st-film .st-words { inset: calc(var(--sr-bar) + 2vh) 0 auto; height: 34vh; width: 92vw; }
     .st-film .st-pin::before { height: 48%; }
     .st-film .st-title { font-size: clamp(40px, 12.5vw, 68px); }
