@@ -72,7 +72,7 @@ body.lx ::selection { background: var(--sr-accent); color: var(--sr-on-accent); 
 .lx .sr-card:hover { transform: none; box-shadow: none; }
 /* The others step back when one piece is looked at. */
 @media (hover: hover) { .lx-rail:hover .sr-card:not(:hover) { opacity: .42; } }
-.lx .sr-card-shot { aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse 66% 56% at 50% 52%, #fff4de 0, #ecd9b6 34%, #7b6850 62%, #2a231c 84%, var(--sr-bg) 100%); transition: filter .4s; }
+.lx .sr-card-shot { aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse 50% 50% at 50% 52%, #fff4de 0, #ecd9b6 42%, #7b6850 72%, #2a231c 90%, var(--sr-bg) 100%); transition: filter .4s; }
 .lx .sr-card-shot::before { content: ""; position: absolute; inset: auto 16% 9%; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sr-accent) 80%, transparent), transparent); opacity: 0; transition: opacity .4s, inset .5s cubic-bezier(.2, .7, .2, 1); }
 .lx .sr-card:hover .sr-card-shot { filter: brightness(1.12); }
 .lx .sr-card:hover .sr-card-shot::before { opacity: 1; inset-inline: 8%; }
