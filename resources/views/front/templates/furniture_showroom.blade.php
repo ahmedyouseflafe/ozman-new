@@ -241,6 +241,8 @@
                     <header class="lx-hall-head">
                         @if($hall['name'] !== '')<h3>{{ $hall['name'] }}</h3>@endif
                         <span>{{ $hall['pieces']->count() }}</span>
+                        @php $seeAll = match ($locale) { 'he' => ['הצג הכול', 'פחות'], 'en' => ['See all', 'Less'], default => ['شوف الكل', 'أقل'] }; @endphp
+                        <button type="button" class="lx-all" data-hall-all data-more="{{ $seeAll[0] }}" data-less="{{ $seeAll[1] }}" aria-expanded="false">{{ $seeAll[0] }}</button>
                         <div class="lx-arrows" aria-hidden="true"><button type="button" data-rail="-1" tabindex="-1">‹</button><button type="button" data-rail="1" tabindex="-1">›</button></div>
                     </header>
                     <div class="lx-rail">

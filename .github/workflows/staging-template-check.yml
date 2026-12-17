@@ -1,0 +1,31 @@
+# Walks the owner's "شكل المحل" page for the demo furniture shop on staging the way its owner would (no sign-in
+# needed), checks customers see the change, and puts the shop back as it was. Prints ok / FAIL lines only.
+name: Staging template check
+
+on:
+  workflow_dispatch:
+    inputs:
+      shop:
+        description: "Shop slug"
+        default: "demo-furniture"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check the owner's template page on staging
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          SHOP: ${{ inputs.shop }}
+          HOST: 82.198.227.221
+          PORT: 65002
+          USER_NAME: u379351114
+        run: |
+          set -e
+          S="$(printf '%s' "$SHOP" | tr -cd 'a-z0-9-')"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' | sed '/^[[:space:]]*$/d' > ~/.ssh/staging_key
+          chmod 600 ~/.ssh/staging_key
+          ssh-keyscan -p "$PORT" "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -i ~/.ssh/staging_key -o IdentitiesOnly=yes -p "$PORT" "$USER_NAME@$HOST" "cd ~/staging-app && php artisan ozman:template-check --shop='$S'"
