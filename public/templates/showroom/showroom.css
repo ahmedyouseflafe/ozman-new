@@ -231,6 +231,25 @@ body.sr .oz-sa-sheet-act a { border: 1.5px solid var(--sr-ink); color: var(--sr-
 body.sr .oz-sa-sheet-x { color: var(--sr-soft); }
 /* The offers prompt waits its turn: not over the show, and not over an open piece, code or basket. */
 body.sr-locked .offer-push-sheet, body.sr-in-show .offer-push-sheet { visibility: hidden; }
+/* The offers prompt is a slim bar on these pages, in the page's own colours: it asks without covering the pieces.
+   One line (bell, title, "turn on", close); its longer words and second button are dropped, the close does the same. */
+body.sr .offer-push-sheet { inset-inline: 12px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+body.sr .offer-push-card { width: auto; max-width: min(100%, 470px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 0 8px; padding: 7px 8px; border: 1px solid var(--sr-line); border-radius: 16px; background: var(--sr-paper); color: var(--sr-ink); box-shadow: 0 14px 34px -16px rgba(0, 0, 0, .55); }
+body.sr .offer-push-row { display: contents; }
+body.sr .offer-push-icon { order: 0; width: 34px; height: 34px; border-radius: 11px; background: color-mix(in srgb, var(--sr-accent) 16%, transparent); font-size: 16px; }
+body.sr .offer-push-row > div:nth-child(2) { order: 1; min-width: 0; }
+body.sr .offer-push-card strong { font-size: 13.5px; font-weight: 800; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.sr .offer-push-row p, body.sr .offer-push-actions [data-offer-push-skip] { display: none; }
+body.sr .offer-push-actions { order: 2; display: block; margin: 0; }
+body.sr .offer-push-actions [data-offer-push-enable] { min-height: 38px; padding: 0 16px; border-radius: 11px; background: var(--sr-accent); color: var(--sr-on-accent); font-size: 13px; white-space: nowrap; }
+body.sr .offer-push-close { order: 3; width: 34px; height: 34px; margin: 0; color: var(--sr-soft); }
+body.sr .offer-push-status, body.sr .offer-push-help { grid-column: 1 / -1; order: 4; color: var(--sr-soft) !important; }
+@media (max-width: 860px) {
+    /* On a phone it keeps to the side away from the floating buttons. */
+    body.sr .offer-push-sheet { inset-inline: auto; left: 10px; right: 74px; justify-content: flex-start; direction: ltr; }
+    body.sr .offer-push-card { direction: rtl; }
+    body.sr .offer-push-actions [data-offer-push-enable] { padding: 0 12px; }
+}
 
 /* A piece's story: pictures of it drawn ahead, played by the scroll; the page's colour and a giant headline change chapter by chapter. */
 body.sr { transition: background-color .7s ease; }
