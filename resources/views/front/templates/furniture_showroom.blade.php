@@ -211,35 +211,48 @@
     </section>
 @endif
 
+    @php
+        // One piece in the catalogue: its picture (opens its sheet), name, measures, price and the "+" of the basket.
+        $card = function (array $piece) use ($t, $money) {
+            $measures = $piece['size'] ? collect(['w', 'd', 'h'])->map(fn ($k) => isset($piece['size'][$k]) ? $money($piece['size'][$k]) : null)->filter()->implode(' × ').' '.$t['cm'] : ($piece['material'] ?? '');
+
+            return view('front.templates.partials.furniture_card', ['piece' => $piece, 't' => $t, 'money' => $money, 'measures' => $measures])->render();
+        };
+    @endphp
     <section class="sr-catalog" id="srCatalog">
         <header class="sr-head">
             <h2>{{ $t['catalogue'] }}</h2>
-            @if($rooms->count() > 1)
+            @if($rooms->count() > 1 && $layout !== 'luxe')
                 <div class="sr-rooms" role="tablist">
                     <button type="button" class="on" data-room="all">{{ $t['all'] }}</button>
                     @foreach($rooms as $room)<button type="button" data-room="{{ $room->id }}">{{ $room->localized('name') }}</button>@endforeach
                 </div>
             @endif
         </header>
-        <div class="sr-grid">
-            @foreach($pieces as $piece)
-                <article class="sr-card" data-room="{{ $piece['room'] }}">
-                    <button class="sr-card-shot" type="button" data-open="{{ $piece['id'] }}" aria-label="{{ $piece['name'] }}">
-                        @if($piece['image'])<img src="{{ $piece['image'] }}" alt="" loading="lazy">@else<span class="sr-noshot" aria-hidden="true">{{ mb_substr($piece['name'], 0, 1) }}</span>@endif
-                        @if($piece['model'])<span class="sr-tag"><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['in3d'] }}</span>@endif
-                        @if($piece['was'])<span class="sr-tag sr-tag-offer">{{ $t['offer'] }}</span>@endif
-                    </button>
-                    <div class="sr-card-body">
-                        <h3>{{ $piece['name'] }}</h3>
-                        <p>@if($piece['size']){{ collect(['w', 'd', 'h'])->map(fn ($k) => isset($piece['size'][$k]) ? $money($piece['size'][$k]) : null)->filter()->implode(' × ') }} {{ $t['cm'] }}@elseif($piece['material']){{ $piece['material'] }}@endif</p>
-                        <div class="sr-card-foot">
-                            <strong>{{ $money($piece['price']) }} <small>₪</small>@if($piece['was'])<s>{{ $money($piece['was']) }}</s>@endif</strong>
-                            <button type="button" class="sr-plus" data-add="{{ $piece['id'] }}" aria-label="{{ $t['add'] }}: {{ $piece['name'] }}">+</button>
-                        </div>
+        @if($layout === 'luxe')
+            {{-- The gallery hall: each room is one row that slides sideways, every piece standing under its own light. --}}
+            @php
+                $halls = $rooms->map(fn ($room) => ['name' => $room->localized('name'), 'pieces' => $pieces->where('room', $room->id)->values()])
+                    ->push(['name' => $rooms->isEmpty() ? '' : $t['all'], 'pieces' => $pieces->reject(fn ($p) => $rooms->contains('id', $p['room']))->values()])
+                    ->filter(fn ($hall) => $hall['pieces']->isNotEmpty())->values();
+            @endphp
+            @foreach($halls as $hall)
+                <section class="lx-hall">
+                    <header class="lx-hall-head">
+                        @if($hall['name'] !== '')<h3>{{ $hall['name'] }}</h3>@endif
+                        <span>{{ $hall['pieces']->count() }}</span>
+                        <div class="lx-arrows" aria-hidden="true"><button type="button" data-rail="-1" tabindex="-1">‹</button><button type="button" data-rail="1" tabindex="-1">›</button></div>
+                    </header>
+                    <div class="lx-rail">
+                        @foreach($hall['pieces'] as $piece){!! $card($piece) !!}@endforeach
                     </div>
-                </article>
+                </section>
             @endforeach
-        </div>
+        @else
+            <div class="sr-grid">
+                @foreach($pieces as $piece){!! $card($piece) !!}@endforeach
+            </div>
+        @endif
     </section>
 
 @if($arPiece)
@@ -328,6 +341,7 @@
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
 <script src="{{ asset($js).'?v='.filemtime(public_path($js)) }}" defer></script>
 @if($story)<script src="{{ asset('templates/showroom/story.js').'?v='.filemtime(public_path('templates/showroom/story.js')) }}" defer></script>@endif
+@if($layout === 'luxe')<script src="{{ asset('templates/luxe/luxe.js').'?v='.filemtime(public_path('templates/luxe/luxe.js')) }}" defer></script>@endif
 <script src="{{ asset('ar-pin.js').'?v='.filemtime(public_path('ar-pin.js')) }}" defer></script>
 @include('front.partials.page_share', ['title' => $shop->name, 'url' => $shop->publicUrl()])
 </body>
