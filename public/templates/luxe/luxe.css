@@ -76,7 +76,7 @@ body.lx ::selection { background: var(--sr-accent); color: var(--sr-on-accent); 
 .lx .sr-card:hover .sr-tag, .lx .sr-tag-offer { opacity: 1; }
 .lx .sr-tag-offer { inset: 8px 8px auto auto; background: var(--sr-accent); color: var(--sr-on-accent); }
 .lx .sr-card-body { gap: 2px; padding: 4px 12px 0; text-align: center; }
-.lx .sr-card h3 { font-size: clamp(16px, 1.3vw, 19px); font-weight: 500; line-height: 1.35; }
+.lx .sr-card h3 { font-size: clamp(16px, 1.3vw, 19px); font-weight: 500; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lx .sr-card p { min-height: 0; font-size: 12px; opacity: .8; }
 .lx .sr-card-foot { justify-content: center; gap: 12px; margin-top: 6px; }
 .lx .sr-card strong { font: 500 clamp(16px, 1.3vw, 19px)/1 "Cairo", system-ui, sans-serif; color: var(--sr-accent); }
