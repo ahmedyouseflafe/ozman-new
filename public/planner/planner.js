@@ -26,7 +26,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#ebe5db');
+scene.background = new THREE.Color('#f1eee8');
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 80);
 
 // Soft light from every side, made from a tiny lit room (so cloth and wood show their shine without a big picture file).
@@ -62,8 +62,9 @@ scene.add(stage);
 const label = (text) => {
     const c = document.createElement('canvas'); c.width = 256; c.height = 96;
     const g = c.getContext('2d');
-    g.fillStyle = '#1d1a16'; g.beginPath(); g.roundRect(8, 16, 240, 64, 32); g.fill();
-    g.fillStyle = '#f7f3ec'; g.font = '700 38px Cairo, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 50);
+    g.fillStyle = 'rgba(255, 255, 255, .94)'; g.beginPath(); g.roundRect(24, 22, 208, 52, 26); g.fill();
+    g.strokeStyle = 'rgba(27, 26, 24, .16)'; g.lineWidth = 2; g.stroke();
+    g.fillStyle = '#1b1a18'; g.font = '700 30px Cairo, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 50);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
     s.scale.set(0.8, 0.3, 1); s.renderOrder = 5;
@@ -130,10 +131,16 @@ const resize = () => {
     camera.aspect = w / h;
     // A tall phone screen sees less across: stand further back there.
     camera.fov = w < h ? 52 : 38;
-    const dock = document.querySelector('.pl-dock').offsetHeight;
+    // The pieces' panel covers a side of a wide screen or the bottom of a phone: the room is drawn in the middle of
+    // what is left.
+    const side = $('plSide').getBoundingClientRect();
+    const beside = side.height > h * 0.8;
+    const dock = beside ? 0 : side.height;
     document.body.style.setProperty('--dock', dock + 'px');
-    // The tray covers the bottom of the screen: the room is drawn in the middle of what is left above it.
-    camera.setViewOffset(w, h, 0, Math.round(dock * 0.45), w, h);
+    document.body.style.setProperty('--side', (beside ? side.width : 0) + 'px');
+    document.body.classList.toggle('pl-beside', beside);
+    document.body.classList.toggle('pl-beside-left', beside && side.left < w / 2);
+    camera.setViewOffset(w, h, beside ? Math.round(side.width / 2) * (side.left < w / 2 ? -1 : 1) : 0, beside ? 0 : Math.round(dock * 0.42), w, h);
     camera.updateProjectionMatrix();
     stand();
     draw();
@@ -354,13 +361,21 @@ const lift = (e) => {
 canvas.addEventListener('pointerup', lift);
 canvas.addEventListener('pointercancel', lift);
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); view.reach = Math.max(2.5, Math.min(40, view.reach * (1 + e.deltaY * 0.001))); draw(true); }, { passive: false });
-$('plTop').onclick = () => {
-    const top = !$('plTop').classList.contains('on');
-    $('plTop').classList.toggle('on', top);
-    $('plTop').textContent = top ? $('plTop').dataset.side : $('plTop').dataset.top;
+const lookFrom = (top) => {
+    $('plTop').classList.toggle('on', top); $('plView3d').classList.toggle('on', !top);
     view.goTilt = top ? 0.05 : 0.95;
     draw();
 };
+$('plTop').onclick = () => lookFrom(true);
+$('plView3d').onclick = () => lookFrom(false);
+// The pieces of one section at a time.
+$('plChips')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-section]');
+    if (!chip) return;
+    [...$('plChips').children].forEach((c) => c.classList.toggle('on', c === chip));
+    document.querySelectorAll('.pl-piece').forEach((piece) => { piece.hidden = chip.dataset.section !== '' && piece.dataset.section !== chip.dataset.section; });
+    $('plTray').scrollTo({ top: 0, left: 0 });
+});
 
 /* ---- the tray, the total, the order ---- */
 let toastTimer;
