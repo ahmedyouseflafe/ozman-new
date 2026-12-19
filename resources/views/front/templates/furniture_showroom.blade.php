@@ -140,7 +140,12 @@
                 @endforeach
             </div>
             <div class="st-bar" aria-hidden="true"><i id="stBarFill"></i></div>
-            <p class="sr-hint st-hint" aria-hidden="true"><i></i>{{ match ($locale) { 'he' => 'גללו', 'en' => 'Scroll', default => 'انزل' } }}</p>
+            {{-- A hand that shows the way: people stopped here not knowing the page continues below. --}}
+            <p class="st-hand" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 14a8 8 0 0 1-8 8"/><path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1"/><path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10"/><path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+                <span class="st-hand-wheel">{{ match ($locale) { 'he' => 'גללו למטה כדי לראות את הפריטים', 'en' => 'Scroll down to see the pieces', default => 'انزل لتحت لتشوف القطع' } }}</span>
+                <span class="st-hand-touch">{{ match ($locale) { 'he' => 'החליקו למעלה כדי לראות את הפריטים', 'en' => 'Swipe up to see the pieces', default => 'اسحب لفوق لتشوف القطع' } }}</span>
+            </p>
         </div>
     </section>
     <section class="sr-promise" aria-hidden="true">@foreach($t['promise'] as $line)<span>{{ $line }}</span>@endforeach</section>

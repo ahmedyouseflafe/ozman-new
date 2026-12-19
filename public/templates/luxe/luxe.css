@@ -68,14 +68,22 @@ body.lx ::selection { background: var(--sr-accent); color: var(--sr-on-accent); 
 .lx-hall.is-open .lx-arrows { visibility: hidden; }
 .lx-rail { display: flex; gap: clamp(4px, 1vw, 14px); padding: 6px clamp(16px, 5vw, 72px) 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding-inline: clamp(16px, 5vw, 72px); -webkit-overflow-scrolling: touch; }
 .lx-rail::-webkit-scrollbar { display: none; }
-.lx .sr-card { flex: none; width: clamp(190px, 19vw, 268px); border-radius: 0; background: transparent; overflow: visible; scroll-snap-align: start; transition: opacity .35s; }
+.lx .sr-card { flex: none; width: clamp(190px, 19vw, 268px); border-radius: 0; background: transparent; overflow: visible; scroll-snap-align: start; transition: translate .5s cubic-bezier(.2, .7, .2, 1); }
 .lx .sr-card:hover { transform: none; box-shadow: none; }
-/* The others step back when one piece is looked at. */
-@media (hover: hover) { .lx-rail:hover .sr-card:not(:hover) { opacity: .42; } }
-.lx .sr-card-shot { aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse 50% 50% at 50% 52%, #fff4de 0, #ecd9b6 42%, #7b6850 72%, #2a231c 90%, var(--sr-bg) 100%); transition: filter .4s; }
-.lx .sr-card-shot::before { content: ""; position: absolute; inset: auto 16% 9%; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sr-accent) 80%, transparent), transparent); opacity: 0; transition: opacity .4s, inset .5s cubic-bezier(.2, .7, .2, 1); }
-.lx .sr-card:hover .sr-card-shot { filter: brightness(1.12); }
-.lx .sr-card:hover .sr-card-shot::before { opacity: 1; inset-inline: 8%; }
+/* Every piece is fully lit all the time: a wide pool of warm light that still ends in the dark at the picture's
+   sides, a beam falling on it from above, and a gold line of floor under it. The piece looked at rises a little and
+   its light warms; the others keep their light. */
+.lx .sr-card-shot { aspect-ratio: 4 / 5; overflow: hidden; isolation: isolate; background: radial-gradient(ellipse 50% 50% at 50% 52%, #fff7e6 0, #f8ead0 48%, #c4ab84 70%, #46392d 86%, var(--sr-bg) 97%); transition: filter .45s; }
+.lx .sr-card-shot::before { content: ""; position: absolute; z-index: 2; inset: auto 14% 8%; height: 1px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sr-accent) 85%, transparent), transparent); opacity: .55; transition: opacity .4s, inset .5s cubic-bezier(.2, .7, .2, 1); }
+.lx .sr-card-shot::after { content: ""; position: absolute; z-index: 2; inset: 0; pointer-events: none; background: conic-gradient(from 158deg at 50% -6%, transparent 0, rgba(255, 238, 205, .2) 11deg, rgba(255, 238, 205, .26) 22deg, rgba(255, 238, 205, .2) 33deg, transparent 44deg); -webkit-mask-image: linear-gradient(to bottom, #000, #000 18%, transparent 58%); mask-image: linear-gradient(to bottom, #000, #000 18%, transparent 58%); mix-blend-mode: screen; opacity: .6; transition: opacity .45s; }
+@media (hover: hover) {
+    .lx .sr-card:hover { translate: 0 -8px; }
+    .lx .sr-card:hover .sr-card-shot { filter: brightness(1.07) saturate(1.06); }
+    .lx .sr-card:hover .sr-card-shot::before { opacity: 1; inset-inline: 6%; }
+    .lx .sr-card:hover .sr-card-shot::after { opacity: 1; }
+    .lx .sr-card:hover h3 { color: var(--sr-accent); }
+}
+.lx .sr-card h3 { transition: color .35s; }
 .lx .sr-card-shot img { object-fit: contain; mix-blend-mode: multiply; transition: scale .7s cubic-bezier(.2, .7, .2, 1); }
 .lx .sr-card:hover .sr-card-shot img { scale: 1.06; }
 .lx .sr-card-shot:has(.sr-noshot) { background: radial-gradient(ellipse 60% 50% at 50% 52%, #3a3128 0, #221c17 60%, var(--sr-bg) 100%); }
@@ -130,5 +138,6 @@ body.lx .oz-sa-sheet-pic, body.lx .oz-sa-sheet .ph { background: #100d0b; border
     .lx .sr-plain { min-height: 54vh; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .lx .sr-card, .lx .sr-card-shot, .lx .sr-card-shot img, .lx .sr-card-shot::before { transition: none; }
+    .lx .sr-card, .lx .sr-card-shot, .lx .sr-card-shot img, .lx .sr-card-shot::before, .lx .sr-card-shot::after { transition: none; }
+    .lx .sr-card:hover { translate: none; }
 }

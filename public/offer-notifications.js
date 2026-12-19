@@ -105,6 +105,7 @@
             attempt++; clearTimeout(attemptTimer); clearTimeout(helpTimer);
             window.removeEventListener('focus', recheck);
             document.removeEventListener('visibilitychange', recheck);
+            clearInterval(watch);
             window.removeEventListener('ozman:offer-push-ready', done);
             sheet.classList.remove('is-open');
             setTimeout(() => { sheet.remove(); style.remove(); }, 400);
@@ -138,14 +139,25 @@
                 return true;
             }
             if (permission() === 'denied') {
-                status.dataset.state = 'error';
-                status.textContent = config.deniedLabel;
+                // One short text with the way out; a website cannot lift a browser block itself.
+                status.dataset.state = '';
+                status.textContent = config.blockedHelpLabel || config.deniedLabel;
+                help.hidden = true;
                 enableButton.textContent = config.recheckLabel;
                 return true;
             }
+            if (blocked) { status.textContent = ''; blocked = false; }
             enableButton.textContent = config.allowLabel;
             return false;
         };
+        // The visitor allowed notifications in the browser's own settings: finish by itself, with no second press.
+        let blocked = permission() === 'denied', pressed = false;
+        const watch = setInterval(() => {
+            if (finished || enableButton.disabled) return;
+            const now = permission();
+            if (now === 'granted') { if (!pressed) { pressed = true; enableButton.click(); } }
+            else if ((now === 'denied') !== blocked) { blocked = now === 'denied'; explain(); if (!blocked) status.textContent = ''; }
+        }, 1200);
         function recheck() {
             if (!finished && !enableButton.disabled && !document.hidden) {
                 if (permission() === 'granted') enableButton.click();
@@ -162,11 +174,7 @@
 
         enableButton.addEventListener('click', async () => {
             if (!supported || (ios && !standalone)) { later(); return; }
-            if (explain()) {
-                // A website can't lift a browser block; show how to do it instead.
-                showHelp(config.blockedHelpLabel || config.deniedLabel);
-                return;
-            }
+            if (explain()) return;
             help.hidden = true;
             enableButton.disabled = true;
             status.dataset.state = '';
@@ -189,9 +197,9 @@
                 if (finished || currentAttempt !== attempt) return;
                 help.hidden = true;
                 if (result !== 'granted') {
+                    if (result === 'denied') { blocked = true; explain(); return; }
                     status.dataset.state = 'error';
-                    status.textContent = result === 'denied' ? config.deniedLabel : (config.dismissedLabel || config.deniedLabel);
-                    if (result === 'denied') showHelp(config.blockedHelpLabel || config.deniedLabel);
+                    status.textContent = config.dismissedLabel || config.deniedLabel;
                     return;
                 }
 

@@ -159,7 +159,7 @@
                 default => 'ما تم السماح بالإشعارات. جرّب مجددًا واختار سماح، أو اضغط تخطّي وكمل تسوّق.',
             },
             'unsupportedLabel' => 'هذا المتصفح لا يدعم إشعارات الموقع. افتح الرابط في متصفح يدعم الإشعارات مثل Chrome على أندرويد. إذا كنت داخل واتساب أو إنستغرام، افتح الرابط في المتصفح الخارجي.',
-            'recheckLabel' => 'تحقّق من التفعيل مجددًا',
+            'recheckLabel' => match (app()->getLocale()) { 'en' => 'Check', 'he' => 'בדיקה', default => 'تحقّق' },
             'pendingHelpLabel' => match (app()->getLocale()) {
                 'en' => 'No question popped up? Tap the 🔔 or 🔒 icon next to the address bar and choose Allow.',
                 'he' => 'לא הופיעה שאלה? לחצו על סמל 🔔 או 🔒 ליד שורת הכתובת ובחרו אישור.',
@@ -167,7 +167,11 @@
             },
             'promptDelayMs' => 6000,
             'stillBlockedLabel' => 'الإشعارات ما زالت محظورة من المتصفح؛ الزر لا يستطيع إلغاء الحظر تلقائيًا.',
-            'blockedHelpLabel' => 'اضغط رمز إعدادات الموقع بجانب الرابط ← الأذونات ← الإشعارات ← سماح. بعدها ارجع للصفحة واضغط تحقق مجددًا. إذا فتحت الرابط داخل واتساب أو إنستغرام، افتحه في المتصفح. ويمكنك تخطي هذه الخطوة ومتابعة التصفح.',
+            'blockedHelpLabel' => match (app()->getLocale()) {
+                'en' => 'Your browser is blocking notifications, and a site cannot switch them back on for you. Tap the icon beside the address → Permissions → Notifications → Allow. It then turns on by itself.',
+                'he' => 'הדפדפן חוסם התראות, ואתר לא יכול להפעיל אותן במקומכם. לחצו על הסמל ליד הכתובת ← הרשאות ← התראות ← אישור, וההפעלה תושלם לבד.',
+                default => 'المتصفح موقّف الإشعارات، وما في موقع بيقدر يشغّلها عنك. اكبس الرمز اللي جنب الرابط فوق ← الأذونات ← الإشعارات ← سماح، وبتتفعّل لحالها.',
+            },
             'title' => $offerLabels['title'],
             'body' => $offerLabels['body'],
             'allowLabel' => $offerLabels['allow'],
