@@ -3,7 +3,7 @@
 (() => {
     const store = document.getElementById('srData');
     if (!store) return;
-    const { pieces: P, stage, t: T } = JSON.parse(store.textContent);
+    const { pieces: P, stage, t: T, rooms: ROOMS = {} } = JSON.parse(store.textContent);
     const $ = (id) => document.getElementById(id);
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const num = (v) => String(Math.round(Number(v) * 100) / 100);
@@ -196,6 +196,23 @@
         sheetMeasures = null;
         $('srSheetMeasures').hidden = true; $('srSheetMeasures').classList.remove('on');
         $('srSheetName').textContent = piece.name;
+        const roomName = ROOMS[piece.room] || '';
+        $('srSheetRoom').textContent = roomName; $('srSheetRoom').hidden = !roomName;
+        // Up to four other pieces of the same room, to move on from here.
+        const others = Object.values(P).filter((o) => o.id !== piece.id && o.room === piece.room && o.image).slice(0, 4);
+        $('srSheetMore').hidden = !others.length;
+        $('srSheetMoreList').replaceChildren(...others.map((o) => {
+            const b = Object.assign(document.createElement('button'), { type: 'button' });
+            const img = Object.assign(document.createElement('img'), { src: o.image, alt: '', loading: 'lazy' });
+            const name = Object.assign(document.createElement('span'), { textContent: o.name });
+            const price = Object.assign(document.createElement('b'), { textContent: `${num(o.price)} ₪` });
+            b.append(img, name, price);
+            b.onclick = () => { openPiece(o); sheet.querySelector('.sr-sheet').scrollTo({ top: 0 }); };
+            return b;
+        }));
+        sheet.querySelector('.sr-sheet').classList.toggle('is-photo', !piece.model);
+        // With no room view to offer, adding to the basket is the one main action.
+        $('srSheetAdd').classList.toggle('sr-ghost', !!piece.model);
         $('srSheetPrice').innerHTML = '';
         $('srSheetPrice').append(num(piece.price) + ' ', Object.assign(document.createElement('small'), { textContent: '₪' }));
         if (piece.was) $('srSheetPrice').append(Object.assign(document.createElement('s'), { textContent: num(piece.was) }));

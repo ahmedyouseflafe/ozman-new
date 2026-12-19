@@ -166,6 +166,17 @@ html:has(> body.sr) { color-scheme: only light; background: #ebe5db; }
 .sr-fit input, .sr-cart-fields input { flex: 1; min-width: 0; min-height: 48px; padding: 0 16px; border: 1px solid var(--sr-line); border-radius: 14px; background: #fff; font-size: 16px; }
 .sr-fit p { min-height: 1.7em; font-weight: 800; } .sr-fit p.no { color: #b3261e; } .sr-fit p.yes { color: #1d6b3a; }
 .sr-sheet-words .sr-actions { margin-top: auto; padding-top: 8px; } .sr-sheet-words .sr-btn { flex: 1 1 180px; }
+/* A photo is shown whole (never cropped or blown up), standing on the sheet's own ground. */
+.sr-sheet.is-photo .sr-sheet-view img { inset: 7%; width: 86%; height: 86%; object-fit: contain; }
+.sr-sheet-room { font-size: 12.5px; font-weight: 800; letter-spacing: .08em; color: var(--sr-accent); }
+.sr-sheet-more { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--sr-line); }
+.sr-sheet-more h3 { font-size: 13px; font-weight: 800; color: var(--sr-soft); }
+.sr-sheet-more > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.sr-sheet-more button { display: grid; gap: 4px; text-align: start; font-size: 12.5px; line-height: 1.4; }
+.sr-sheet-more img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: #e6dfd3; transition: scale .3s; }
+.sr-sheet-more button:hover img { scale: 1.04; }
+.sr-sheet-more span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 700; }
+.sr-sheet-more b { color: var(--sr-accent); font-weight: 800; }
 .sr-qr { width: min(100%, 400px); display: grid; justify-items: center; gap: 10px; padding: 64px 28px 32px; text-align: center; }
 .sr-qr h2 { font: 800 34px/1 var(--sr-display); } .sr-qr p { color: var(--sr-soft); font-size: 14px; } .sr-qr .sr-code { box-shadow: inset 0 0 0 1px var(--sr-line); }
 .sr-cart { width: min(100%, 460px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 64px 24px 24px; }
@@ -208,6 +219,7 @@ body.sr-locked .oz-page-share, body.sr-locked .oz-shop-follow, body.sr-locked .o
     .sr-layer { padding: 0; place-items: end center; }
     .sr-sheet, .sr-cart, .sr-qr { width: 100%; max-height: 94dvh; border-radius: 26px 26px 0 0; }
     .sr-sheet { grid-template-columns: 1fr; } .sr-sheet-view { min-height: 44vh; } .sr-sheet-words { padding-top: 22px; }
+    .sr-sheet-more > div { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .sr-sheet-more b { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
     .sr *, .sr *::before, .sr *::after { animation: none !important; transition: none !important; }

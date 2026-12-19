@@ -297,6 +297,7 @@
             <button class="sr-chip" type="button" id="srSheetMeasures" hidden>{{ $t['measures'] }}</button>
         </div>
         <div class="sr-sheet-words">
+            <p class="sr-sheet-room" id="srSheetRoom" hidden></p>
             <h2 id="srSheetName"></h2>
             <p class="sr-price" id="srSheetPrice"></p>
             <p class="sr-lead" id="srSheetWords"></p>
@@ -310,6 +311,11 @@
             <div class="sr-actions">
                 <button class="sr-btn" type="button" id="srSheetAr" hidden><i class="sr-ico-ar" aria-hidden="true"></i>{{ $t['room'] }}</button>
                 <button class="sr-btn sr-ghost" type="button" id="srSheetAdd">{{ $t['add'] }}</button>
+            </div>
+            {{-- Other pieces of the same room: one press moves to the next piece without closing. --}}
+            <div class="sr-sheet-more" id="srSheetMore" hidden>
+                <h3>{{ match ($locale) { 'he' => 'עוד מאותו החדר', 'en' => 'More from this room', default => 'من نفس الغرفة' } }}</h3>
+                <div id="srSheetMoreList"></div>
             </div>
         </div>
     </section>
@@ -343,6 +349,7 @@
 <script type="application/json" id="srData">{!! json_encode([
     'pieces' => $pieces->map(fn ($p) => $p + ['qr' => $p['ar'] ? $qr($p['ar']) : null])->keyBy('id'),
     'stage' => $stage->pluck('id'),
+    'rooms' => $rooms->mapWithKeys(fn ($room) => [$room->id => $room->localized('name')]),
     't' => collect($t)->only(['w', 'd', 'h', 'cm', 'fitYes', 'fitNo', 'empty', 'need', 'added', 'material', 'measures', 'colour']),
 ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 <script type="module" src="{{ asset('vendor/model-viewer/model-viewer.min.js') }}"></script>
