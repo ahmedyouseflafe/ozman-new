@@ -258,6 +258,9 @@ Route::get('/csrf-token', [FrontController::class, 'csrfToken'])
     ->middleware('throttle:30,1')
     ->name('csrf.refresh');
 Route::get('/market', [FrontController::class, 'index'])->name('front.home');
+// Ozman's own drinks as a shop on the platform: a wholesale page for shop owners.
+Route::get('/ozman-drinks', [\App\Http\Controllers\OzmanDrinksController::class, 'show'])->name('ozman.drinks');
+Route::post('/ozman-drinks/quote', [\App\Http\Controllers\OzmanDrinksController::class, 'quote'])->middleware('throttle:60,1')->name('ozman.drinks.quote');
 Route::get('/krembo/{shop:slug}', [\App\Http\Controllers\KremboStoreController::class, 'show'])->name('krembo.store');
 Route::get('/krembo/{shop:slug}/catalog', [\App\Http\Controllers\KremboStoreController::class, 'catalog'])->name('krembo.catalog');
 Route::get('/dental/{shop:slug}', [\App\Http\Controllers\DentalClinicController::class, 'show'])->name('dental.clinic');
